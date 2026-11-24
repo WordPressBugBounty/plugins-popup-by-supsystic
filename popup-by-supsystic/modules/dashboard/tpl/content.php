@@ -62,37 +62,14 @@ if (!defined('ABSPATH')) {
       </div>
     </div>
   <?php } ?>
-  <?php $feedbackNotice = is_array($this->feedbackNotice ?? null) ? $this->feedbackNotice : []; ?>
-  <?php if (!empty($feedbackNotice['show'])) { ?>
-    <div class="ppsgenFeedbackNotice" data-review-url="<?php echo esc_url($feedbackNotice['review_url'] ?? ''); ?>">
-      <a class="ppsgenFeedbackNoticeClose" href="#" aria-label="<?php esc_attr_e('Close notice', 'ppsgen'); ?>">
-        <span class="dashicons dashicons-no-alt"></span>
-      </a>
-      <div class="ppsgenFeedbackNoticeContent">
-        <div class="ppsgenFeedbackNoticeEyebrow"><?php echo esc_html($feedbackNotice['first_result'] ?? ''); ?> <span class="dashicons dashicons-heart"></span></div>
-        <h3 class="ppsgenFeedbackNoticeTitle"><?php esc_html_e('Nice work! Would you rate CES?', 'ppsgen'); ?></h3>
-        <p class="ppsgenFeedbackNoticeText">
-          <?php esc_html_e('A short review on WordPress.org helps other site owners find CES, and tells us what to improve next.', 'ppsgen'); ?>
-          <span class="dashicons dashicons-thumbs-up"></span>
-          <span class="dashicons dashicons-smiley"></span>
-        </p>
-        <div class="ppsgenFeedbackNoticeActions">
-          <a class="ppsgenFeedbackNoticeBtn ppsgenFeedbackNoticeBtnPrimary ppsgenFeedbackNoticeActionBtn" href="#" data-action="submit">
-            <span class="dashicons dashicons-star-filled"></span>
-            <?php esc_html_e('Leave a Review', 'ppsgen'); ?>
-          </a>
-          <a class="ppsgenFeedbackNoticeBtn ppsgenFeedbackNoticeActionBtn" href="#" data-action="already">
-            <span class="dashicons dashicons-yes-alt"></span>
-            <?php esc_html_e('Already Reviewed', 'ppsgen'); ?>
-          </a>
-          <a class="ppsgenFeedbackNoticeBtn ppsgenFeedbackNoticeActionBtn" href="#" data-action="remind">
-            <span class="dashicons dashicons-clock"></span>
-            <?php esc_html_e('Remind Me in a Week', 'ppsgen'); ?>
-          </a>
-        </div>
-      </div>
-    </div>
-  <?php } ?>
+  <?php
+  // The review request after a moment of success (core/ReviewRequest.php), the same card as in the other Supsystic
+  // plugins; it replaces the old Home notice. Printed outside wp_kses: it has SVG and data attributes
+  $card = class_exists('PpsgenReviewRequest') ? PpsgenReviewRequest::instance()->getCard() : null;
+  if ($card) {
+    include __DIR__ . '/review_card.php';
+  }
+  ?>
   <?php // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
   echo $this->frame->core('helper')->wpKses($this->moduleContent); ?>
 </div>

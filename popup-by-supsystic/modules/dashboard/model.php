@@ -864,27 +864,6 @@ class DashboardModelPpsgen extends BaseModelPpsgen
     return false;
   }
 
-  public function saveFeedbackNoticeAction(string $action): bool
-  {
-    $allowed = ['submit', 'already', 'remind'];
-    if (empty($action) || !in_array($action, $allowed, true)) {
-      return false;
-    }
-    $now = current_time('timestamp');
-    switch ($action) {
-      case 'submit':
-        update_option('ppsgen_feedback_submit', $now, false);
-        return true;
-      case 'already':
-        update_option('ppsgen_feedback_already', $now, false);
-        return true;
-      case 'remind':
-        update_option('ppsgen_feedback_remind', $now + WEEK_IN_SECONDS, false);
-        return true;
-    }
-    return false;
-  }
-
   public function isProAddonActive(): bool
   {
     if (defined('PPSGEN_PRO_PLUGIN_NAME') || class_exists('FrameProPpsgen')) {
@@ -1018,58 +997,6 @@ class DashboardModelPpsgen extends BaseModelPpsgen
       'days_using' => $daysUsing,
       'offer_url' => $offerUrl,
     ];
-  }
-
-  public function getFeedbackNoticeData(): array
-  {
-    $startedAt = (int) get_option('ppsgen_feedback_started_at');
-    $now = current_time('timestamp');
-    if ($startedAt <= 0) {
-      $startedAt = $now;
-      update_option('ppsgen_feedback_started_at', $startedAt, false);
-    }
-    $submitAt = (int) get_option('ppsgen_feedback_submit');
-    $alreadyAt = (int) get_option('ppsgen_feedback_already');
-    $remindAt = (int) get_option('ppsgen_feedback_remind');
-    $dismissUntil = (int) get_option('ppsgen_feedback_dismiss');
-    $daysUsing = max(1, (int) floor(($now - $startedAt) / DAY_IN_SECONDS));
-    // Ask once, after the first real result (a live play or a first enquiry), never people who stay on Classic PopUp
-    $firstResult = $this->getFirstResult();
-    $shouldShow = $firstResult !== '' && !(function_exists('ppsgen_is_legacy_active') && ppsgen_is_legacy_active());
-    if (!empty($submitAt) || !empty($alreadyAt)) {
-      $shouldShow = false;
-    }
-    if (!empty($remindAt) && $now < $remindAt) {
-      $shouldShow = false;
-    }
-    if (!empty($dismissUntil) && $now < $dismissUntil) {
-      $shouldShow = false;
-    }
-    $reviewUrl = 'https://wordpress.org/support/plugin/popup-by-supsystic/reviews/#new-post';
-    return [
-      'show' => $shouldShow,
-      'days_using' => $daysUsing,
-      'first_result' => $firstResult,
-      'review_url' => $reviewUrl,
-    ];
-  }
-
-  // The first thing CES achieved on this site, in plain words, or '' when nothing has happened yet
-  protected function getFirstResult(): string
-  {
-    global $wpdb;
-    $frame = $this->getFrame();
-    if ($frame->getModule('dashboard')) {
-      foreach ($frame->getModule('dashboard')->getPlays()->getPlays() as $play) {
-        if (($play['status'] ?? '') === 'live') {
-          return sprintf(__('“%s” is live.', 'ppsgen'), (string) ($play['name'] ?? __('Your play', 'ppsgen')));
-        }
-      }
-    }
-    if ($this->ppsgenTableExists('form_submits') && (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_form_submits") > 0) {
-      return __('Your forms are collecting enquiries.', 'ppsgen');
-    }
-    return '';
   }
 
   public function getModulesInfo()

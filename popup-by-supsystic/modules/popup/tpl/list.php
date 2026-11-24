@@ -22,6 +22,11 @@ $end = min($start + $per_page - 1, $total);
   </h2>
 </div>
 
+<?php if (!empty($this->classicImportBanner)) {
+  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in core/ClassicMoveBanner.php html()
+  echo $this->classicImportBanner;
+} ?>
+
 <form method="POST">
 
   <div class="ppsgenTableListTopButtons">

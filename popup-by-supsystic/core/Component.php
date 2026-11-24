@@ -1059,10 +1059,15 @@ class ComponentPpsgen
     wp_register_script('ppsgen-inputmask-jquery', PPSGEN_PLUGIN_URL . 'public/assets/libs/inputmask/jquery.inputmask.min.js', ['ppsgen-inputmask-core'], PPSGEN_VERSION, ['in_footer' => true]);
     wp_enqueue_script('ppsgen-inputmask-jquery');
     if (is_admin()) {
+      // ppsgenAjax exists only on CES pages; a form rendered on another admin screen (the Elementor editor renders
+      // shortcodes there) has ppsgenFrontendAjax instead, so use whichever is present instead of a ReferenceError
       wp_add_inline_script(
         'ppsgen-frontend',
         "jQuery(document).ready(function () {
-        Inputmask.extendDefinitions(ppsgenAjax.cfvInputMaskDef);
+        var ppsgenMaskDef = (typeof ppsgenAjax !== 'undefined' && ppsgenAjax.cfvInputMaskDef) || (typeof ppsgenFrontendAjax !== 'undefined' && ppsgenFrontendAjax.cfvInputMaskDef);
+        if (ppsgenMaskDef) {
+          Inputmask.extendDefinitions(ppsgenMaskDef);
+        }
         jQuery('input[data-mask]').each(function () {
           const mask = jQuery(this).data('mask');
           if (mask) {

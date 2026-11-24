@@ -107,6 +107,39 @@ class InstallerPpsgen
     }
 
     $this->maybeMigrate();
+    $this->maybeMigrateNameRule();
+  }
+
+  // Moves CRM and form fields that still hold an old default name rule ("a-Z letters") to PPSGEN_NAME_PATTERN.
+  // Runs once per rule value on an admin page load, so changing PPSGEN_NAME_PATTERN updates existing sites too.
+  // Only exact old defaults change (ppsgen_upgrade_name_rule_settings); custom rules are never touched.
+  public function maybeMigrateNameRule(): bool
+  {
+    global $wpdb;
+    if (!function_exists('ppsgen_upgrade_name_rule_settings')) {
+      return false;
+    }
+    $target = ppsgen_name_pattern_stored();
+    if ((string) get_option('ppsgen_name_rule', '') === $target) {
+      return false;
+    }
+    $changed = 0;
+    foreach (['ppsgen_contact_fields', 'ppsgen_form_fields'] as $table) {
+      if (!$this->exist($table)) {
+        continue;
+      }
+      $tableName = $wpdb->prefix . $table;
+      $rows = $wpdb->get_results("SELECT id, settings FROM {$tableName} WHERE settings LIKE '%\"pattern\"%'", ARRAY_A);
+      foreach ($rows ?: [] as $row) {
+        $settings = ppsgen_upgrade_name_rule_settings((string) $row['settings']);
+        if ($settings !== (string) $row['settings']) {
+          $wpdb->update($tableName, ['settings' => $settings], ['id' => (int) $row['id']]);
+          $changed++;
+        }
+      }
+    }
+    update_option('ppsgen_name_rule', $target, true);
+    return $changed > 0;
   }
 
   public function maybeMigrate(): bool

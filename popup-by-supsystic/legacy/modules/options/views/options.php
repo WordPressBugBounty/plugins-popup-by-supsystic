@@ -24,6 +24,11 @@ class optionsViewPps extends viewPps
     }
     return $res;
   }
+  // Places in the page for markup printed after the kses pass of display(): the banner of the move to CES
+  // (discountMsg: data attributes, buttons) and the Overview landing (inline SVG, details/summary). Both are templates of
+  // the plugin with escaped values; everything else of the page is filtered as before.
+  const DISCOUNT_SLOT = '%%PPS_DISCOUNT_MSG%%';
+  const OVERVIEW_SLOT = '%%PPS_OVERVIEW_LANDING%%';
   public function getAdminPage()
   {
     $tabs = $this->getModule()->getTabs();
@@ -32,6 +37,14 @@ class optionsViewPps extends viewPps
     if (isset($tabs[$activeTab]) && isset($tabs[$activeTab]['callback'])) {
       $content = call_user_func($tabs[$activeTab]['callback']);
     }
+    $raw = [];
+    if ($activeTab === 'overview' && is_string($content) && strpos($content, 'pps-overview') !== false) {
+      $raw[self::OVERVIEW_SLOT] = $content;
+      $content = self::OVERVIEW_SLOT;
+    }
+    ob_start();
+    dispatcherPps::doAction('discountMsg');
+    $raw[self::DISCOUNT_SLOT] = (string) ob_get_clean();
     $activeParentTabs = [];
     foreach ($tabs as $tabKey => $tab) {
       if ($tabKey == $activeTab && isset($tab['child_of'])) {
@@ -48,7 +61,10 @@ class optionsViewPps extends viewPps
     $this->assign('breadcrumbs', framePps::_()->getModule('admin_nav')->getView()->getBreadcrumbs());
     $this->assign('mainLink', framePps::_()->getModule('supsystic_promo')->getMainLink());
 
+    ob_start();
     parent::display('optionsAdminPage');
+    // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the page went through kses in display()
+    echo strtr((string) ob_get_clean(), $raw);
   }
   public function sortOptsSet($a, $b)
   {

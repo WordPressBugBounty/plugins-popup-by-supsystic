@@ -4,7 +4,7 @@
 Plugin Name: Customer Engagement System – Popups, Forms, CRM & Automation
 Plugin URI: https://supsystic.com/plugins/popup-plugin/
 Description: Popups, forms, a WordPress CRM and email marketing automation in one plugin. Capture leads, tag every contact and follow up automatically.
-Version: 2.1.0
+Version: 2.2.0
 Requires at least: 5.9
 Requires PHP: 7.3
 Author: supsystic.com
@@ -91,6 +91,30 @@ if (is_admin()) {
 add_action('init', function () {
   FramePpsgen::_init();
 }, 5);
+
+// CES forms and popups as Gutenberg blocks and Elementor widgets, and "Form" / "Popup" in the admin bar "+ New".
+// Hooked for every request (FramePpsgen skips most AJAX requests, Elementor's widget render among them).
+require_once PPSGEN_PLUGIN_DIR . 'core/BuilderBlocks.php';
+PpsgenBuilderBlocks::register();
+// "CES Form by Supsystic" / "CES Popup by Supsystic" classic WordPress widgets (sidebars, footers)
+require_once PPSGEN_PLUGIN_DIR . 'core/WpWidgets.php';
+PpsgenWpWidgets::register();
+// "Insert a CES Form / Popup" buttons in the classic editor toolbar (TinyMCE)
+require_once PPSGEN_PLUGIN_DIR . 'core/ClassicEditorButtons.php';
+PpsgenClassicEditorButtons::register();
+// "Popup (Classic)" block, editor button, WP and Elementor widgets (offered in the Classic mode)
+require_once PPSGEN_PLUGIN_DIR . 'core/ClassicPopupInsert.php';
+PpsgenClassicPopupInsert::register();
+// The banner about the move to CES on the Classic Popup pages (Classic mode), with the PopupToCES30 offer
+if (is_admin()) {
+  require_once PPSGEN_PLUGIN_DIR . 'core/ClassicMoveBanner.php';
+}
+// The review request after a moment of success and "Rate us" in the Plugins row (same system as the other Supsystic plugins)
+require_once PPSGEN_PLUGIN_DIR . 'core/ReviewRequest.php';
+PpsgenReviewRequest::register();
+// Classic popups switched to their CES copy: what still names them opens the copy (nothing loads without one)
+require_once PPSGEN_PLUGIN_DIR . 'modules/popup/submodules/classic_import/alias.php';
+add_action('init', ['ClassicImportAliasPpsgen', 'register'], 5);
 
 add_filter('cron_schedules', 'ppsgen_register_eca_cron_schedules');
 add_action('init', 'ppsgen_repair_eca_cron_events', 20);

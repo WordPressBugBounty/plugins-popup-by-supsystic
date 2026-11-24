@@ -1,0 +1,1491 @@
+/*
+ * Classic Popup admin in the modern Supsystic look: ported from Contact Form (Classic) admin.design.css (prefix pps-,
+ * the Contact Form CES banner and coupon left out: Classic Popup has its own banner, core/ClassicMoveBanner.php).
+ * One look for all admin pages of Classic Popup (the same design as Photo Gallery and Data Tables): buttons, fields,
+ * checkboxes, toolbars, lists, dialogs and the navigation rail. Every rule starts with .pps-ui (a class of <body> on
+ * the plugin pages), so it beats the old plugin-wide rules (.wp-core-ui .supsystic-plugin .button and the like) even
+ * when those are printed later in the footer.
+ */
+.pps-ui {
+  --pps-ui-ink: #13202e;
+  --pps-ui-text: #334155;
+  --pps-ui-muted: #64748b;
+  --pps-ui-line: #e2e8f0;
+  --pps-ui-field: #cbd5e1;
+  --pps-ui-surface: #f8fafc;
+  --pps-ui-accent: #0e8a93;
+  --pps-ui-accent-dark: #0b6e75;
+  --pps-ui-accent-soft: #e6f6f7;
+  --pps-ui-navy: linear-gradient(145deg, #26384c 0%, #1d2b3c 100%);
+  --pps-ui-navy-solid: #1d2b3c;
+  --pps-ui-navy-hover: #17222e;
+  --pps-ui-radius: 8px;
+  --pps-ui-control: 34px;
+}
+
+/* ---------- Page frame: navigation rail, head bar, content panel, footer ---------- */
+.pps-ui .supsystic-plugin {
+  font-size: 14px;
+  color: var(--pps-ui-text);
+}
+.pps-ui .supsystic-plugin a,
+.pps-ui .ui-dialog a,
+.pps-ui .tooltipster-content a {
+  color: var(--pps-ui-accent);
+}
+.pps-ui .supsystic-plugin a:hover,
+.pps-ui .supsystic-plugin a:focus {
+  color: var(--pps-ui-accent-dark);
+}
+.pps-ui .supsystic-plugin .supsystic-content .supsystic-navigation {
+  z-index: 20;
+  width: 75px;
+  margin-right: 10px;
+  padding: 8px 6px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px 0 0 12px;
+  background: var(--pps-ui-navy);
+  box-shadow: 0 14px 34px rgba(23, 39, 55, 0.16);
+}
+.pps-ui .supsystic-plugin .supsystic-navigation ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+.pps-ui .supsystic-plugin .supsystic-navigation ul li,
+.pps-ui .supsystic-plugin .supsystic-navigation ul li:hover,
+.pps-ui .supsystic-plugin .supsystic-navigation ul li.active {
+  margin: 0;
+  padding: 0;
+  border-radius: 9px;
+  background: transparent;
+}
+.pps-ui .supsystic-plugin .supsystic-navigation ul li a {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  box-sizing: border-box;
+  min-height: 62px;
+  padding: 8px 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  box-shadow: none;
+  color: #c9d5e2;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+.pps-ui .supsystic-plugin .supsystic-navigation ul li a:hover,
+.pps-ui .supsystic-plugin .supsystic-navigation ul li a:focus-visible {
+  border-color: rgba(74, 232, 234, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  outline: 0;
+  transform: translateY(-1px);
+}
+.pps-ui .supsystic-plugin .supsystic-navigation ul li.active a {
+  border-color: rgba(74, 232, 234, 0.3);
+  background: linear-gradient(145deg, rgba(74, 232, 234, 0.22), rgba(55, 125, 255, 0.16));
+  /* An even 1px frame, no thick edge on the left (as in Data Tables and Photo Gallery) */
+  box-shadow: none;
+  color: #fff;
+}
+.pps-ui .supsystic-plugin .supsystic-navigation ul li a span {
+  display: block;
+  max-width: 100%;
+  white-space: normal;
+}
+.pps-ui .supsystic-plugin .supsystic-navigation ul li a i {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin: 0 auto !important;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+  font-size: 16px !important;
+  line-height: 1 !important;
+  transition: color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+}
+.pps-ui .supsystic-plugin .supsystic-navigation ul li a:hover i,
+.pps-ui .supsystic-plugin .supsystic-navigation ul li a:focus-visible i,
+.pps-ui .supsystic-plugin .supsystic-navigation ul li.active a i {
+  background: rgba(74, 232, 234, 0.14);
+  color: #7ff8ef;
+}
+.pps-ui .supsystic-plugin .supsystic-content .supsystic-container {
+  min-height: 420px;
+  background: #fff;
+}
+.pps-ui .supsystic-plugin .supsystic-breadcrumbs,
+.pps-ui #supsystic-breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 12px 12px 0 0;
+  background: var(--pps-ui-navy) !important;
+  color: #fff;
+  font-size: 13px;
+}
+.pps-ui .supsystic-plugin .supsystic-breadcrumbs > a,
+.pps-ui .supsystic-plugin .supsystic-breadcrumbs .supsystic-breadcrumb-el {
+  padding: 0 4px;
+  color: #e2e8f0 !important;
+  font-weight: 600;
+  text-decoration: none;
+}
+.pps-ui .supsystic-plugin .supsystic-breadcrumbs > a:hover {
+  color: #fff !important;
+}
+.pps-ui .supsystic-plugin .supsystic-breadcrumbs > a.supsystic-breadcrumb-el:last-of-type {
+  color: #fff !important;
+}
+.pps-ui .supsystic-plugin .supsystic-footer-wrapper {
+  border-radius: 0 0 12px 12px;
+  background: var(--pps-ui-navy);
+  font-size: 13px;
+}
+.pps-ui .supsystic-plugin .supsystic-footer-wrapper a {
+  color: #7ff8ef;
+}
+.pps-ui .supsystic-plugin .supsystic-item {
+  padding: 18px 20px;
+}
+.pps-ui .supsystic-plugin hr {
+  border: 0;
+  border-top: 1px solid var(--pps-ui-line);
+}
+
+/* ---------- Buttons ---------- */
+.pps-ui .supsystic-plugin .button:not(.wp-color-result),
+.pps-ui .supsystic-plugin .button-secondary:not(.wp-color-result),
+.pps-ui .supsystic-plugin a.button,
+.pps-ui .ui-dialog .ui-dialog-buttonpane .button,
+.pps-ui .ui-dialog .ui-dialog-buttonpane .ui-button,
+.pps-ui .ui-dialog .button:not(.wp-color-result) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--pps-ui-control);
+  min-height: var(--pps-ui-control);
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid var(--pps-ui-line) !important;
+  border-radius: var(--pps-ui-radius) !important;
+  background: #fff !important;
+  box-shadow: none !important;
+  color: var(--pps-ui-text) !important;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1 !important;
+  text-decoration: none;
+  text-shadow: none !important;
+  white-space: nowrap;
+  vertical-align: middle;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+.pps-ui .supsystic-plugin .button .fa,
+.pps-ui .ui-dialog .button .fa {
+  width: auto;
+  margin: 0;
+  color: inherit !important;
+  font-size: 13px;
+  line-height: 1;
+}
+.pps-ui .supsystic-plugin .button:not(.wp-color-result):hover,
+.pps-ui .supsystic-plugin .button:not(.wp-color-result):focus,
+.pps-ui .ui-dialog .button:not(.wp-color-result):hover,
+.pps-ui .ui-dialog .button:not(.wp-color-result):focus,
+.pps-ui .ui-dialog .ui-dialog-buttonpane .ui-button:hover,
+.pps-ui .ui-dialog .ui-dialog-buttonpane .ui-button:focus {
+  border-color: var(--pps-ui-accent) !important;
+  background: #fff !important;
+  color: var(--pps-ui-accent) !important;
+}
+.pps-ui .supsystic-plugin .button:not(.wp-color-result):focus-visible,
+.pps-ui .ui-dialog .button:not(.wp-color-result):focus-visible {
+  box-shadow: 0 0 0 3px rgba(14, 138, 147, 0.2) !important;
+  outline: none;
+}
+/* The old markup marks almost every button primary. Only the main action of a screen (pps-ui-main) is navy. */
+.pps-ui .supsystic-plugin .button.pps-ui-main,
+.pps-ui .supsystic-plugin .button-primary.pps-ui-main,
+.pps-ui .ui-dialog .ui-dialog-buttonpane .button-primary:not(.pps-dlg-plain) {
+  border-color: transparent !important;
+  background: var(--pps-ui-navy) !important;
+  color: #fff !important;
+}
+.pps-ui .supsystic-plugin .button.pps-ui-main:hover,
+.pps-ui .supsystic-plugin .button.pps-ui-main:focus,
+.pps-ui .ui-dialog .ui-dialog-buttonpane .button-primary:not(.pps-dlg-plain):hover,
+.pps-ui .ui-dialog .ui-dialog-buttonpane .button-primary:not(.pps-dlg-plain):focus {
+  border-color: transparent !important;
+  background: var(--pps-ui-navy-hover) !important;
+  color: #fff !important;
+}
+.pps-ui .supsystic-plugin .button[disabled],
+.pps-ui .supsystic-plugin .button:disabled,
+.pps-ui .supsystic-plugin .button.disabled {
+  border-color: var(--pps-ui-line) !important;
+  background: var(--pps-ui-surface) !important;
+  color: #a3adb9 !important;
+  cursor: default;
+}
+
+/* ---------- Fields and selects ---------- */
+.pps-ui .supsystic-plugin input[type='text'],
+.pps-ui .supsystic-plugin input[type='number'],
+.pps-ui .supsystic-plugin input[type='search'],
+.pps-ui .supsystic-plugin input[type='url'],
+.pps-ui .supsystic-plugin input[type='email'],
+.pps-ui .supsystic-plugin input[type='password'],
+.pps-ui .supsystic-plugin select,
+.pps-ui .supsystic-plugin textarea,
+.pps-ui .ui-dialog input[type='text'],
+.pps-ui .ui-dialog input[type='number'],
+.pps-ui .ui-dialog input[type='email'],
+.pps-ui .ui-dialog select,
+.pps-ui .ui-dialog textarea {
+  min-height: var(--pps-ui-control);
+  border: 1px solid var(--pps-ui-field);
+  border-radius: var(--pps-ui-radius);
+  background-color: #fff;
+  box-shadow: none;
+  color: var(--pps-ui-ink);
+  font-size: 13px;
+}
+.pps-ui .supsystic-plugin input[type='text'],
+.pps-ui .supsystic-plugin input[type='number'],
+.pps-ui .supsystic-plugin input[type='search'],
+.pps-ui .supsystic-plugin input[type='url'],
+.pps-ui .supsystic-plugin input[type='email'],
+.pps-ui .supsystic-plugin input[type='password'],
+.pps-ui .ui-dialog input[type='text'],
+.pps-ui .ui-dialog input[type='number'],
+.pps-ui .ui-dialog input[type='email'] {
+  padding: 0 10px;
+}
+.pps-ui .supsystic-plugin select,
+.pps-ui .ui-dialog select {
+  padding: 0 28px 0 10px;
+  line-height: 1.2;
+}
+.pps-ui .supsystic-plugin select[multiple],
+.pps-ui .supsystic-plugin select[size] {
+  padding: 4px;
+}
+.pps-ui .supsystic-plugin textarea,
+.pps-ui .ui-dialog textarea {
+  padding: 8px 10px;
+}
+.pps-ui .supsystic-plugin input[type='text']:focus,
+.pps-ui .supsystic-plugin input[type='number']:focus,
+.pps-ui .supsystic-plugin input[type='search']:focus,
+.pps-ui .supsystic-plugin input[type='url']:focus,
+.pps-ui .supsystic-plugin input[type='email']:focus,
+.pps-ui .supsystic-plugin input[type='password']:focus,
+.pps-ui .supsystic-plugin select:focus,
+.pps-ui .supsystic-plugin textarea:focus,
+.pps-ui .ui-dialog input:focus,
+.pps-ui .ui-dialog select:focus,
+.pps-ui .ui-dialog textarea:focus {
+  border-color: var(--pps-ui-accent);
+  box-shadow: 0 0 0 3px rgba(14, 138, 147, 0.15);
+  outline: none;
+}
+.pps-ui .supsystic-plugin input::placeholder,
+.pps-ui .supsystic-plugin textarea::placeholder {
+  color: #94a3b8;
+}
+.pps-ui .supsystic-plugin input[readonly] {
+  background-color: var(--pps-ui-surface);
+}
+
+/* ---------- Checkboxes and radios: native inputs in one modern look ---------- */
+.pps-ui .supsystic-plugin input[type='checkbox']:not(.pps-sw),
+.pps-ui .supsystic-plugin input[type='radio'],
+.pps-ui .ui-dialog input[type='checkbox']:not(.pps-sw),
+.pps-ui .ui-dialog input[type='radio'] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  /* The old supsystic-ui.css sets 1rem !important in lists and dialogs (.ui-widget-content): keep the box square */
+  min-height: 18px;
+  margin: 0 6px 0 0;
+  padding: 0;
+  border: 1.5px solid #94a3b8;
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: none;
+  vertical-align: -4px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+.pps-ui .supsystic-plugin input[type='radio'],
+.pps-ui .ui-dialog input[type='radio'] {
+  border-radius: 50%;
+}
+.pps-ui .supsystic-plugin input[type='checkbox']:not(.pps-sw)::before,
+.pps-ui .supsystic-plugin input[type='radio']::before,
+.pps-ui .ui-dialog input[type='checkbox']:not(.pps-sw)::before,
+.pps-ui .ui-dialog input[type='radio']::before {
+  content: none !important;
+}
+.pps-ui .supsystic-plugin input[type='checkbox']:not(.pps-sw):hover,
+.pps-ui .supsystic-plugin input[type='radio']:hover,
+.pps-ui .ui-dialog input[type='checkbox']:not(.pps-sw):hover,
+.pps-ui .ui-dialog input[type='radio']:hover {
+  border-color: var(--pps-ui-accent);
+}
+.pps-ui .supsystic-plugin input[type='checkbox']:not(.pps-sw):checked,
+.pps-ui .ui-dialog input[type='checkbox']:not(.pps-sw):checked {
+  border-color: var(--pps-ui-accent);
+  background: var(--pps-ui-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px no-repeat;
+}
+.pps-ui .supsystic-plugin input[type='radio']:checked,
+.pps-ui .ui-dialog input[type='radio']:checked {
+  border-color: var(--pps-ui-accent);
+  background: radial-gradient(circle, var(--pps-ui-accent) 0 4px, #fff 4.5px);
+}
+.pps-ui .supsystic-plugin input[type='checkbox']:focus-visible,
+.pps-ui .supsystic-plugin input[type='radio']:focus-visible {
+  box-shadow: 0 0 0 3px rgba(14, 138, 147, 0.2);
+  outline: none;
+}
+.pps-ui .supsystic-plugin input[type='checkbox']:disabled,
+.pps-ui .supsystic-plugin input[type='radio']:disabled {
+  border-color: var(--pps-ui-field);
+  background-color: var(--pps-ui-surface);
+  cursor: default;
+}
+
+/* Switches: a checkbox with .pps-sw (set by the editor and settings scripts, the input itself is not replaced) */
+.pps-ui input[type='checkbox'].pps-sw {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  width: 38px;
+  min-width: 38px;
+  height: 22px;
+  margin: 0 8px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #cbd5e1;
+  box-shadow: none;
+  vertical-align: middle;
+  cursor: pointer;
+  transition: background-color 0.18s ease, box-shadow 0.18s ease;
+}
+.pps-ui input[type='checkbox'].pps-sw::before {
+  content: '' !important;
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  margin: 0 !important;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.3);
+  transition: transform 0.18s ease;
+}
+.pps-ui input[type='checkbox'].pps-sw:checked {
+  background: var(--pps-ui-accent);
+}
+.pps-ui input[type='checkbox'].pps-sw:checked::before {
+  transform: translateX(16px);
+}
+.pps-ui input[type='checkbox'].pps-sw:focus-visible {
+  box-shadow: 0 0 0 3px rgba(14, 138, 147, 0.25);
+  outline: none;
+}
+.pps-ui input[type='checkbox'].pps-sw:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ---------- Color fields (WordPress picker) ---------- */
+.pps-ui .supsystic-plugin .wp-picker-container .wp-color-result.button {
+  display: inline-block;
+  height: var(--pps-ui-control);
+  min-height: var(--pps-ui-control);
+  margin: 0;
+  padding: 0 0 0 34px;
+  overflow: hidden;
+  border: 1px solid var(--pps-ui-field) !important;
+  border-radius: var(--pps-ui-radius) !important;
+  box-shadow: none !important;
+  vertical-align: middle;
+}
+.pps-ui .supsystic-plugin .wp-picker-container .wp-color-result .wp-color-result-text {
+  display: block;
+  height: calc(var(--pps-ui-control) - 2px);
+  padding: 0 12px;
+  border-left: 1px solid var(--pps-ui-line);
+  border-radius: 0 7px 7px 0;
+  background: var(--pps-ui-surface);
+  color: var(--pps-ui-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: calc(var(--pps-ui-control) - 2px);
+}
+.pps-ui .supsystic-plugin .wp-picker-container .wp-color-result:hover,
+.pps-ui .supsystic-plugin .wp-picker-container .wp-color-result:focus {
+  border-color: var(--pps-ui-accent) !important;
+}
+.pps-ui .supsystic-plugin .wp-picker-container input[type='text'].wp-color-picker {
+  width: 80px;
+  min-height: 30px;
+}
+
+/* ---------- Chosen selects ---------- */
+.pps-ui .supsystic-plugin .chosen-container-single .chosen-single {
+  display: flex;
+  align-items: center;
+  height: var(--pps-ui-control);
+  padding: 0 10px;
+  border: 1px solid var(--pps-ui-field);
+  border-radius: var(--pps-ui-radius);
+  background: #fff;
+  box-shadow: none;
+  color: var(--pps-ui-ink);
+  font-size: 13px;
+  line-height: 1.2;
+}
+.pps-ui .supsystic-plugin .chosen-container-single .chosen-single div b {
+  background-position-y: 7px;
+}
+.pps-ui .supsystic-plugin .chosen-container-multi .chosen-choices {
+  min-height: var(--pps-ui-control);
+  padding: 3px 6px;
+  border: 1px solid var(--pps-ui-field);
+  border-radius: var(--pps-ui-radius);
+  background: #fff;
+  box-shadow: none;
+}
+.pps-ui .supsystic-plugin .chosen-container-multi .chosen-choices li.search-choice {
+  margin: 3px 4px 3px 0;
+  padding: 4px 22px 4px 9px;
+  border: 1px solid #bfe3e6;
+  border-radius: 999px;
+  background: var(--pps-ui-accent-soft);
+  box-shadow: none;
+  color: var(--pps-ui-accent-dark);
+  font-size: 12px;
+  font-weight: 600;
+}
+.pps-ui .supsystic-plugin .chosen-container-multi .chosen-choices li.search-field input[type='text'] {
+  min-height: 26px;
+  border: 0;
+  box-shadow: none;
+}
+.pps-ui .supsystic-plugin .chosen-container-active .chosen-single,
+.pps-ui .supsystic-plugin .chosen-container-active .chosen-choices {
+  border-color: var(--pps-ui-accent);
+  box-shadow: 0 0 0 3px rgba(14, 138, 147, 0.15);
+}
+.pps-ui .supsystic-plugin .chosen-container .chosen-drop {
+  border-color: var(--pps-ui-field);
+  border-radius: 0 0 var(--pps-ui-radius) var(--pps-ui-radius);
+  box-shadow: 0 12px 24px -12px rgba(15, 23, 42, 0.3);
+}
+.pps-ui .supsystic-plugin .chosen-container .chosen-results li.highlighted {
+  background: var(--pps-ui-accent);
+}
+
+/* ---------- Toolbars ---------- */
+.pps-ui .supsystic-plugin .supsystic-bar {
+  min-height: 0;
+  padding: 12px 0;
+  background: transparent;
+}
+.pps-ui .supsystic-plugin ul.supsystic-bar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+.pps-ui .supsystic-plugin ul.supsystic-bar-controls > li {
+  float: none;
+  margin: 0;
+}
+.pps-ui .supsystic-plugin .supsystic-bar hr {
+  display: none;
+}
+
+/* ---------- Lists (jqGrid): forms, contacts ---------- */
+.pps-ui .supsystic-plugin .ui-jqgrid {
+  /* jqGrid gives the list the width of its column minus its 1px borders: the borders go outside, so the list
+     ends at the same edge as the CES banner and the cards */
+  box-sizing: content-box;
+  border: 1px solid var(--pps-ui-line) !important;
+  border-radius: 12px;
+  overflow: hidden;
+  font-family: inherit;
+}
+.pps-ui .supsystic-plugin .ui-jqgrid .ui-jqgrid-htable th,
+.pps-ui .supsystic-plugin .ui-jqgrid .ui-th-column {
+  height: 40px;
+  border: 0 !important;
+  border-bottom: 1px solid var(--pps-ui-line) !important;
+  background: var(--pps-ui-surface) !important;
+  color: var(--pps-ui-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.pps-ui .supsystic-plugin .ui-jqgrid .ui-jqgrid-htable th div {
+  height: auto;
+  white-space: normal;
+}
+.pps-ui .supsystic-plugin .ui-jqgrid tr.jqgrow td {
+  height: 46px;
+  padding: 6px 8px;
+  /* A long form name wraps instead of being cut on narrow screens */
+  white-space: normal;
+  border: 0 !important;
+  border-bottom: 1px solid var(--pps-ui-line) !important;
+  color: var(--pps-ui-text);
+  font-size: 13px;
+}
+/* The checkbox column of the lists: the box in the middle of the column, in the header and in the rows alike */
+.pps-ui .supsystic-plugin .ui-jqgrid .ui-jqgrid-htable th[id$='_cb'],
+.pps-ui .supsystic-plugin .ui-jqgrid tr.jqgrow td[aria-describedby$='_cb'] {
+  padding: 0;
+  text-align: center;
+  vertical-align: middle;
+}
+.pps-ui .supsystic-plugin .ui-jqgrid .ui-jqgrid-htable th[id$='_cb'] > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+}
+.pps-ui .supsystic-plugin .ui-jqgrid input.cbox {
+  margin: 0;
+  vertical-align: middle;
+}
+.pps-ui .supsystic-plugin .ui-jqgrid tr.jqgrow:last-child td {
+  border-bottom: 0 !important;
+}
+.pps-ui .supsystic-plugin .ui-jqgrid tr.jqgrow:hover td,
+.pps-ui .supsystic-plugin .ui-jqgrid tr.jqgrow.ui-state-hover td {
+  background: #f4fbfb !important;
+}
+.pps-ui .supsystic-plugin .ui-jqgrid tr.jqgrow.ui-state-highlight td {
+  background: var(--pps-ui-accent-soft) !important;
+}
+.pps-ui .supsystic-plugin .ui-jqgrid tr.jqgrow td a {
+  color: var(--pps-ui-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.pps-ui .supsystic-plugin .ui-jqgrid tr.jqgrow td a:hover {
+  color: var(--pps-ui-accent);
+}
+.pps-ui .supsystic-plugin .ui-jqgrid tr.jqgrow td a .fa {
+  color: var(--pps-ui-muted);
+}
+.pps-ui .supsystic-plugin .supsystic-tbl-pagination-shell {
+  color: var(--pps-ui-muted);
+  font-size: 13px;
+}
+.pps-ui .supsystic-plugin .supsystic-tbl-pagination-shell input[type='text'] {
+  width: 48px;
+  min-height: 30px;
+  text-align: center;
+}
+.pps-ui .supsystic-plugin .supsystic-tbl-pagination-shell select {
+  min-height: 30px;
+}
+
+/* ---------- Tooltips ---------- */
+.pps-ui .supsystic-plugin .supsystic-tooltip.fa-question {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid #94a3b8;
+  border-radius: 50%;
+  color: var(--pps-ui-muted);
+  font-size: 10px;
+  vertical-align: middle;
+}
+.pps-ui .supsystic-plugin .supsystic-tooltip.fa-question:hover {
+  border-color: var(--pps-ui-accent);
+  color: var(--pps-ui-accent);
+}
+.pps-ui .tooltipster-base.tooltipster-shadow,
+.pps-ui .tooltipster-base.tooltipster-light,
+.pps-ui .tooltipster-base.tooltipster-default {
+  border: 0;
+  border-radius: 10px;
+  background: #1d2b3c;
+  box-shadow: 0 16px 32px -14px rgba(15, 23, 42, 0.5);
+  color: #e2e8f0;
+}
+.pps-ui .tooltipster-base .tooltipster-content {
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.pps-ui .tooltipster-base .tooltipster-content a {
+  color: #7ff8ef;
+}
+
+/* ---------- Old jQuery UI dialogs: rounded frame, white title, button bar; the action button navy, Cancel plain ---------- */
+.pps-ui .ui-dialog.ui-widget {
+  padding: 0;
+  border: 1px solid var(--pps-ui-line) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 24px 48px -16px rgba(15, 23, 42, 0.35) !important;
+  font-size: 14px;
+}
+.pps-ui .ui-dialog .ui-dialog-titlebar.ui-widget-header {
+  padding: 12px 16px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--pps-ui-line) !important;
+  border-radius: 12px 12px 0 0 !important;
+  background: #fff !important;
+  color: var(--pps-ui-ink) !important;
+  font-size: 15px;
+  font-weight: 700;
+}
+.pps-ui .ui-dialog .ui-dialog-content {
+  padding: 16px !important;
+  color: var(--pps-ui-text);
+}
+.pps-ui .ui-dialog .ui-dialog-buttonpane {
+  margin: 0 !important;
+  padding: 10px 16px !important;
+  border-top: 1px solid var(--pps-ui-line) !important;
+  border-radius: 0 0 12px 12px;
+  background: var(--pps-ui-surface) !important;
+}
+.pps-ui .ui-dialog .ui-dialog-buttonpane .ui-dialog-buttonset {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  float: none;
+}
+.pps-ui .ui-dialog .ui-dialog-buttonpane .ui-dialog-buttonset .button,
+.pps-ui .ui-dialog .ui-dialog-buttonpane .ui-dialog-buttonset .ui-button {
+  margin: 0 !important;
+}
+.pps-ui .ui-widget-overlay {
+  background: #0f172a !important;
+  opacity: 0.45 !important;
+}
+/* Dialogs centered in the window, under the admin bar (pps-dlg-center is set when a dialog opens). jQuery UI writes
+   top, left and height inline, so they need !important; the content scrolls when it is taller than the window. */
+.pps-ui .ui-dialog.pps-dlg-center {
+  position: fixed !important;
+  inset: var(--wp-admin--admin-bar--height, 32px) 0 0 0 !important;
+  max-width: calc(100vw - 32px);
+  height: fit-content !important;
+  max-height: calc(100vh - var(--wp-admin--admin-bar--height, 32px) - 24px);
+  margin: auto;
+}
+.pps-ui .ui-dialog.pps-dlg-center .ui-dialog-content {
+  max-height: calc(100vh - var(--wp-admin--admin-bar--height, 32px) - 150px) !important;
+  overflow: auto;
+}
+
+/* ---------- Page heads (settings, license, other pages built as cards) ---------- */
+.pps-ui .pps-page-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 18px;
+}
+.pps-ui .pps-page-head-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--pps-ui-accent-soft);
+  color: var(--pps-ui-accent);
+  font-size: 19px;
+}
+.pps-ui .pps-page-head h2 {
+  margin: 0;
+  padding: 0;
+  color: var(--pps-ui-ink);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.pps-ui .pps-page-head p {
+  margin: 2px 0 0;
+  color: var(--pps-ui-muted);
+  font-size: 13px;
+}
+.pps-ui .pps-page-head-actions,
+.pps-ui .supsystic-plugin ul.supsystic-bar-controls.pps-page-head-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* Cards */
+.pps-ui .pps-card {
+  margin: 0 0 18px;
+  padding: 18px 20px;
+  border: 1px solid var(--pps-ui-line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.pps-ui .pps-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 0 6px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--pps-ui-line);
+}
+.pps-ui .pps-card-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--pps-ui-accent-soft);
+  color: var(--pps-ui-accent);
+  font-size: 15px;
+}
+.pps-ui .pps-card-head h3 {
+  margin: 0;
+  padding: 0;
+  color: var(--pps-ui-ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.pps-ui .pps-card-head p {
+  margin: 3px 0 0;
+  color: var(--pps-ui-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.pps-ui .pps-card .form-table {
+  margin: 0;
+}
+.pps-ui .pps-card .form-table th,
+.pps-ui .pps-card .form-table td {
+  padding: 12px 8px 12px 0;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+.pps-ui .pps-card .form-table tr:last-child th,
+.pps-ui .pps-card .form-table tr:last-child td {
+  border-bottom: 0;
+}
+.pps-ui .pps-card .form-table th {
+  color: var(--pps-ui-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media screen and (max-width: 810px) {
+  .pps-ui .supsystic-plugin .supsystic-content .supsystic-navigation {
+    width: 40px;
+    padding: 6px 4px;
+    border-radius: 9px 0 0 9px;
+  }
+  .pps-ui .supsystic-plugin .supsystic-content .supsystic-navigation span {
+    display: none;
+  }
+  .pps-ui .supsystic-plugin .supsystic-navigation ul li a {
+    min-height: 42px;
+    padding: 5px 2px;
+  }
+  .pps-ui .supsystic-plugin .supsystic-navigation ul li a i {
+    width: 28px;
+    height: 28px;
+    font-size: 15px !important;
+  }
+}
+
+/* The head bar fills the content column (the old rules made it 75px wider than the page); the sticky script sets
+   the width itself while the bar is fixed */
+.pps-ui .supsystic-plugin .supsystic-breadcrumbs:not(.supsystic-sticky-active) {
+  width: auto !important;
+}
+
+/* Breadcrumb separators: a chevron instead of the old sprite */
+.pps-ui .supsystic-plugin .supsystic-breadcrumbs .breadcrumbs-separator {
+  padding: 0;
+  background: none;
+  filter: none;
+}
+.pps-ui .supsystic-plugin .supsystic-breadcrumbs .breadcrumbs-separator::before {
+  content: '\203A';
+  color: #7ff8ef;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* List toolbars: the search field keeps a usable width */
+.pps-ui .supsystic-plugin ul.supsystic-bar-controls input[type='text'] {
+  width: 220px;
+}
+.pps-ui .supsystic-plugin #ppsPopupTblNavBtnsShell,
+.pps-ui .supsystic-plugin #ppsPopupTblNavBtnsShellUnused {
+  float: left;
+  margin-bottom: 8px;
+}
+
+/* ---------- Settings page: page head and cards in two columns ---------- */
+.pps-ui .supsystic-plugin .pps-settings-bar {
+  padding: 18px 20px 4px;
+}
+.pps-ui .supsystic-plugin .pps-settings-bar .pps-page-head {
+  margin: 0;
+}
+.pps-ui .supsystic-plugin .pps-settings-form > .supsystic-item {
+  padding: 14px 20px 20px;
+}
+.pps-ui .pps-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+.pps-ui .pps-settings-col > .pps-card:last-child {
+  margin-bottom: 0;
+}
+.pps-ui .pps-settings-card .form-table th {
+  width: 46%;
+}
+.pps-ui .pps-settings-card .form-table th .supsystic-tooltip {
+  margin-left: 4px;
+}
+.pps-ui .pps-settings-card .form-table th .description {
+  display: block;
+  margin-top: 3px;
+  color: var(--pps-ui-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.pps-ui .pps-settings-card .form-table td input[type='text'],
+.pps-ui .pps-settings-card .form-table td input[type='number'],
+.pps-ui .pps-settings-card .form-table td input[type='password'],
+.pps-ui .pps-settings-card .form-table td select {
+  width: 100%;
+  max-width: 320px;
+}
+.pps-ui .pps-settings-card .form-table td select[multiple] {
+  min-height: 110px;
+}
+@media screen and (max-width: 1100px) {
+  .pps-ui .pps-settings-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- "PRO option" labels: a small PRO tag that opens the window of the feature ---------- */
+.pps-ui .supsystic-plugin .ppsProOptMiniLabel a,
+.pps-ui .ui-dialog .ppsProOptMiniLabel a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #1d2b3c, #26384c);
+  color: #ffd27a !important;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.6;
+  text-decoration: none;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+.pps-ui .supsystic-plugin .ppsProOptMiniLabel a::before,
+.pps-ui .ui-dialog .ppsProOptMiniLabel a::before {
+  content: '\f219';
+  font-family: FontAwesome;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.pps-ui .supsystic-plugin .ppsProOptMiniLabel a:hover,
+.pps-ui .ui-dialog .ppsProOptMiniLabel a:hover {
+  color: #fff !important;
+}
+
+/* ---------- New form: the name bar and the templates as cards ---------- */
+.pps-ui .supsystic-plugin .supsystic-popup_add_new .supsystic-item > h3 {
+  margin: 4px 0 0;
+  color: var(--pps-ui-ink);
+  font-size: 20px;
+  font-weight: 700;
+}
+.pps-ui .supsystic-plugin .supsystic-popup_add_new #containerWrapper {
+  width: auto !important;
+  margin: 18px 0 0 !important;
+}
+.pps-ui .supsystic-plugin #ppsCreatePopupForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--pps-ui-line);
+  border-radius: 14px;
+  background: var(--pps-ui-surface);
+}
+.pps-ui .supsystic-plugin #ppsCreatePopupForm > label {
+  display: flex;
+  flex: 1 1 360px;
+  align-items: center;
+  gap: 10px;
+}
+.pps-ui .supsystic-plugin #ppsCreatePopupForm > label h3 {
+  float: none !important;
+  margin: 0 !important;
+  color: var(--pps-ui-ink);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pps-ui .supsystic-plugin #ppsCreatePopupForm > label input[type='text'] {
+  float: none !important;
+  flex: 1 1 auto;
+  width: auto !important;
+  min-height: 38px;
+}
+.pps-ui .supsystic-plugin #ppsCreatePopupForm .button {
+  height: 38px;
+  min-height: 38px;
+  margin: 0 !important;
+}
+.pps-ui .supsystic-plugin .popup-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 18px;
+  margin-top: 22px;
+}
+.pps-ui .supsystic-plugin .popup-list > div[style*='clear'] {
+  display: none;
+}
+.pps-ui .supsystic-plugin .popup-list .popup-list-item.preset {
+  display: flex;
+  float: none;
+  flex-direction: column;
+  width: auto;
+  max-width: none;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--pps-ui-line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+.pps-ui .supsystic-plugin .popup-list .popup-list-item.preset:hover {
+  border-color: var(--pps-ui-accent);
+  box-shadow: 0 14px 28px -18px rgba(15, 23, 42, 0.45);
+  transform: translateY(-2px);
+}
+.pps-ui .supsystic-plugin .popup-list .popup-list-item.preset.active,
+.pps-ui .supsystic-plugin .popup-list .popup-list-item.preset:active {
+  border-color: var(--pps-ui-accent);
+  outline: 0;
+  box-shadow: 0 0 0 3px rgba(14, 138, 147, 0.25);
+}
+.pps-ui .supsystic-plugin .popup-list .popup-list-item.preset img.ppsTplPrevImg {
+  display: block;
+  width: 100% !important;
+  max-width: none !important;
+  height: 220px;
+  padding: 14px;
+  background: var(--pps-ui-surface);
+  box-shadow: none;
+  object-fit: contain;
+}
+.pps-ui .supsystic-plugin .popup-list .popup-list-item.preset .preset-overlay {
+  position: static;
+  height: auto;
+  padding: 11px 14px;
+  border-top: 1px solid var(--pps-ui-line);
+  background: #fff;
+  opacity: 1;
+  text-align: left;
+}
+.pps-ui .supsystic-plugin .popup-list .popup-list-item.preset .preset-overlay h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  color: var(--pps-ui-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.pps-ui .supsystic-plugin .popup-list .popup-list-item.preset.active .preset-overlay h3::after {
+  content: '\f00c';
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--pps-ui-accent);
+  color: #fff;
+  font-family: FontAwesome;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+/* ---------- Narrow screens. The old plugin CSS adds 35px inside the content at 1024px and below and hides the
+   breadcrumb labels; the rail narrows to 40px under 810px like in Photo Gallery. ---------- */
+.pps-ui .supsystic-plugin .supsystic-content .supsystic-container {
+  padding-left: 0;
+}
+/* The old Overview page floated its column; the new one fills it */
+.pps-ui .supsystic-plugin .supsystic-content .supsystic-container.supsystic-overview {
+  float: none;
+  padding: 0;
+}
+@media screen and (max-width: 1024px) {
+  .pps-ui .supsystic-plugin .supsystic-breadcrumbs .supsystic-breadcrumb-el,
+  .pps-ui .supsystic-plugin .supsystic-breadcrumbs .breadcrumbs-separator {
+    display: inline;
+  }
+  .pps-ui .supsystic-plugin .supsystic-breadcrumbs {
+    padding-left: 16px;
+  }
+  .pps-ui #supsystic-breadcrumbs #ppsPopupMainControllsShell {
+    padding-right: 0 !important;
+  }
+  .pps-ui .supsystic-plugin .supsystic-tbl-pagination-shell {
+    float: none;
+    clear: both;
+  }
+}
+@media screen and (max-width: 810px) {
+  .pps-ui .supsystic-plugin .supsystic-content .supsystic-container,
+  .pps-ui .supsystic-plugin .supsystic-breadcrumbs,
+  .pps-ui .supsystic-plugin .supsystic-footer-wrapper {
+    margin-left: 40px;
+  }
+  .pps-ui .supsystic-plugin .supsystic-item {
+    padding: 14px 12px;
+  }
+  .pps-ui .pps-settings-bar.supsystic-bar,
+  .pps-ui .supsystic-plugin .pps-settings-form > .supsystic-item {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+  .pps-ui .supsystic-plugin .supsystic-footer-wrapper {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    justify-content: center;
+    text-align: center;
+  }
+}
+@media screen and (max-width: 782px) {
+  /* WordPress turns the rows of .form-table into blocks here: the cells of the plugin forms get their width back */
+  .pps-ui .supsystic-plugin .form-table td[class*='col-w-'],
+  .pps-ui .supsystic-plugin .form-table th[class*='col-w-'] {
+    width: auto !important;
+  }
+  .pps-ui .supsystic-plugin .form-table td input[type='text'],
+  .pps-ui .supsystic-plugin .form-table td input[type='number'],
+  .pps-ui .supsystic-plugin .form-table td input[type='email'],
+  .pps-ui .supsystic-plugin .form-table td input[type='password'],
+  .pps-ui .supsystic-plugin .form-table td select:not([multiple]) {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .pps-ui .supsystic-plugin .supsystic-bar-controls,
+  .pps-ui .supsystic-plugin ul.supsystic-bar-controls > li {
+    max-width: 100%;
+  }
+  .pps-ui .supsystic-plugin ul.supsystic-bar-controls input[type='text'] {
+    width: 100%;
+  }
+  .pps-ui .supsystic-plugin .pps-page-head {
+    flex-wrap: wrap;
+  }
+}
+@media screen and (max-width: 600px) {
+  .pps-ui .pps-page-head-actions,
+  .pps-ui .supsystic-plugin ul.supsystic-bar-controls.pps-page-head-actions {
+    margin-left: 0;
+  }
+  .pps-ui .supsystic-plugin .popup-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pps-ui .supsystic-plugin #ppsCreatePopupForm > label {
+    flex-wrap: wrap;
+    flex-basis: 100%;
+  }
+  .pps-ui .supsystic-plugin #ppsCreatePopupForm > label input[type='text'] {
+    min-width: 0;
+    width: 100% !important;
+  }
+  .pps-ui .supsystic-plugin .supsystic-tbl-pagination-shell .ui-pg-table {
+    max-width: 100%;
+  }
+  .pps-ui .supsystic-plugin .supsystic-tbl-pagination-shell select.ui-pg-selbox {
+    max-width: 56px;
+    padding-right: 18px;
+    background-position: right 4px center;
+  }
+}
+@media screen and (max-width: 600px) {
+  .pps-ui .supsystic-plugin .supsystic-tbl-pagination-shell .ui-pg-input {
+    width: 36px !important;
+  }
+  .pps-ui .supsystic-plugin .supsystic-tbl-pagination-shell .ui-pg-table td {
+    padding: 0 1px;
+  }
+}
+@media screen and (max-width: 600px) {
+}
+@media screen and (max-width: 782px) {
+  /* Cards on phones: the label above its field, one line between the settings */
+  .pps-ui .pps-card .form-table th,
+  .pps-ui .pps-settings-card .form-table th {
+    width: auto;
+    padding: 12px 0 6px;
+    border-bottom: 0;
+  }
+  .pps-ui .pps-card .form-table td {
+    padding: 0 0 12px;
+  }
+}
+
+/* ---------- Dialogs: the close cross, the main button, tabs and pickers inside ---------- */
+.pps-ui .ui-dialog .ui-dialog-titlebar {
+  position: relative;
+}
+.pps-ui .ui-dialog .ui-dialog-titlebar-close {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  display: grid !important;
+  place-items: center;
+  width: 30px;
+  height: 30px !important;
+  margin: -15px 0 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0 !important;
+  border-radius: 50%;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 4l8 8M12 4l-8 8' stroke='%2364748b' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center / 14px no-repeat !important;
+  font-size: 0;
+  cursor: pointer;
+}
+.pps-ui .ui-dialog .ui-dialog-titlebar-close:hover,
+.pps-ui .ui-dialog .ui-dialog-titlebar-close:focus {
+  background-color: var(--pps-ui-surface) !important;
+}
+.pps-ui .ui-dialog .ui-dialog-titlebar-close .ui-icon,
+.pps-ui .ui-dialog .ui-dialog-titlebar-close .ui-button-text,
+.pps-ui .ui-dialog .ui-dialog-titlebar-close .ui-button-icon,
+.pps-ui .ui-dialog .ui-dialog-titlebar-close .ui-button-icon-space {
+  display: none;
+}
+.pps-ui .ui-dialog .ui-dialog-title {
+  padding-right: 36px;
+}
+.pps-ui .ui-dialog .ui-dialog-buttonpane .ui-dialog-buttonset .pps-dlg-main:not(.pps-dlg-plain) {
+  border-color: transparent !important;
+  background: var(--pps-ui-navy) !important;
+  color: #fff !important;
+}
+.pps-ui .ui-dialog .ui-dialog-buttonpane .ui-dialog-buttonset .pps-dlg-main:not(.pps-dlg-plain):hover,
+.pps-ui .ui-dialog .ui-dialog-buttonpane .ui-dialog-buttonset .pps-dlg-main:not(.pps-dlg-plain):focus {
+  background: var(--pps-ui-navy-hover) !important;
+  color: #fff !important;
+}
+.pps-ui .ui-dialog .nav-tab-wrapper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 10px !important;
+  padding: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--pps-ui-surface);
+}
+.pps-ui .ui-dialog .nav-tab-wrapper .nav-tab {
+  display: inline-flex;
+  float: none;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pps-ui-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+}
+.pps-ui .ui-dialog .nav-tab-wrapper .nav-tab i {
+  color: var(--pps-ui-accent);
+}
+.pps-ui .ui-dialog .nav-tab-wrapper .nav-tab.nav-tab-active {
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+  color: var(--pps-ui-ink);
+}
+.pps-ui .ui-dialog .form-table th {
+  color: var(--pps-ui-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.pps-ui .ui-dialog .chosen-container-single .chosen-single {
+  display: flex;
+  align-items: center;
+  height: var(--pps-ui-control);
+  padding: 0 10px;
+  border: 1px solid var(--pps-ui-field);
+  border-radius: var(--pps-ui-radius);
+  background: #fff;
+  box-shadow: none;
+  color: var(--pps-ui-ink);
+  font-size: 13px;
+}
+.pps-ui .ui-dialog .chosen-container-single .chosen-single div b {
+  background-position-y: 7px;
+}
+.pps-ui .ui-dialog .chosen-container .chosen-drop {
+  border-color: var(--pps-ui-field);
+  border-radius: 0 0 var(--pps-ui-radius) var(--pps-ui-radius);
+}
+.pps-ui .ui-dialog .chosen-container .chosen-results li.highlighted {
+  background: var(--pps-ui-accent);
+}
+.pps-ui .ui-dialog .supsystic-tooltip.fa-question {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid #94a3b8;
+  border-radius: 50%;
+  color: var(--pps-ui-muted);
+  font-size: 10px;
+  vertical-align: middle;
+}
+/* List toolbars: the search field has the height of the buttons next to it */
+.pps-ui .supsystic-plugin ul.supsystic-bar-controls input[type='text'],
+.pps-ui .supsystic-plugin ul.supsystic-bar-controls .chosen-container-single .chosen-single {
+  height: var(--pps-ui-control);
+  min-height: var(--pps-ui-control);
+  text-align: left;
+}
+/* Lists on narrow screens: headers fit their columns */
+@media screen and (max-width: 782px) {
+  .pps-ui .supsystic-plugin .ui-jqgrid .ui-jqgrid-htable th,
+  .pps-ui .supsystic-plugin .ui-jqgrid .ui-th-column {
+    padding-right: 2px;
+    padding-left: 2px;
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+}
+
+/* ---------- Page frame: the same spacing on every tab, as on the Data Tables settings page ----------
+   The white column touches the breadcrumbs and the footer (no grey strip between them). The content starts 20px under
+   the breadcrumbs, 40px from the menu rail and 30px from the right edge (10px on phones), and ends 34px above the
+   footer. Blocks of the first level stand 16px apart and have no side offsets of their own. */
+.pps-ui .supsystic-plugin .supsystic-content .supsystic-container,
+.pps-ui .supsystic-plugin .supsystic-content .supsystic-container.supsystic-overview {
+  display: flow-root;
+  box-sizing: border-box;
+  padding: 20px 30px 34px 40px;
+}
+.pps-ui .supsystic-plugin .supsystic-container > .pps-overview {
+  width: auto;
+  max-width: none;
+  margin: 0;
+}
+.pps-ui .supsystic-plugin .supsystic-container > section > .supsystic-item.supsystic-panel,
+.pps-ui .supsystic-plugin .supsystic-container > section > form > .supsystic-item.supsystic-panel {
+  /* the old supsystic-ui.css keeps every panel at least 544px tall: a short list left an empty white field */
+  min-height: 0;
+  padding: 0;
+}
+.pps-ui .supsystic-plugin .supsystic-container > section > .supsystic-item.supsystic-panel > #containerWrapper {
+  margin-bottom: 0;
+}
+.pps-ui .supsystic-plugin .supsystic-container > .pps-settings-bar.supsystic-bar {
+  padding: 0 0 16px;
+}
+/* Panels deeper in the page (the License form, the editor) lose the old 544px minimum height too: it left an empty
+   white field under the Activate button */
+.pps-ui .supsystic-plugin .supsystic-container .supsystic-item.supsystic-panel {
+  min-height: 0;
+}
+/* License (PRO): its two sections have no side offsets of their own either; the first one ends 16px above the cards */
+.pps-ui .supsystic-plugin .supsystic-container > .pps-license.supsystic-bar {
+  padding: 0;
+}
+.pps-ui .supsystic-plugin .supsystic-container > .pps-license.pps-lic-columns {
+  padding: 16px 0 0;
+}
+@media screen and (max-width: 782px) {
+  .pps-ui .supsystic-plugin .supsystic-content .supsystic-container,
+  .pps-ui .supsystic-plugin .supsystic-content .supsystic-container.supsystic-overview {
+    padding-right: 10px;
+  }
+}
+/* Phones: the rows-per-page select keeps inside its cell (it had 20px on the left and stuck out of the page) */
+@media screen and (max-width: 600px) {
+  .pps-ui .supsystic-plugin .supsystic-tbl-pagination-shell select.ui-pg-selbox {
+    max-width: 48px;
+    margin-left: 0;
+    padding-right: 16px;
+  }
+}
+/* Overview: one column of 1200px, as in Data Tables and Pricing Table (494–1694 at 1920px): the CES banner (open and
+   folded), the review card and every Overview block share its edges. It stands in the middle of the content area with
+   the right offset given back (as there),
+.pps-ui .supsystic-plugin .supsystic-container.supsystic-overview > .pps-overview {
+  box-sizing: border-box;
+  max-width: 1200px;
+  margin-right: 0;
+  margin-left: max(0px, min(calc((100% - 1180px) / 2), calc(100% - 1200px)));
+}
+/* Narrow screens: WordPress gives .wrap 0/12px side margins under 782px; Data Tables keeps 2/20px there, so the page
+   column and its content stand at the same edges in all the plugins (content 92–752 at 782px, 92–345 at 375px) */
+@media screen and (max-width: 782px) {
+  .pps-ui #wpbody-content > .wrap {
+    margin-right: 20px;
+    margin-left: 2px;
+  }
+}
+
+/* ---------- Classic Popup: template cards name the template and its type under it ---------- */
+.pps-ui .supsystic-plugin .popup-list .popup-list-item.preset .preset-overlay h3 {
+  display: block;
+  color: var(--pps-ui-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.pps-ui .supsystic-plugin .popup-list .popup-list-item.preset .preset-overlay h3 br {
+  display: none;
+}
+.pps-ui .supsystic-plugin .popup-list .popup-list-item.preset .preset-overlay .ppsTplLabel {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--pps-ui-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.pps-ui .supsystic-plugin .popup-list .popup-list-item.preset .ppsPromoTplBtn {
+  margin-top: 8px;
+}
+/* Template type filter: pills like the list filters */
+.pps-ui .supsystic-plugin .ppsTypeFilterBtn.button {
+  margin: 0 6px 6px 0 !important;
+  border-radius: 999px;
+}
+.pps-ui .supsystic-plugin .ppsTypeFilterBtn.button.active {
+  border-color: transparent;
+  background: var(--pps-ui-navy);
+  color: #fff;
+}
+
+/* ---------- Popup editor head bar: name and actions on the navy bar (as the Contact Form editor) ---------- */
+.pps-ui #supsystic-breadcrumbs .button:not(.wp-color-result) {
+  height: 32px;
+  min-height: 32px;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #fff !important;
+}
+.pps-ui #supsystic-breadcrumbs .button:not(.wp-color-result) i {
+  color: inherit !important;
+}
+.pps-ui #supsystic-breadcrumbs .button:not(.wp-color-result):hover,
+.pps-ui #supsystic-breadcrumbs .button:not(.wp-color-result):focus {
+  border-color: #7ff8ef !important;
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #fff !important;
+}
+.pps-ui #supsystic-breadcrumbs .button.ppsPopupSaveBtn {
+  border-color: transparent !important;
+  background: var(--pps-ui-accent) !important;
+  color: #fff !important;
+}
+.pps-ui #supsystic-breadcrumbs .button.ppsPopupSaveBtn:hover,
+.pps-ui #supsystic-breadcrumbs .button.ppsPopupSaveBtn:focus {
+  background: var(--pps-ui-accent-dark) !important;
+}
+.pps-ui #supsystic-breadcrumbs .button.ppsPopupRemoveBtn:hover,
+.pps-ui #supsystic-breadcrumbs .button.ppsPopupRemoveBtn:focus {
+  border-color: #fca5a5 !important;
+  color: #fecaca !important;
+}
+.pps-ui #supsystic-breadcrumbs #ppsPopupMainControllsShell {
+  display: inline-flex;
+  float: none !important;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+  padding-right: 0 !important;
+}
+.pps-ui #supsystic-breadcrumbs #ppsPopupMainControllsShell .button {
+  margin: 0 !important;
+}
+.pps-ui #supsystic-breadcrumbs #ppsPopupEditableLabelShell {
+  color: #fff;
+  font-weight: 700;
+}
+@media screen and (max-width: 782px) {
+  .pps-ui #supsystic-breadcrumbs #ppsPopupMainControllsShell {
+    margin-left: 0;
+  }
+}

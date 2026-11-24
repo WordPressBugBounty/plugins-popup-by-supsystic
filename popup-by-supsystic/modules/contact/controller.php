@@ -13,6 +13,7 @@ class ContactControllerPpsgen extends BaseControllerPpsgen
       wp_send_json_error();
     }
     $data = $this->getFrame()->core('request')->getVar('data', 'post');
+    $data = $this->getModel()->keepTextareaLineBreaks($data);
     $obj_id = $this->getFrame()->core('request')->getVar('obj_id', 'post');
     if (empty($data) || empty($data['contact']['contact_fields'])) {
       wp_send_json_error();

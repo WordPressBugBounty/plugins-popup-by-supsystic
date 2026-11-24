@@ -10,6 +10,10 @@ class PopupModulePpsgen extends BaseModulePpsgen
   {
     parent::init();
     if ($context == 'backend') {
+      // Popups › Move from Classic Popup (Classic PopUp → CES popups)
+      if ($this->registerSubmodule('classic_import')) {
+        $this->getSubmod('classic_import')->init($context);
+      }
       $this->getModel()->maybeMigrate();
       add_action('admin_init', [$this, 'redirectEmptyList']);
       add_action('admin_enqueue_scripts', [$this, 'registerModuleBackendAssets']);
@@ -58,6 +62,12 @@ class PopupModulePpsgen extends BaseModulePpsgen
     global $wpdb;
     if ((int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_popups") > 0) {
       return;
+    }
+    // Someone coming from Classic Popup gets their own popups first
+    $classicImport = $this->getSubmod('classic_import');
+    if ($classicImport && $classicImport->getModel()->countNotMoved() > 0) {
+      wp_safe_redirect(ClassicImportSubmodulePpsgen::getPageUrl());
+      exit();
     }
     wp_safe_redirect(admin_url('admin.php?page=ppsgen&tab=template_add&template_type=popup'));
     exit();
@@ -256,11 +266,27 @@ class PopupModulePpsgen extends BaseModulePpsgen
 
   public function renderPopupsAuto()
   {
+    // The Elementor editor canvas is not a visit: popups there would cover the page being edited, open on "exit
+    // intent" whenever the pointer moves to the Elementor panel and count views. Published pages are unchanged.
+    if ($this->isElementorEditorPreview()) {
+      return;
+    }
     $popups = $this->getModel()->getAllActivePopups();
     foreach ($popups as $popup) {
       $html = $this->getView()->renderPopupView(['id' => $popup]);
       // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
       echo $this->getFrame()->core('helper')->wpKses($html);
     }
+  }
+
+  /** True inside the Elementor editor's preview frame (Elementor's own check: ?elementor-preview + the user may edit) */
+  protected function isElementorEditorPreview(): bool
+  {
+    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only check, decided by Elementor below
+    if (!isset($_GET['elementor-preview']) || !class_exists('\Elementor\Plugin') || !isset(\Elementor\Plugin::$instance)) {
+      return false;
+    }
+    $preview = \Elementor\Plugin::$instance->preview ?? null;
+    return is_object($preview) && method_exists($preview, 'is_preview_mode') && (bool) $preview->is_preview_mode();
   }
 }

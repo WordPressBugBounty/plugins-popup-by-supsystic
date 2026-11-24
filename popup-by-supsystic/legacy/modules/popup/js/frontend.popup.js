@@ -8,6 +8,17 @@ jQuery(document).ready(function () {
     ppsPopups = typeof ppsPopups === 'undefined' ? [] : ppsPopups;
     ppsPopups = ppsPopups.concat(ppsPopupsFromFooter);
   }
+  // The same popup can come twice on a page (its own rules and a shortcode or block placed there): set it up once
+  if (typeof ppsPopups !== 'undefined' && ppsPopups && ppsPopups.length) {
+    var ppsSeenIds = {};
+    ppsPopups = ppsPopups.filter(function (p) {
+      if (!p || ppsSeenIds[p.id]) {
+        return false;
+      }
+      ppsSeenIds[p.id] = true;
+      return true;
+    });
+  }
   jQuery(document).trigger('ppsBeforePopupsStartInit', ppsPopups);
   if (typeof ppsPopups !== 'undefined' && ppsPopups && ppsPopups.length) {
     ppsInitBgOverlay();

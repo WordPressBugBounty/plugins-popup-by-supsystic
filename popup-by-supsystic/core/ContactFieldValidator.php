@@ -148,7 +148,10 @@ class ContactFieldValidatorPpsgen
 
     if (in_array($type, ['password', 'text', 'textarea'])) {
       if (!empty($settings['pattern']) && !empty($value)) {
-        $pattern = '/' . str_replace('/', '\/', $settings['pattern']) . '/u';
+        // The field editor stores "\" as "@@BL@@" (quotes too): decode like the HTML pattern attribute does,
+        // then escape only the "/" delimiters that are not escaped yet
+        $rule = $this->getFrame()->core('helper')->backslashDecode((string) $settings['pattern']);
+        $pattern = '/' . preg_replace('~(?<!\\\\)((?:\\\\\\\\)*)/~', '$1\\/', $rule) . '/u';
         if (!preg_match($pattern, $value)) {
           // translators: %s - The field has an invalid format
           $this->errors[$name] = sprintf(esc_html__('The field "%s" has an invalid format.', 'ppsgen'), $label);

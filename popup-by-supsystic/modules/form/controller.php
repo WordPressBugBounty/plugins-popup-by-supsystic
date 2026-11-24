@@ -153,6 +153,7 @@ class FormControllerPpsgen extends BaseControllerPpsgen
       wp_send_json_error(['message' => esc_html__('Access restricted', 'ppsgen')]);
     }
     $data = $this->getFrame()->core('request')->getVar('ppsgen_form', 'post');
+    $data = $this->getModel()->keepTextareaLineBreaks($form_id, $data);
     $formIsEnabled = $this->getModel()->formIsEnabled($form_id);
     if (empty($data) || empty($formIsEnabled)) {
       wp_send_json_error();

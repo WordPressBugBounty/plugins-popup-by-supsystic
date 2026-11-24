@@ -1,10 +1,11 @@
-* {
+/* Scoped away from the WP admin menu and admin bar (their icons use padding with content-box): shared/suptablesui-global-box-sizing.md */
+:where(:not(#adminmenuwrap *,#wpadminbar *)) {
   -webkit-box-sizing: border-box;
   -moz-box-sizing: border-box;
   box-sizing: border-box;
 }
-:after,
-:before {
+:where(:not(#adminmenuwrap *,#wpadminbar *)):after,
+:where(:not(#adminmenuwrap *,#wpadminbar *)):before {
   -webkit-box-sizing: border-box;
   -moz-box-sizing: border-box;
   box-sizing: border-box;

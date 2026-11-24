@@ -4,7 +4,7 @@ Tags: lead generation, optin, crm, popup, email marketing
 Requires at least: 5.9
 Tested up to: 7.1
 Requires PHP: 7.3
-Stable tag: 2.1.0
+Stable tag: 2.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -72,6 +72,7 @@ One-click colour palettes restyle the background, text, form and buttons togethe
 * Multi-step popups, quizzes, yes/no flows and countdown timers
 * Visual editor with a live preview: click an element to select it, double-click text to edit it in place
 * Stats per popup: views, unique views, CTR, submits, bounces, time and UTM source
+* Move your popups from Classic Popup into CES in a few clicks
 
 = Form builder =
 
@@ -113,11 +114,19 @@ One-click colour palettes restyle the background, text, form and buttons togethe
 * Product, category and attribute fields in forms, product blocks in emails
 * Win-back and post-purchase automations based on real orders
 
+= Works with Gutenberg, Elementor and widgets =
+
+* **Gutenberg blocks** – "CES Form" and "CES Popup" in the Supsystic category, with a live preview and every setting in the sidebar
+* **Block widget editor** – the same blocks in any widget area of your theme
+* **Classic WordPress widgets** – "CES Form by Supsystic" and "CES Popup by Supsystic"
+* **Elementor** – CES Form and CES Popup widgets with a live preview and their settings in the panel
+* **Classic editor** – "Insert a CES Form" and "Insert a CES Popup" toolbar buttons, plus shortcodes for any page builder
+
 = Why one system instead of five plugins =
 
 * **No Zapier, no webhooks.** The popup, form, CRM and email tool share one database and react to each other instantly.
 * **No per-contact fees.** 500 or 50,000 contacts cost the same.
-* **Your data stays yours.** Contacts, campaigns and statistics live in your WordPress database. Nothing is sent to Supsystic.
+* **Your data stays yours.** Contacts, campaigns and statistics live in your WordPress database. Nothing about your contacts is sent to Supsystic.
 * **One plugin to update.** Fewer integrations to break, one place to look when something needs a change.
 
 = Made for =
@@ -171,7 +180,7 @@ No. Open Plays, choose the outcome you want and answer a few questions. CES buil
 
 = Where is my contact data stored? =
 
-In your own WordPress database. Nothing is sent to Supsystic. You can export every contact to CSV at any time.
+In your own WordPress database. Nothing about your contacts is sent to Supsystic. You can export every contact to CSV at any time.
 
 = Is there a limit on contacts or popups? =
 
@@ -233,6 +242,17 @@ Customer Engagement System connects to the services below only for the features 
 == Changelog ==
 
 = 2026 =
+
+= 2.2.0 — November 21, 2026 =
+
+* New: "CES Form" and "CES Popup" blocks for Gutenberg in the Supsystic category, with a live preview and every setting in the sidebar.
+* New: Elementor widgets with a live preview, plus CES Form and CES Popup widgets for classic and block widget areas.
+* New: "Insert a CES Form / Popup" buttons in the classic editor, and Form and Popup in the admin bar "+ New".
+* New: import your popups from Classic Popup into CES. Designs, settings, subscribers and stats come along, and you can switch back any time.
+* Improved: a clearer admin menu – Forms, Popups, CRM, Email & Marketing Automation.
+* Improved: name fields accept every real name, such as José, Anne-Marie or O’Brien.
+* Fixed: forms inside popups send on the first click, and line breaks in messages are kept in emails and the CRM.
+* Fixed: CSV import keeps every row and every contact's details, and popups on Elementor pages show only their own text.
 
 = 2.1.0 — November 16, 2026 =
 
@@ -365,6 +385,10 @@ Customer Engagement System connects to the services below only for the features 
 * Improved the GetResponse integration and simplified the email-sending code
 
 == Upgrade Notice ==
+
+= 2.2.0 =
+
+Gutenberg blocks, Elementor and WordPress widgets for your forms and popups, and a one-click import of your Classic Popup popups.
 
 = 2.0.0 =
 

@@ -547,10 +547,14 @@ class popupPps extends modulePps
     if (!current_user_can($mainCap) || !$wp_admin_bar || !is_object($wp_admin_bar)) {
       return;
     }
+    // In CES mode new popups are made in CES ("+ New › Popup"); the Classic item stays in the Classic mode
+    if (function_exists('ppsgen_is_ces_mode') && ppsgen_is_ces_mode()) {
+      return;
+    }
     $wp_admin_bar->add_menu([
       'parent' => 'new-content',
       'id' => PPS_CODE . '-admin-bar-new-item',
-      'title' => __('PopUp', PPS_LANG_CODE),
+      'title' => '<img src="' . esc_url(PPS_IMG_PATH . 'supsystic-adminbar.png') . '" alt="" width="16" height="16" style="width:16px;height:16px;vertical-align:middle;margin:-3px 6px 0 0;display:inline-block;">' . esc_html__('Classic Popup', PPS_LANG_CODE),
       'href' => framePps::_()
         ->getModule('options')
         ->getTabUrl($this->getCode() . '_add_new'),

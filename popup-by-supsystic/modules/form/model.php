@@ -1206,6 +1206,10 @@ class FormModelPpsgen extends BaseModelPpsgen
   public function statsAddView($form_id)
   {
     global $wpdb;
+    // false while a page builder preview draws the form (core/BuilderBlocks.php): not a visit
+    if (!apply_filters('ppsgen_count_form_view', true, (int) $form_id)) {
+      return false;
+    }
     $stats = $this->getOption('form_view', 'stats', $form_id, 'form');
     $newViewCounter = !empty($stats) ? (int) $stats + 1 : 1;
     return $this->updateOption('form_view', 'stats', $newViewCounter, $form_id, 'form', 'json');
@@ -1366,6 +1370,30 @@ class FormModelPpsgen extends BaseModelPpsgen
     return ['ok' => true, 'message' => sprintf(__('Sent %s. Check your inbox (and spam folder).', 'ppsgen'), implode(__(' and ', 'ppsgen'), $sent))];
   }
 
+  // Front-end submits are read through RequestPpsgen::getVar(), which turns line breaks into spaces. A textarea field
+  // with line breaks is cleaned with sanitize_textarea_field() instead, from the same posted value (same slashes as
+  // before). Values without a line break and every other field type stay exactly as getVar() gave them.
+  public function keepTextareaLineBreaks($formId, $data)
+  {
+    // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the caller has checked the form nonce
+    if (!is_array($data) || empty($_POST['ppsgen_form']) || !is_array($_POST['ppsgen_form'])) {
+      return $data;
+    }
+    // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- sanitized below per field
+    $raw = $_POST['ppsgen_form'];
+    foreach ($this->getFormFields((int) $formId, 'merge') ?: [] as $field) {
+      $settings = !empty($field['settings']) && is_array($field['settings']) ? $field['settings'] : [];
+      $slug = (string) ($settings['field_slug'] ?? '');
+      if (($settings['field_type'] ?? '') !== 'textarea' || $slug === '' || !isset($data[$slug], $raw[$slug]) || !is_string($raw[$slug])) {
+        continue;
+      }
+      if (preg_match("/[\r\n]/", $raw[$slug])) {
+        $data[$slug] = sanitize_textarea_field($raw[$slug]);
+      }
+    }
+    return $data;
+  }
+
   public function replaceEmailPlaceholders($message, $fields)
   {
     // Kept for the subject of the email being built (see sendFormEmail)
@@ -1374,7 +1402,8 @@ class FormModelPpsgen extends BaseModelPpsgen
       if (!is_scalar($value)) {
         continue;
       }
-      $message = str_replace("[$key]", esc_html($value), $message);
+      // A multi-line answer (textarea) keeps its lines in the HTML email; one-line values are unchanged
+      $message = str_replace("[$key]", nl2br(esc_html((string) $value)), $message);
     }
     $message = str_replace('[website_name]', esc_html(get_bloginfo('name')), $message);
     // The site's address, for links and buttons in form emails ("back to the shop")

@@ -33,7 +33,7 @@
           </label>
           <button class="button button-primary" style="margin-top: 1px;">
             <i class="fa fa-check"></i>
-            <?php _e('Save', PPS_LANG_CODE); ?>
+            <?php _e('Create PopUp', PPS_LANG_CODE); ?>
           </button>
           <?php echo viewPps::ksesString(htmlPps::defaultNonceForAdminPanel()); ?>
           <?php echo viewPps::ksesString(htmlPps::hidden('original_id')); ?>

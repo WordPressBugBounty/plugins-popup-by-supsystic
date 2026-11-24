@@ -29,6 +29,7 @@
         </ul>
       </nav>
       <div class="supsystic-container supsystic-<?php echo esc_html($this->activeTab); ?>">
+        <?php echo esc_html(optionsViewPps::DISCOUNT_SLOT); ?>
         <?php echo viewPps::ksesString($this->content); ?>
         <div class="clear"></div>
       </div>

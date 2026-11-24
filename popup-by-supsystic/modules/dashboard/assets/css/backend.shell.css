@@ -1815,6 +1815,19 @@ a.ppsgenPlayCard:hover {
   margin: 8px 0;
 }
 
+/* CES PRO: the counts are always shared, a status line instead of the switch */
+.ppsgenUsageSettings .ppsgenUsageForced {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+  font-weight: 600;
+}
+
+.ppsgenUsageSettings .ppsgenUsageForced .dashicons {
+  color: #34d399;
+}
+
 .ppsgenUsageDetails pre {
   max-height: 420px;
   overflow: auto;

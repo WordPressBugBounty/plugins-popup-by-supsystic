@@ -11,6 +11,28 @@ class optionsPps extends modulePps
     //dispatcherPps::addAction('afterModulesInit', array($this, 'initAllOptValues'));
     add_action('init', [$this, 'initAllOptValues'], 99); // It should be init after all languages was inited (frame::connectLang)
     dispatcherPps::addFilter('mainAdminTabs', [$this, 'addAdminTab']);
+    if (is_admin()) {
+      // One modern look for all Classic Popup pages (the same design as Contact Form Classic, Photo Gallery, Data Tables)
+      add_action('admin_enqueue_scripts', [$this, 'enqueueDesign'], 100);
+      add_filter('admin_body_class', [$this, 'addDesignBodyClass']);
+    }
+  }
+  public function isDesignPage()
+  {
+    return framePps::_()->isAdminPlugPage();
+  }
+  public function enqueueDesign()
+  {
+    if (!$this->isDesignPage()) {
+      return;
+    }
+    $ver = PPS_VERSION . '-ds-' . max((int) @filemtime(__DIR__ . '/css/admin.design.css'), (int) @filemtime(__DIR__ . '/js/admin.design.js'));
+    wp_enqueue_style('pps-admin-design', $this->getModPath() . 'css/admin.design.css', [], $ver);
+    wp_enqueue_script('pps-admin-design', $this->getModPath() . 'js/admin.design.js', ['jquery'], $ver, true);
+  }
+  public function addDesignBodyClass($classes)
+  {
+    return $this->isDesignPage() ? $classes . ' pps-ui ' : $classes;
   }
   public function initAllOptValues()
   {

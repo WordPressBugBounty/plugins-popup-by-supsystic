@@ -14,6 +14,7 @@ class DashboardModulePpsgen extends BaseModulePpsgen
       $this->getModel()->maybeMigrate();
       $this->getModel()->ensureMailConfigStorage();
       add_action('admin_menu', [$this, 'registerPluginPages']);
+      add_action('admin_menu', [$this, 'markMenuGroup'], 999);
       add_action('admin_init', [$this, 'maybeOpenOverviewFirst']);
       add_filter('option_page_capability_' . 'ppsgen', 'manage_options');
       add_action('admin_enqueue_scripts', [$this, 'registerPluginBackendLayoutAssets']);
@@ -254,12 +255,25 @@ class DashboardModulePpsgen extends BaseModulePpsgen
     }
   }
 
+  /** Marks the CES sidebar item as part of the Supsystic group (spacing around the group: printMenuIconStyle) */
+  public function markMenuGroup()
+  {
+    global $menu;
+    foreach ((array) $menu as $k => $item) {
+      if (isset($item[2]) && $item[2] === 'ppsgen' && strpos((string) ($item[4] ?? ''), 'supsystic-menu-group') === false) {
+        $menu[$k][4] = trim(($item[4] ?? '') . ' supsystic-menu-group');
+      }
+    }
+  }
+
   public function registerPluginPages()
   {
     // One WordPress menu entry, right under Dashboard, with the Supsystic logo: the CES top bar handles everything inside the plugin
     add_menu_page(
       __('Customer Engagement', 'ppsgen'),
-      __('Customer Engagement', 'ppsgen'),
+      // "CES" with two small captions (printMenuIconStyle places them above and below it). Screen readers read
+      // "CES Forms, Popups, CRM, Email & Marketing Automation"; where WordPress hides menu names the item is just "CES"
+      '<span class="ppsgenMenuTitle"><span class="ppsgenMenuMain">CES</span> <span class="ppsgenMenuTag">' . esc_html__('Forms, Popups, CRM', 'ppsgen') . '</span><span class="screen-reader-text">,</span> <span class="ppsgenMenuBy">' . esc_html__('Email & Marketing Automation', 'ppsgen') . '</span></span>',
       'manage_options',
       'ppsgen',
       [$this, 'renderPluginPage'],
@@ -273,7 +287,47 @@ class DashboardModulePpsgen extends BaseModulePpsgen
   {
     ?>
     <style id="ppsgen-menu-icon">
-      #adminmenu #toplevel_page_ppsgen .wp-menu-image img { width: 20px; height: 20px; padding: 7px 0 0; opacity: 1; }
+      /* Monochrome like the WordPress menu icons: the logo is a mask painted with currentColor, so the admin colour
+         scheme colours it (grey, hover, current). The <img> stays as the fallback for browsers without mask support. */
+      #adminmenu #toplevel_page_ppsgen .wp-menu-image img { display: none; }
+      #adminmenu #toplevel_page_ppsgen .wp-menu-image::before {
+        content: ""; display: block; box-sizing: content-box;
+        width: 20px; height: 20px; padding: 7px 0 0; margin: 0 auto;
+        background-color: currentColor;
+        /* content-box: the mask fills the 20px box under the padding, like a dashicon glyph (not centred in padding + box) */
+        -webkit-mask: url("<?php echo esc_url(PPSGEN_MODULES_URL . 'dashboard/assets/img/menu-logo.png'); ?>") center / 20px 20px no-repeat content-box;
+                mask: url("<?php echo esc_url(PPSGEN_MODULES_URL . 'dashboard/assets/img/menu-logo.png'); ?>") center / 20px 20px no-repeat content-box;
+        /* The gear turns once on hover and back on leave, like the supsystic.com logo; the centre of the 20px icon box
+           (the padding is on top only, 7px or 13px for the tall item) */
+        transform-origin: 50% calc(100% - 10px);
+        transition: transform .6s cubic-bezier(.4, 0, .2, 1), background-color .2s ease, color .1s ease-in;
+      }
+      #adminmenu #toplevel_page_ppsgen:hover .wp-menu-image::before,
+      #adminmenu #toplevel_page_ppsgen > a:focus .wp-menu-image::before { transform: rotate(360deg); background-color: #4ae8ea; }
+      @media (prefers-reduced-motion: reduce) {
+        #adminmenu #toplevel_page_ppsgen .wp-menu-image::before { transition: background-color .2s ease, color .1s ease-in; }
+        #adminmenu #toplevel_page_ppsgen:hover .wp-menu-image::before,
+        #adminmenu #toplevel_page_ppsgen > a:focus .wp-menu-image::before { transform: none; }
+      }
+      /* The Supsystic items (right under Dashboard) set apart: space above the first and below the last (same rules in every Supsystic plugin) */
+      #adminmenu li:not(.supsystic-menu-group) + li.supsystic-menu-group { margin-top: 8px; }
+      #adminmenu li.supsystic-menu-group + li:not(.supsystic-menu-group) { margin-top: 8px; }
+      /* Menu name: "CES", "Forms, Popups, CRM" above it and "Email & Marketing Automation" below it. The captions show only where WordPress
+         shows menu names (wide screens with the menu open, and the phone menu); everywhere else the item is "CES". */
+      #adminmenu #toplevel_page_ppsgen .ppsgenMenuTitle { position: relative; display: block; }
+      #adminmenu #toplevel_page_ppsgen .ppsgenMenuTag,
+      #adminmenu #toplevel_page_ppsgen .ppsgenMenuBy { display: none; }
+      @media screen and (min-width: 961px), screen and (max-width: 782px) {
+        body:not(.folded) #adminmenu #toplevel_page_ppsgen div.wp-menu-name { padding-top: 14px; padding-bottom: 14px; }
+        body:not(.folded) #adminmenu #toplevel_page_ppsgen div.wp-menu-image { height: 46px; }
+        body:not(.folded) #adminmenu #toplevel_page_ppsgen .wp-menu-image::before { padding-top: 13px; }
+        body:not(.folded) #adminmenu #toplevel_page_ppsgen .ppsgenMenuTag,
+        /* One line each, never wider than the menu: up to its right edge (the 8px padding of the name), a longer
+           translation ends with an ellipsis */
+        body:not(.folded) #adminmenu #toplevel_page_ppsgen .ppsgenMenuBy { display: block; position: absolute; left: 0; right: -8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 8.5px; line-height: 11px; font-weight: 400; letter-spacing: 0; opacity: .75; }
+        body:not(.folded) #adminmenu #toplevel_page_ppsgen .ppsgenMenuTag { bottom: 100%; }
+        body:not(.folded) #adminmenu #toplevel_page_ppsgen .ppsgenMenuBy { top: 100%; }
+      }
     </style>
     <?php
   }

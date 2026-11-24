@@ -2691,6 +2691,103 @@ class ContactModelPpsgen extends BaseModelPpsgen
     ];
   }
 
+  // The contact editor is read through RequestPpsgen::getVar(), which turns line breaks into spaces. A textarea field
+  // with line breaks is cleaned with sanitize_textarea_field() instead, from the same posted value (same slashes as
+  // before). Values without a line break and every other field type stay exactly as getVar() gave them.
+  public function keepTextareaLineBreaks($data)
+  {
+    // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the caller has checked the nonce
+    if (!is_array($data) || empty($data['contact']['contact_fields']) || !isset($_POST['data']['contact']['contact_fields']) || !is_array($_POST['data']['contact']['contact_fields'])) {
+      return $data;
+    }
+    // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- sanitized below per field
+    $raw = $_POST['data']['contact']['contact_fields'];
+    $contactFieldModel = null;
+    foreach ($raw as $slug => $value) {
+      if (!is_string($value) || !isset($data['contact']['contact_fields'][$slug]) || !preg_match("/[\r\n]/", $value)) {
+        continue;
+      }
+      if ($contactFieldModel === null) {
+        // Through the frame: PRO's contactExt model has no "contact_field" submodule of its own
+        $contactModule = $this->getFrame()->getModule('contact');
+        $contactFieldSubmod = $contactModule ? $contactModule->getSubmod('contact_field') : null;
+        $contactFieldModel = $contactFieldSubmod ? $contactFieldSubmod->getModel() : false;
+      }
+      if (!$contactFieldModel) {
+        return $data;
+      }
+      if ($contactFieldModel->getContactFieldTypeBySlug($slug) === 'textarea') {
+        $data['contact']['contact_fields'][$slug] = sanitize_textarea_field($value);
+      }
+    }
+    return $data;
+  }
+
+  // CSV text → one string per record. A line break inside a quoted cell stays in its record (arrayToCsv() writes
+  // multi-line values that way). Files without such cells split exactly line by line, as before; if the quote-aware
+  // split gives a multi-line record that does not parse into the header's column count, the old line split is used.
+  protected function splitCsvRecords(string $content, string $delimiter = ';'): array
+  {
+    $lines = preg_split("/\r\n|\n|\r/", $content);
+    if (strpos($content, '"') === false) {
+      return $lines;
+    }
+    $records = [];
+    $current = '';
+    $state = 'start'; // start | plain | quoted | closed
+    $multiLine = false;
+    $len = strlen($content);
+    for ($i = 0; $i < $len; $i++) {
+      $ch = $content[$i];
+      if ($state === 'quoted') {
+        if ($ch === '"') {
+          if ($i + 1 < $len && $content[$i + 1] === '"') {
+            $current .= '""';
+            $i++;
+            continue;
+          }
+          $state = 'closed';
+        } elseif ($ch === "\r" || $ch === "\n") {
+          $multiLine = true;
+        }
+        $current .= $ch;
+        continue;
+      }
+      if ($ch === "\r" || $ch === "\n") {
+        if ($ch === "\r" && $i + 1 < $len && $content[$i + 1] === "\n") {
+          $i++;
+        }
+        $records[] = $current;
+        $current = '';
+        $state = 'start';
+        continue;
+      }
+      if ($ch === $delimiter) {
+        $state = 'start';
+      } elseif ($state === 'start') {
+        $state = $ch === '"' ? 'quoted' : 'plain';
+      } elseif ($state === 'closed') {
+        $state = 'plain';
+      }
+      $current .= $ch;
+    }
+    // A quote that is never closed (a hand-edited file) would swallow the rest of the file: split line by line, as before
+    if ($state === 'quoted') {
+      return $lines;
+    }
+    $records[] = $current;
+    if (!$multiLine) {
+      return $lines;
+    }
+    $columns = count(str_getcsv((string) ($records[0] ?? ''), $delimiter));
+    foreach ($records as $record) {
+      if ((strpos($record, "\n") !== false || strpos($record, "\r") !== false) && count(str_getcsv($record, $delimiter)) !== $columns) {
+        return $lines;
+      }
+    }
+    return $records;
+  }
+
   private function arrayToCsv(array $fields, $delimiter = ';', $enclosure = '"')
   {
     $escaped = [];
@@ -2870,8 +2967,8 @@ class ContactModelPpsgen extends BaseModelPpsgen
     if (strncmp($csv_content, "\xEF\xBB\xBF", 3) === 0) {
       $csv_content = substr($csv_content, 3);
     }
-    // Parse CSV with proper delimiter and encoding
-    $csv_rows = preg_split("/\r\n|\n|\r/", trim($csv_content));
+    // Parse CSV with proper delimiter and encoding (a quoted cell may hold line breaks, as our export writes them)
+    $csv_rows = $this->splitCsvRecords(trim($csv_content), ';');
     if (empty($csv_rows)) {
       $this->setStatus('error');
       $this->setMessage(esc_html__('Empty or invalid CSV file', 'ppsgen'));
@@ -2929,8 +3026,11 @@ class ContactModelPpsgen extends BaseModelPpsgen
               case 'email':
                 $fields[$slug] = sanitize_email($value);
                 break;
-              case 'text':
               case 'textarea':
+                // Keep the line breaks of a multi-line cell; a one-line value is cleaned exactly as before
+                $fields[$slug] = preg_match("/[\r\n]/", $value) ? sanitize_textarea_field($value) : sanitize_text_field($value);
+                break;
+              case 'text':
               case 'password':
               case 'hidden':
                 $fields[$slug] = sanitize_text_field($value);
@@ -2982,6 +3082,20 @@ class ContactModelPpsgen extends BaseModelPpsgen
         'user_id' => $wp_user_id,
         'verified' => $verified,
       ];
+      if ($existing_contact_id && in_array($duplicate_logic, ['update', 'rewrite'], true)) {
+        // Keep what the CSV does not set: an empty or 0 wp_user_id / verified keeps the stored value, the date added
+        // never changes, and "update" adds the CSV tags to the contact's tags instead of replacing them
+        $stored = $wpdb->get_row($wpdb->prepare("SELECT wp_user_id, verified, created_at FROM {$wpdb->prefix}ppsgen_contacts WHERE id = %d", $existing_contact_id), ARRAY_A);
+        if (!empty($stored)) {
+          $contact_data_edit['contact']['wp_user_id'] = $wp_user_id > 0 ? $wp_user_id : (int) $stored['wp_user_id'];
+          $contact_data_edit['contact']['verified'] = $verified > 0 ? $verified : (int) $stored['verified'];
+          $contact_data_edit['contact']['created_at'] = $stored['created_at'];
+        }
+        if ($duplicate_logic === 'update') {
+          $current_tag_ids = array_map('intval', (array) $wpdb->get_col($wpdb->prepare("SELECT tag_id FROM {$wpdb->prefix}ppsgen_contact_to_tags WHERE contact_id = %d", $existing_contact_id)));
+          $contact_data_edit['contact']['contact_tags']['selected_contact_tags'] = array_values(array_unique(array_merge($current_tag_ids, $merged_tag_ids)));
+        }
+      }
       if ($existing_contact_id && $duplicate_logic === 'skip') {
         $skip_count++;
         continue;

@@ -4,7 +4,7 @@ if (!defined('ABSPATH')) {
   exit();
 }
 
-define('PPSGEN_VERSION', '2.1.0');
+define('PPSGEN_VERSION', '2.2.0');
 define('PPSGEN_DS', DIRECTORY_SEPARATOR);
 define('PPSGEN_PLUGIN_NAME', 'ppsgen');
 define('PPSGEN_PLUGIN_SHORTNAME', 'ppsgen');
@@ -182,6 +182,17 @@ if (!function_exists('ppsgen_is_legacy_active')) {
   function ppsgen_is_legacy_active(): bool
   {
     return ppsgen_is_legacy_user() && (bool) get_option(PPSGEN_LEGACY_ACTIVE_OPTION, 0);
+  }
+}
+
+/**
+ * CES runs in CES mode (not the Classic PopUp mode of old installs). Other Supsystic plugins (Contact Form) ask this to
+ * leave out their Classic items (the "+ New" menu) while CES is the active builder; without CES the function is absent.
+ */
+if (!function_exists('ppsgen_is_ces_mode')) {
+  function ppsgen_is_ces_mode(): bool
+  {
+    return !ppsgen_is_legacy_active();
   }
 }
 
@@ -1394,5 +1405,67 @@ if (!function_exists('ppsgen_repair_eca_cron_events')) {
         wp_schedule_event(time() + $hook[3], $hook[0], $hookName);
       }
     }
+  }
+}
+
+// Default validation rule of the CRM name fields: letters of any alphabet (with accents), spaces, hyphens and
+// apostrophes (' and ’), e.g. "José", "Ольга Петрова", "Anne-Marie", "O’Brien". To change it, edit the brackets here
+// (write "-" as "\-": browsers compile the HTML pattern with the "v" flag). Fields that still hold an older default
+// get the new rule on the next admin page load (InstallerPpsgen::maybeMigrateNameRule); custom rules stay.
+if (!defined('PPSGEN_NAME_PATTERN')) {
+  define('PPSGEN_NAME_PATTERN', '^[\p{L}\p{M} \'’\-]{1,255}$');
+}
+
+if (!function_exists('ppsgen_name_pattern_stored')) {
+  // The default name rule as written into field settings: plain backslashes, not the editor's "@@BL@@" codes, so the
+  // server check of CES 2.1.0 (which does not decode them) still accepts names if a site rolls back after the update
+  function ppsgen_name_pattern_stored(): string
+  {
+    return PPSGEN_NAME_PATTERN;
+  }
+}
+
+if (!function_exists('ppsgen_upgrade_name_rule_settings')) {
+  // Field settings JSON → the same JSON with an old shipped default name rule replaced by PPSGEN_NAME_PATTERN.
+  // Only exact old defaults are replaced, so a custom rule stays; the old "a-Z letters" tooltip goes with it.
+  function ppsgen_upgrade_name_rule_settings(string $json): string
+  {
+    if ($json === '' || strpos($json, '"pattern"') === false) {
+      return $json;
+    }
+    $settings = json_decode($json, true);
+    if (!is_array($settings) || !isset($settings['pattern']) || !is_string($settings['pattern'])) {
+      return $json;
+    }
+    $rule = strtr($settings['pattern'], ['@@BL@@' => '\\', '@@SQ@@' => "'", '@@DQ@@' => '"']);
+    // ASCII defaults of CES ≤ 2.1.0 and of template packages, plus the letters-and-spaces rule used before hyphens/apostrophes
+    $oldDefaults = ['^[a-zA-Z]{1,255}$', '^[a-zA-Z ]{1,255}$', '^[\p{L}\p{M} ]{1,255}$'];
+    if ($rule === PPSGEN_NAME_PATTERN || !in_array($rule, $oldDefaults, true)) {
+      return $json;
+    }
+    $replace = ['"pattern":' . wp_json_encode($settings['pattern']) => '"pattern":' . wp_json_encode(ppsgen_name_pattern_stored())];
+    $settings['pattern'] = ppsgen_name_pattern_stored();
+    $titles = [
+      'Enter your first name from 1 to 255 symbols support a-Z letters' => 'Enter your first name',
+      'Enter your last name from 1 to 255 symbols support a-Z letters' => 'Enter your last name',
+      'Enter your name from 1 to 255 symbols support a-Z letters and space symbol' => 'Enter your name',
+    ];
+    foreach ($titles as $oldTitle => $newTitle) {
+      // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- the old default tooltips, as translated at install
+      if (isset($settings['title']) && ($settings['title'] === $oldTitle || $settings['title'] === __($oldTitle, 'ppsgen'))) {
+        // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText
+        $replace['"title":' . wp_json_encode($settings['title'])] = '"title":' . wp_json_encode(__($newTitle, 'ppsgen'));
+        $settings['title'] = __($newTitle, 'ppsgen');
+        break;
+      }
+    }
+    // Change only these values and keep the rest of the stored JSON byte for byte; re-encode if the JSON is written differently
+    $count = 0;
+    $out = $json;
+    foreach ($replace as $from => $to) {
+      $out = str_replace($from, $to, $out, $n);
+      $count += $n;
+    }
+    return $count === count($replace) ? $out : (string) wp_json_encode($settings);
   }
 }

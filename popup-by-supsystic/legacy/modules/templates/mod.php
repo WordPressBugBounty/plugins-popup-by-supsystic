@@ -18,7 +18,8 @@ class templatesPps extends modulePps
         $this->loadCoreCss();
         $this->loadChosenSelects();
 
-        framePps::_()->addStyle('suptablesui', PPS_CSS_PATH . 'suptablesui.min.css');
+        // -bs1: the global box-sizing rules are scoped away from the WP admin menu / admin bar
+        framePps::_()->addStyle('suptablesui', PPS_CSS_PATH . 'suptablesui.min.css', [], PPS_VERSION . '-bs1');
         // Despite the name, this file also carries core admin layout styles (breadcrumbs,
         // footer, content wrapper, overview tab sections) shared across all plugin tabs -
         // not just the (removed) AC promo popup. Keep enqueued.

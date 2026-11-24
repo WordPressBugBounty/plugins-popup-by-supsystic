@@ -3,7 +3,8 @@
 if (!defined('ABSPATH')) {
   exit();
 }
-if (!function_exists('ppsgen_usage_tracking_choice') || ppsgen_usage_tracking_choice() !== '') {
+// Not asked while CES PRO shares the counts anyway (ppsgen_usage_stats_forced)
+if (!function_exists('ppsgen_usage_tracking_choice') || ppsgen_usage_tracking_choice() !== '' || (function_exists('ppsgen_usage_tracking_forced') && ppsgen_usage_tracking_forced())) {
   return;
 }
 ?>

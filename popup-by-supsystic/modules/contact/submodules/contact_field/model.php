@@ -988,19 +988,25 @@ class ContactFieldSubmoduleModelPpsgen extends BaseModelPpsgen
   public function getDefaultFieldSettings($field_slug)
   {
     $settings = [];
+    // PPSGEN_NAME_PATTERN (functions.php), escaped for the JSON below; "’" is written as ’, so the stored settings stay ASCII
+    $namePattern = substr((string) wp_json_encode(ppsgen_name_pattern_stored()), 1, -1);
     $settings['first_name'] =
       '{"required":"0","placeholder":"' .
       __('First name', 'ppsgen') .
       '","show_tooltip":"1","title":"' .
-      __('Enter your first name from 1 to 255 symbols support a-Z letters', 'ppsgen') .
-      '","min_length":"0","max_length":"255","pattern":"^[a-zA-Z]{1,255}$","autocomplete":"1"}';
+      __('Enter your first name', 'ppsgen') .
+      '","min_length":"0","max_length":"255","pattern":"' .
+      $namePattern .
+      '","autocomplete":"1"}';
     $settings['last_name'] =
       '{"required":"0","placeholder":"' .
       __('Last name', 'ppsgen') .
       '","show_tooltip":"1","title":"' .
-      __('Enter your last name from 1 to 255 symbols support a-Z letters', 'ppsgen') .
-      '","min_length":"0","max_length":"255","pattern":"^[a-zA-Z]{1,255}$","autocomplete":"1"}';
-    $settings['email'] = '{"required":"1","placeholder":"' . __('Email', 'ppsgen') . '","show_tooltip":"1","title":"' . __('Enter your email', 'ppsgen') . '","min_length":"0","max_length":"255","pattern":"^[a-zA-Z]{1,255}$","autocomplete":"1"}';
+      __('Enter your last name', 'ppsgen') .
+      '","min_length":"0","max_length":"255","pattern":"' .
+      $namePattern .
+      '","autocomplete":"1"}';
+    $settings['email'] = '{"required":"1","placeholder":"' . __('Email', 'ppsgen') . '","show_tooltip":"1","title":"' . __('Enter your email', 'ppsgen') . '","min_length":"0","max_length":"255","pattern":"' . $namePattern . '","autocomplete":"1"}';
     $settings['phone'] = '{"required":"0","placeholder":"' . __('Phone number', 'ppsgen') . '","show_tooltip":"1","title":"' . __('Enter your phone number', 'ppsgen') . '","min_length":"0","max_length":"255","mask":"+42(099)999-99-99","autocomplete":"1"}';
     $settings['additional_info'] =
       '{"required":"0","placeholder":"' . __('Additional info', 'ppsgen') . '","show_tooltip":"1","title":"' . __('You can enter here additional info', 'ppsgen') . '","min_length":"0","max_length":"255","max_length_textarea":"9999999"}';

@@ -99,24 +99,6 @@ class DashboardControllerPpsgen extends BaseControllerPpsgen
     wp_send_json_success(['message' => __('Legacy upgrade popup hidden for today.', 'ppsgen')]);
   }
 
-  public function feedbackNoticeAction()
-  {
-    check_ajax_referer('ppsgenAjaxNonce', 'nonce_code');
-    if (!current_user_can('manage_options')) {
-      wp_send_json_error();
-    }
-    $feedbackAction = sanitize_key((string) $this->getFrame()->core('request')->getVar('feedback_action', 'post'));
-    $res = $this->getModel()->saveFeedbackNoticeAction($feedbackAction);
-    if (!empty($res)) {
-      wp_send_json_success([
-        'message' => __('Success!', 'ppsgen'),
-        'review_url' => 'https://wordpress.org/support/plugin/popup-by-supsystic/reviews/#new-post',
-      ]);
-    }
-    wp_send_json_error(['message' => __('An error occurred.', 'ppsgen')]);
-    wp_die();
-  }
-
   public function proOfferNoticeAction()
   {
     check_ajax_referer('ppsgenAjaxNonce', 'nonce_code');

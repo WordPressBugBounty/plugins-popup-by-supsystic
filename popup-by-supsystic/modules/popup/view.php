@@ -113,7 +113,9 @@ class PopupViewPpsgen extends BaseViewPpsgen
       return (int) ($row['id'] ?? 0);
     }, $data['rows']);
     $statsByPopup = $model->getPopupStatsSummaryByIds($popupIds);
+    $classicImport = $this->getModule()->getSubmod('classic_import');
     $this->assign([
+      'classicImportBanner' => $classicImport ? $classicImport->getBannerHtml() : '',
       'rows' => $data['rows'],
       'statsByPopup' => $statsByPopup,
       'total' => $data['total'],
@@ -1123,6 +1125,38 @@ class PopupViewPpsgen extends BaseViewPpsgen
     return $html;
   }
 
+  // Popup text runs through "the_content" (shortcodes, embeds, paragraphs). On a page built with Elementor, Elementor's
+  // filter would replace it with the whole page, so that one filter sits out for this call. Its wpautop/wptexturize
+  // bookkeeping is restored first and put back afterwards, so the page and other plugins see the same state as before.
+  // Without Elementor this is exactly apply_filters('the_content', $content).
+  protected function applyTextContentFilters($content)
+  {
+    $elementor = null;
+    $priority = false;
+    if (class_exists('\Elementor\Plugin') && isset(\Elementor\Plugin::$instance) && is_object(\Elementor\Plugin::$instance) && isset(\Elementor\Plugin::$instance->frontend) && is_object(\Elementor\Plugin::$instance->frontend)) {
+      $elementor = \Elementor\Plugin::$instance->frontend;
+      $priority = has_filter('the_content', [$elementor, 'apply_builder_in_content']);
+    }
+    if ($priority === false) {
+      return apply_filters('the_content', $content);
+    }
+    $filterState = function () {
+      return [has_filter('the_content', 'wpautop'), has_filter('the_content', 'shortcode_unautop'), has_filter('the_content', 'wptexturize')];
+    };
+    $before = $filterState();
+    if (method_exists($elementor, 'restore_content_filters')) {
+      $elementor->restore_content_filters();
+    }
+    $restored = $filterState() !== $before;
+    remove_filter('the_content', [$elementor, 'apply_builder_in_content'], $priority);
+    $content = apply_filters('the_content', $content);
+    add_filter('the_content', [$elementor, 'apply_builder_in_content'], $priority);
+    if ($restored && method_exists($elementor, 'remove_content_filters')) {
+      $elementor->remove_content_filters();
+    }
+    return $content;
+  }
+
   public function popupFrontendRenderFieldContent($field)
   {
     $component = $this->getComponent();
@@ -1133,7 +1167,7 @@ class PopupViewPpsgen extends BaseViewPpsgen
         return esc_html($text);
       case 'textarea':
         $content = $component->nvalue($field['settings']['html_textarea_content'] ?? '');
-        $content = apply_filters('the_content', $content);
+        $content = $this->applyTextContentFilters($content);
         return $this->getFrame()->core('helper')->wpKses($content);
       case 'iframe':
         $frameUrl = $component->nvalue($field['settings']['iframe_url'] ?? '');
@@ -1193,7 +1227,7 @@ class PopupViewPpsgen extends BaseViewPpsgen
         $svgIcon = $component->nvalue($field['settings']['svg_icon'] ?? '');
         if (empty($svgIcon)) {
           return '';
-        }
+        }
         $iconHtml = '';
         if (!empty($iconUrl)) {
           $iconHtml .= '<a ';
@@ -1342,6 +1376,8 @@ class PopupViewPpsgen extends BaseViewPpsgen
         $cssLine .= "width:100%; height: 100%;";
       }
       $cssLine .= "}";
+      // The element's own settings (margins, padding, size…) below go to the frame's box: open its rule again
+      $cssLine .= ".{$class} {";
     } elseif ($type == 'timer') {
       // The timer's own rules come first; the element rule (margin, padding, border…) is opened after them
       $cssLine = '';
@@ -1659,6 +1695,10 @@ class PopupViewPpsgen extends BaseViewPpsgen
     }
 
     $cssLine .= '}';
+    if ($type == 'iframe' && !empty($component->value($settings['iframe_responsive'] ?? null, ''))) {
+      // A responsive frame keeps its 16:9 box whatever the padding and height settings say
+      $cssLine .= ".{$class} { padding-bottom: 56.25% !important; height: 0 !important; }";
+    }
 
     $fontColor = $component->value($settings['link_color'] ?? null, '');
     $fontColorHover = $component->value($settings['link_hover_color'] ?? null, '');

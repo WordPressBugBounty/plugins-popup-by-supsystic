@@ -24,8 +24,6 @@ class DashboardViewPpsgen extends BaseViewPpsgen
     $this->assign('isHome', $isHome);
     $this->assign('emailStatus', $this->getModel()->getEmailSendingStatus());
     $this->assign('proLicenseNotice', $this->getModel()->getProLicenseNoticeData());
-    // Ask for a review only on Home, never on top of the user's work
-    $this->assign('feedbackNotice', $isHome ? $this->getModel()->getFeedbackNoticeData() : []);
     $navigationHtml = $this->renderTpl('navigation', 'dashboard');
     $this->assign('moduleContent', $moduleContent);
     $contentHtml = $this->renderTpl('content', 'dashboard');

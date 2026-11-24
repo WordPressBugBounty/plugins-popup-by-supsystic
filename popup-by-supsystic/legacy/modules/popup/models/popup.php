@@ -92,9 +92,21 @@ class popupModelPps extends modelPps
         $replaceFrom[] = $this->_linksReplacement['oldAssets']['url'];
         $replaceTo[] = $this->_linksReplacement['assetsUrl']['url'];
         /*****/
+        // Popups saved by Classic 1.x point to its files in the plugin's root assets/ folder, which is legacy/assets/
+        // since CES 2.0 (the old folder does not exist any more): those links go to the files where they are now
+        $newAssets = $this->_linksReplacement['assetsUrl']['url'];
+        $oldAssets = str_replace('/legacy/assets/', '/assets/', $newAssets);
+        if ($oldAssets !== $newAssets && strpos($oldAssets, PPS_SITE_URL) === 0) {
+          array_unshift($replaceFrom, '[' . $this->_linksReplacement['siteUrl']['key'] . ']' . substr($oldAssets, strlen(PPS_SITE_URL)));
+          array_unshift($replaceTo, $newAssets);
+        }
         foreach ($this->_linksReplacement as $k => $rData) {
           $replaceFrom[] = '[' . $rData['key'] . ']';
           $replaceTo[] = $rData['url'];
+        }
+        if ($oldAssets !== $newAssets) {
+          $replaceFrom[] = $oldAssets;
+          $replaceTo[] = $newAssets;
         }
       }
       $data = str_replace($replaceFrom, $replaceTo, $data);

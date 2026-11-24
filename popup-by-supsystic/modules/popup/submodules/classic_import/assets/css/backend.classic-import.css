@@ -1,0 +1,31 @@
+/* Popups › Move from Classic Popup: the Contact Form move's look (ppsgen-cfi-*, backend.import.css) plus these rules */
+.ppsgen-cpi .ppsgen-cpi-onsite {
+  font-weight: 600;
+}
+.ppsgen-cpi .ppsgen-cfi-row-side {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+/* "Works with CES PRO": Classic PRO settings moved into CES Free (kept, they work once CES PRO is on) */
+.ppsgen-cpi .ppsgen-cfi-cols:has(.ppsgen-cfi-col.is-pro) {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.ppsgen-cpi .ppsgen-cfi-col.is-pro {
+  border: 1px dashed rgba(255, 190, 43, 0.6);
+  background: rgba(255, 190, 43, 0.08);
+}
+.ppsgen-cpi .ppsgen-cfi-col.is-pro h4 .dashicons {
+  color: #e0a100;
+}
+.ppsgen-cpi .ppsgen-cfi-col.is-pro li::before {
+  background: #ffbe2b;
+}
+.ppsgen-cpi .ppsgen-cfi-col.is-pro p {
+  margin-top: 6px;
+  font-size: 12px;
+}
+@media screen and (max-width: 960px) {
+  .ppsgen-cpi .ppsgen-cfi-cols:has(.ppsgen-cfi-col.is-pro) {
+    grid-template-columns: 1fr;
+  }
+}

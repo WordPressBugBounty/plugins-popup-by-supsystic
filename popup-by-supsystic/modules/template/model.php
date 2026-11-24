@@ -2433,7 +2433,8 @@ class TemplateModelPpsgen extends BaseModelPpsgen
           'is_default' => 0,
           'only_form' => !empty($field['only_form']) ? 1 : 0,
           'options' => (string) ($field['options'] ?? ''),
-          'settings' => (string) ($field['settings'] ?? '{}'),
+          // Older packages carry the old "a-Z letters" name rule; new fields get the current default instead
+          'settings' => ppsgen_upgrade_name_rule_settings((string) ($field['settings'] ?? '{}')),
           'order_index' => 0,
           'created_at' => $now,
           'updated_at' => $now,

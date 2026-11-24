@@ -7,17 +7,44 @@ class supsystic_promoViewPps extends viewPps
     $this->assign('promoLink', $this->getModule()->generateMainLink('utm_source=plugin&utm_medium=onexit&utm_campaign=popup'));
     parent::display('additionalmainAdminShowOnOptions');
   }
+  /**
+   * Overview: a landing page that moves Classic users to CES and offers CES PRO with PopupToCES30 (as the Contact Form
+   * Classic Overview). The move state and the offer come from the move banner (core/ClassicMoveBanner.php).
+   */
   public function getOverviewTabContent()
   {
-    framePps::_()->getModule('templates')->loadJqueryUi();
-
-    framePps::_()->getModule('templates')->loadSlimscroll();
-    framePps::_()->addScript('admin.overview', $this->getModule()->getModPath() . 'js/admin.overview.js');
-    framePps::_()->addStyle('admin.overview', $this->getModule()->getModPath() . 'css/admin.overview.css');
-    $this->assign('mainLink', $this->getModule()->getMainLink());
-    $this->assign('faqList', $this->getFaqList());
+    $path = $this->getModule()->getModPath();
+    $dir = __DIR__ . '/../';
+    $ver = PPS_VERSION . '-ov-' . (int) @filemtime($dir . 'css/admin.overview-ces.css');
+    framePps::_()->addStyle('pps-overview-ces', $path . 'css/admin.overview-ces.css', [], $ver);
+    $state = class_exists('PpsgenClassicMoveBanner') ? PpsgenClassicMoveBanner::state() : ['total' => 0, 'moved' => 0, 'allMoved' => false, 'url' => '', 'label' => '', 'coupon' => null, 'classicPro' => false, 'cesPro' => false];
+    $this->assign('state', $state);
     $this->assign('serverSettings', $this->getServerSettings());
-    return parent::getContent('overviewTabContent');
+    $this->assign('cesOffer', '');
+    $this->assign('couponHtml', '');
+    if (!$state['cesPro'] && !empty($state['coupon'])) {
+      framePps::_()->addStyle('pps-pro-offer', $path . 'css/admin.pro-offer.css', [], $ver);
+      framePps::_()->addScript('pps-pro-offer', $path . 'js/admin.pro-offer.js', [], $ver, true);
+      $this->assign('couponHtml', PpsgenClassicMoveBanner::couponChip('classic_overview'));
+      $this->assign('move', ['url' => $state['url'], 'label' => $state['label']]);
+      $this->assign('coupon', $state['coupon']);
+      $this->assign('cesOffer', $this->getRawContent('cesOffer'));
+    }
+    return $this->getRawContent('overviewTabContent');
+  }
+  /**
+   * A template of this module without the kses pass of getContent(): only for the Overview landing and its offer, static
+   * templates of the plugin (inline SVG, details/summary) whose values are escaped in the template
+   */
+  protected function getRawContent($tpl)
+  {
+    $path = $this->getPath($tpl);
+    if (!$path) {
+      return '';
+    }
+    ob_start();
+    require $path;
+    return (string) ob_get_clean();
   }
   public function getFaqList()
   {
