@@ -38,14 +38,7 @@ class responsePps
   public function mainRedirect($redirectUrl = '')
   {
     $redirectUrl = empty($redirectUrl) ? PPS_SITE_URL : $redirectUrl;
-    $redirectData = [];
-    if (!empty($this->errors)) {
-      $redirectData['ppsErrors'] = $this->errors;
-    }
-    if (!empty($this->messages)) {
-      $redirectData['ppsMsgs'] = $this->messages;
-    }
-    return redirectPps($redirectUrl . (strpos($redirectUrl, '?') ? '&' : '?') . http_build_query($redirectData));
+    return redirectPps($redirectUrl);
   }
   public function error()
   {

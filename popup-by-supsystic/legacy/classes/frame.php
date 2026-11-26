@@ -197,6 +197,24 @@ class framePps
     return $permissions;
   }
   /**
+   * A request can only run the methods a controller declares itself (and the three list ones of the base controller):
+   * not the methods of its model, which the base __call() hands over, nor the service methods of the base controller.
+   * @param controllerPps $controller
+   * @param string $action Action name in lower case
+   * @return bool
+   */
+  private function _isRequestMethod($controller, $action)
+  {
+    if (!$controller || !method_exists($controller, $action)) {
+      return false;
+    }
+    if (method_exists('controllerPps', $action)) {
+      return in_array($action, ['getlistfortbl', 'removegroup', 'clear'], true);
+    }
+    $method = new ReflectionMethod($controller, $action);
+    return $method->isPublic() && !$method->isStatic();
+  }
+  /**
    * Check permissions for action in controller by $code
    * @param string $code Code of controller that need to be checked
    * @param string $action Action that need to be checked
@@ -208,6 +226,9 @@ class framePps
     $mod = $this->getModule($code);
     $action = strtolower($action);
     if ($mod) {
+      if (!$this->_isRequestMethod($mod->getController(), $action)) {
+        return false;
+      }
       $permissions = $mod->getController()->getPermissions();
       $permissionsBase = $mod->getController()->getBasePermissions();
       $permissions = $this->_mergePermissions($permissions, $permissionsBase);

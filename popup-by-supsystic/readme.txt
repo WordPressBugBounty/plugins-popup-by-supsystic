@@ -4,7 +4,7 @@ Tags: lead generation, optin, crm, popup, email marketing
 Requires at least: 5.9
 Tested up to: 7.1
 Requires PHP: 7.3
-Stable tag: 2.2.0
+Stable tag: 2.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -243,6 +243,10 @@ Customer Engagement System connects to the services below only for the features 
 
 = 2026 =
 
+= 2.2.1 — November 25, 2026 =
+
+* General code improvements and security fixes.
+
 = 2.2.0 — November 21, 2026 =
 
 * New: "CES Form" and "CES Popup" blocks for Gutenberg in the Supsystic category, with a live preview and every setting in the sidebar.
@@ -385,6 +389,10 @@ Customer Engagement System connects to the services below only for the features 
 * Improved the GetResponse integration and simplified the email-sending code
 
 == Upgrade Notice ==
+
+= 2.2.1 =
+
+General code improvements and security fixes.
 
 = 2.2.0 =
 

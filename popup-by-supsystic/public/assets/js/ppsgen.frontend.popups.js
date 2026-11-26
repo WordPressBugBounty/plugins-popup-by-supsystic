@@ -448,9 +448,17 @@
         const href = $wrapper.data('href');
         if (!href) return;
         const fbUrl = `https://www.facebook.com/plugins/page.php?` + `href=${href}` + `&tabs=timeline` + `&width=${width}` + `&height=${height}` + `&small_header=true` + `&adapt_container_width=true` + `&hide_cover=false` + `&show_facepile=true&appId`;
-        $wrapper.html(`<div class="fb-widget-container" style="width:100%;height:100%;">
-                          <iframe src="${fbUrl}" width="${width}" height="${height}" style="border:none;overflow:hidden;width:100%;height:${height}px" scrolling="no" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe>
-                      </div>`);
+        // The address comes from the page markup: set it as an attribute, never as part of an HTML string
+        const $iframe = jQuery('<iframe></iframe>').attr({
+          src: fbUrl,
+          width: width,
+          height: height,
+          style: `border:none;overflow:hidden;width:100%;height:${height}px`,
+          scrolling: 'no',
+          frameborder: '0',
+          allow: 'autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share',
+        });
+        $wrapper.empty().append(jQuery('<div class="fb-widget-container" style="width:100%;height:100%;"></div>').append($iframe));
       };
       buildIframe();
       buildIframe();

@@ -69,7 +69,21 @@ abstract class BaseModelPpsgen
     if ($this->_isJson($rawValue)) {
       return json_decode($rawValue, true);
     }
-    return maybe_unserialize($rawValue);
+    if (!is_string($rawValue) || !is_serialized($rawValue)) {
+      return $rawValue;
+    }
+    // Only plain data is ever stored here, and some of these values come from visitors: objects are never created
+    $value = @unserialize(trim($rawValue), ['allowed_classes' => false]);
+    if ($value === false && trim($rawValue) !== 'b:0;') {
+      return $rawValue;
+    }
+    $hasObject = is_object($value);
+    if (is_array($value)) {
+      array_walk_recursive($value, function ($item) use (&$hasObject) {
+        $hasObject = $hasObject || is_object($item);
+      });
+    }
+    return $hasObject ? $rawValue : $value;
   }
 
   public function _isJson($string)
