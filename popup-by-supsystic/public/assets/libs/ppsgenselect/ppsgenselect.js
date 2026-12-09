@@ -9,7 +9,11 @@
     this.container = jQuery('<div class="ppsgenselect-container"></div>');
     this.drop = jQuery('<div class="ppsgenselect-drop"></div>');
     this.results = jQuery('<ul class="ppsgenselect-results"></ul>');
-    this.search = jQuery('<div class="ppsgenselect-search"><span class="fappsgen9 fappsgen-search"></span><input class="ppsgenselect-search-input" type="text" autocomplete="off" placeholder="' + (jQuery(this.element).attr('data-placeholder') || 'Select options') + '" /></div>');
+    this.search = jQuery('<div class="ppsgenselect-search"><span class="fappsgen9 fappsgen-search"></span></div>');
+    // the placeholder is set as a property, never written into markup
+    this.search.append(
+      jQuery('<input class="ppsgenselect-search-input" type="text" autocomplete="off" />').prop('placeholder', jQuery(this.element).attr('data-placeholder') || 'Select options')
+    );
     this.single = jQuery('<div class="ppsgenselect-single"><span></span></div>');
 
     this.container.append(this.single);
@@ -107,8 +111,12 @@
     if (li.hasClass('disabled') || li.hasClass('ppsgenselect-disabled')) {
       return;
     }
-    var value = li.data('value');
-    var option = jQuery(this.element).find('option[value="' + value + '"]');
+    var value = String(li.data('value'));
+    var option = jQuery(this.element)
+      .find('option')
+      .filter(function () {
+        return String(jQuery(this).val()) === value;
+      });
     var isMultiple = jQuery(this.element).prop('multiple');
     var isSingleSelect = jQuery(this.element).attr('data-single') === '1';
 
@@ -179,6 +187,10 @@
 
   jQuery.fn.ppsgenselect = function (options) {
     return this.each(function () {
+      // a custom look for <select> fields only
+      if (!this.tagName || this.tagName.toLowerCase() !== 'select') {
+        return;
+      }
       if (!jQuery(this).data('ppsgenselect')) {
         jQuery(this).data('ppsgenselect', new ppsgenSelect(this, options));
       }
@@ -187,5 +199,8 @@
 })(jQuery);
 
 jQuery(document).ready(function () {
-  jQuery('.ppsgenselect').ppsgenselect();
+  // the plugin's own fields: on the site the select fields of a CES form, in the admin area the plugin's selects;
+  // never other elements that only carry the class (post content)
+  var isAdmin = document.body && document.body.classList.contains('wp-admin');
+  jQuery(isAdmin ? 'select.ppsgenselect' : 'form.ppsgenForm select.ppsgenselect').ppsgenselect();
 });
