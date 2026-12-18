@@ -4,7 +4,7 @@ if (!defined('ABSPATH')) {
   exit();
 }
 
-define('PPSGEN_VERSION', '2.2.2');
+define('PPSGEN_VERSION', '2.3.0');
 define('PPSGEN_DS', DIRECTORY_SEPARATOR);
 define('PPSGEN_PLUGIN_NAME', 'ppsgen');
 define('PPSGEN_PLUGIN_SHORTNAME', 'ppsgen');
@@ -181,7 +181,8 @@ if (!function_exists('ppsgen_is_legacy_user')) {
 if (!function_exists('ppsgen_is_legacy_active')) {
   function ppsgen_is_legacy_active(): bool
   {
-    return ppsgen_is_legacy_user() && (bool) get_option(PPSGEN_LEGACY_ACTIVE_OPTION, 0);
+    // Without Classic's code (2.3.0+: legacy/ removed, popups moved to CES) there is no Classic mode
+    return ppsgen_is_legacy_user() && (bool) get_option(PPSGEN_LEGACY_ACTIVE_OPTION, 0) && ppsgen_legacy_code_exists();
   }
 }
 
@@ -199,7 +200,105 @@ if (!function_exists('ppsgen_is_ces_mode')) {
 if (!function_exists('ppsgen_should_load_legacy_runtime')) {
   function ppsgen_should_load_legacy_runtime(): bool
   {
-    return ppsgen_is_legacy_user();
+    // Older CES PRO builds ask this before loading their own legacy/ files: never true without Classic's code
+    return ppsgen_is_legacy_user() && ppsgen_legacy_code_exists();
+  }
+}
+
+/*
+ * CES 2.3.0+ and CES PRO 2.3.0+ go together (user, 2026-12-03). With an older PRO (CES PRO 2.0–2.2 or Classic PopUp
+ * PRO 1.x) this CES does not load the PRO modules (no mixed code runs) and asks to update PRO. PRO itself stays
+ * switched on: its own updater (loaded by its main file) must keep running, or the PRO update would never arrive.
+ * Only in builds without Classic's code (the 2.3.0 release), so development copies with legacy/ keep their PRO running.
+ */
+if (!defined('PPSGEN_PRO_MIN_VERSION')) {
+  define('PPSGEN_PRO_MIN_VERSION', '2.3.0');
+}
+
+if (!function_exists('ppsgen_pro_plugin_file')) {
+  function ppsgen_pro_plugin_file(): string
+  {
+    return 'popup-by-supsystic-pro/popup-by-supsystic-pro.php';
+  }
+}
+
+if (!function_exists('ppsgen_installed_pro_version')) {
+  /** Version of the installed PRO plugin ('' when it is not installed) */
+  function ppsgen_installed_pro_version(): string
+  {
+    static $version = null;
+    if ($version === null) {
+      $file = WP_PLUGIN_DIR . '/' . ppsgen_pro_plugin_file();
+      $version = '';
+      if (is_file($file)) {
+        $data = get_file_data($file, ['Version' => 'Version']);
+        $version = trim((string) ($data['Version'] ?? ''));
+      }
+    }
+    return $version;
+  }
+}
+
+if (!function_exists('ppsgen_pro_incompatible')) {
+  /** PRO is switched on but older than this CES needs: its modules are not loaded */
+  function ppsgen_pro_incompatible(): bool
+  {
+    if (ppsgen_legacy_code_exists()) {
+      return false;
+    }
+    if (!function_exists('is_plugin_active')) {
+      require_once ABSPATH . 'wp-admin/includes/plugin.php';
+    }
+    $version = ppsgen_installed_pro_version();
+    return $version !== '' && is_plugin_active(ppsgen_pro_plugin_file()) && version_compare($version, PPSGEN_PRO_MIN_VERSION, '<');
+  }
+}
+
+if (!function_exists('ppsgen_pro_version_guard')) {
+  /** admin_init: Classic PopUp PRO 1.x says "install the base plugin" once Classic's code is gone — replaced by ours */
+  function ppsgen_pro_version_guard(): void
+  {
+    if (!ppsgen_legacy_code_exists()) {
+      remove_action('admin_notices', 'popupBySupsysticProInstallBaseMsg');
+    }
+  }
+}
+
+if (!function_exists('ppsgen_pro_version_notice')) {
+  function ppsgen_pro_version_notice(): void
+  {
+    if (!current_user_can('update_plugins') || !ppsgen_pro_incompatible()) {
+      return;
+    }
+    $text = sprintf(
+      /* translators: 1: installed PRO version, 2: required version */
+      __('CES PRO %1$s is paused: this version of CES needs CES PRO %2$s or newer. Please update CES PRO to the latest version (your licence works for it) — your PRO features come back right after the update.', 'popup-by-supsystic'),
+      ppsgen_installed_pro_version(),
+      PPSGEN_PRO_MIN_VERSION
+    );
+    echo '<div class="notice notice-warning"><p>' . esc_html($text) . ' <a href="' . esc_url(admin_url('update-core.php')) . '">' . esc_html__('Updates', 'popup-by-supsystic') . '</a></p></div>';
+  }
+}
+
+if (!function_exists('ppsgen_legacy_code_exists')) {
+  /** Classic Popup's code was shipped up to 2.2.x; 2.3.0+ has none (kept for older CES PRO builds that ask) */
+  function ppsgen_legacy_code_exists(): bool
+  {
+    return false;
+  }
+}
+
+if (!function_exists('ppsgen_classic_switch_available')) {
+  /**
+   * The Classic PopUp admin can be switched on and off (CES up to 2.2.x on sites that came from Classic PopUp).
+   * 2.3.0+ has no Classic code: every Classic popup is moved to CES, so the switch, its banners and the manual move
+   * page are not shown.
+   */
+  function ppsgen_classic_switch_available(): bool
+  {
+    // 2.3.0: never, even where a legacy/ folder is still on disk (dev copies, a half-finished update) — the
+    // "Prefer Classic PopUp? / Switch to Classic PopUp" banner and the Settings › Classic PopUp page are gone
+    return false;
   }
 }
 
@@ -389,13 +488,15 @@ if (!function_exists('ppsgen_get_contact_import_limit_message')) {
     if (function_exists('ppsgen_track_gateway')) {
       ppsgen_track_gateway('import_limit');
     }
+    // the import answer tells the page to open the PRO window (Import) after its notice (CES 2.3.0)
+    $GLOBALS['ppsgen_pro_offer_after'] = 'import';
     return sprintf(
       /* translators: %d: number of contacts not imported */
       _n(
         "%d contact was not imported: Free brings in up to 500 contacts in total. You're bringing an existing list into CES — PRO handles lists of any size, with a 30-day money-back guarantee.",
         "%d contacts were not imported: Free brings in up to 500 contacts in total. You're bringing an existing list into CES — PRO handles lists of any size, with a 30-day money-back guarantee.",
         $notImported,
-        'ppsgen'
+        'popup-by-supsystic'
       ),
       $notImported
     );
@@ -415,34 +516,53 @@ if (!function_exists('ppsgen_automation_limit_text')) {
   {
     if (function_exists('ppsgen_is_pro_license_frozen') && ppsgen_is_pro_license_frozen()) {
       $texts = [
-        'conflict_save' => __('“%s” is running, and while your PRO license is expired new automations run one at a time. Turn it off first, or renew your license to run both. Nothing was saved.', 'ppsgen'),
-        'conflict_play' => __('“%s” is running, and while your PRO license is expired new automations run one at a time. Switch it off and run this play’s follow-up instead? Renew your license to run both.', 'ppsgen'),
-        'switch_title' => __('New automations run one at a time while your PRO license is expired: turning this on switches off “%s”.', 'ppsgen'),
-        'review_note' => __('New automations run one at a time while your PRO license is expired. Nothing is deleted: switch it back on whenever you like, or renew your license to run both.', 'ppsgen'),
-        'held_title' => __('New automations run one at a time while your PRO license is expired, and “%s” is the one running. People here wait at their current step and continue when you switch the other one off or renew your license.', 'ppsgen'),
-        'held_label' => __('Waiting · renew to run', 'ppsgen'),
-        'home_held' => __('While your PRO license is expired, new automations run one at a time, so only “%s” sends. People in the others wait at their step and nothing is lost.', 'ppsgen'),
-        'badge' => __('%d of 1 new automation running', 'ppsgen'),
-        'more_link' => __('Renew PRO to run them all', 'ppsgen'),
-        'cta' => __('Renew license', 'ppsgen'),
-        'home_link' => __('Renew your license →', 'ppsgen'),
+        'conflict_save' => __('“%s” is running, and while your PRO licence is expired new automations run one at a time. Turn it off first, or renew your licence to run both. Nothing was saved.', 'popup-by-supsystic'),
+        'conflict_play' => __('“%s” is running, and while your PRO licence is expired new automations run one at a time. Switch it off and run this play’s follow-up instead? Renew your licence to run both.', 'popup-by-supsystic'),
+        'switch_title' => __('New automations run one at a time while your PRO licence is expired: turning this on switches off “%s”.', 'popup-by-supsystic'),
+        'review_note' => __('New automations run one at a time while your PRO licence is expired. Nothing is deleted: switch it back on whenever you like, or renew your licence to run both.', 'popup-by-supsystic'),
+        'held_title' => __('New automations run one at a time while your PRO licence is expired, and “%s” is the one running. People here wait at their current step and continue when you switch the other one off or renew your licence.', 'popup-by-supsystic'),
+        'held_label' => __('Waiting · renew to run', 'popup-by-supsystic'),
+        'home_held' => __('While your PRO licence is expired, new automations run one at a time, so only “%s” sends. People in the others wait at their step and nothing is lost.', 'popup-by-supsystic'),
+        'badge' => __('%d of 1 new automation running', 'popup-by-supsystic'),
+        'more_link' => __('Renew PRO to run them all', 'popup-by-supsystic'),
+        'cta' => __('Renew licence', 'popup-by-supsystic'),
+        'home_link' => __('Renew your licence →', 'popup-by-supsystic'),
       ];
     } else {
       $texts = [
-        'conflict_save' => __('Free runs 1 automation at a time and “%s” is running. Turn it off first, or upgrade to PRO to run both. Nothing was saved.', 'ppsgen'),
-        'conflict_play' => __('Free runs 1 automation at a time and “%s” is running. Switch it off and run this play’s follow-up instead? Upgrade to PRO to run both.', 'ppsgen'),
-        'switch_title' => __('Free runs 1 automation at a time: turning this on switches off “%s”.', 'ppsgen'),
-        'review_note' => __('Free runs 1 automation at a time. Nothing is deleted: switch it back on whenever you like, or run both with PRO.', 'ppsgen'),
-        'held_title' => __('Free runs 1 automation at a time and “%s” is the one running. People here wait at their current step and continue when you switch the other one off or upgrade to PRO.', 'ppsgen'),
-        'held_label' => __('Waiting · Free runs 1', 'ppsgen'),
-        'home_held' => __('Free runs 1 automation at a time, so only “%s” sends. People in the others wait at their step and nothing is lost.', 'ppsgen'),
-        'badge' => __('%d of 1 Free automation running', 'ppsgen'),
-        'more_link' => __('Run more at once with PRO', 'ppsgen'),
-        'cta' => __('See PRO', 'ppsgen'),
-        'home_link' => __('See your options →', 'ppsgen'),
+        'conflict_save' => __('Free runs 1 automation at a time and “%s” is running. Turn it off first, or upgrade to PRO to run both. Nothing was saved.', 'popup-by-supsystic'),
+        'conflict_play' => __('Free runs 1 automation at a time and “%s” is running. Switch it off and run this play’s follow-up instead? Upgrade to PRO to run both.', 'popup-by-supsystic'),
+        'switch_title' => __('Free runs 1 automation at a time: turning this on switches off “%s”.', 'popup-by-supsystic'),
+        'review_note' => __('Free runs 1 automation at a time. Nothing is deleted: switch it back on whenever you like, or run both with PRO.', 'popup-by-supsystic'),
+        'held_title' => __('Free runs 1 automation at a time and “%s” is the one running. People here wait at their current step and continue when you switch the other one off or upgrade to PRO.', 'popup-by-supsystic'),
+        'held_label' => __('Waiting · Free runs 1', 'popup-by-supsystic'),
+        'home_held' => __('Free runs 1 automation at a time, so only “%s” sends. People in the others wait at their step and nothing is lost.', 'popup-by-supsystic'),
+        'badge' => __('%d of 1 Free automation running', 'popup-by-supsystic'),
+        // one CTA everywhere (CES 2.3.0); the link opens the PRO window (ppsgen_automation_limit_pro)
+        'more_link' => ppsgen_pro_cta_text(),
+        'cta' => ppsgen_pro_cta_text(),
+        'home_link' => ppsgen_pro_cta_text(),
       ];
     }
     return $texts[$key] ?? '';
+  }
+}
+
+// The one PRO button text: "Get CES PRO — $59/year" (price from the pricing config)
+if (!function_exists('ppsgen_pro_cta_text')) {
+  function ppsgen_pro_cta_text(): string
+  {
+    require_once PPSGEN_PLUGIN_DIR . 'modules/dashboard/pro_offer.php';
+    $prices = CesProOfferPpsgen::prices();
+    return sprintf(__('Get CES PRO — %s/year', 'popup-by-supsystic'), CesProOfferPpsgen::money($prices['ces']['year']));
+  }
+}
+
+// The PRO window feature of the automation limit links ('' while an expired PRO licence is offered a renewal instead)
+if (!function_exists('ppsgen_automation_limit_pro')) {
+  function ppsgen_automation_limit_pro(): string
+  {
+    return function_exists('ppsgen_is_pro_license_frozen') && ppsgen_is_pro_license_frozen() ? '' : 'automations';
   }
 }
 
@@ -473,7 +593,7 @@ if (!function_exists('ppsgen_get_email_branding_html')) {
       return '';
     }
     // The utm_medium=email_footer link also marks the footer, so it is never added twice
-    return '<div style="display:block; position:relative;"><a href="https://supsystic.com/?utm_source=ces_plugin&amp;utm_medium=email_footer" style="display:block; position:relative; padding:10px; text-align:center; color:#9e9e9e; text-decoration:none; font-size:12px; font-weight:normal;">' . esc_html__("Powered by Supsystic's Customer Engagement System", 'ppsgen') . '</a></div>';
+    return '<div style="display:block; position:relative;"><a href="https://supsystic.com/?utm_source=ces_plugin&amp;utm_medium=email_footer" style="display:block; position:relative; padding:10px; text-align:center; color:#9e9e9e; text-decoration:none; font-size:12px; font-weight:normal;">' . esc_html__("Powered by Supsystic's Customer Engagement System", 'popup-by-supsystic') . '</a></div>';
   }
 }
 
@@ -534,7 +654,7 @@ if (!function_exists('ppsgen_is_pro_item_locked')) {
 if (!function_exists('ppsgen_get_pro_item_locked_message')) {
   function ppsgen_get_pro_item_locked_message(): string
   {
-    return __('Your PRO license has expired, so this PRO item is view-only. It keeps working on your site exactly as before. Renew your license to edit it.', 'ppsgen');
+    return __('Your PRO licence has expired, so this PRO item is view-only. It keeps working on your site exactly as before. Renew your licence to edit it.', 'popup-by-supsystic');
   }
 }
 
@@ -572,7 +692,7 @@ if (!function_exists('ppsgen_save_locked_pro_item_status')) {
       }
     }
     wp_send_json_success([
-      'message' => __('Only the Enabled status was saved: this PRO item is view-only while your license is expired. Renew your license to edit it.', 'ppsgen'),
+      'message' => __('Only the Enabled status was saved: this PRO item is view-only while your licence is expired. Renew your licence to edit it.', 'popup-by-supsystic'),
       'pro_locked' => 1,
     ]);
   }
@@ -677,7 +797,7 @@ if (!function_exists('ppsgen_get_background_asset_choices')) {
     $items = ppsgen_collect_background_asset_choices(
       PPSGEN_PLUGIN_DIR . 'public/assets/img/bg',
       PPSGEN_PLUGIN_URL . 'public/assets/img/bg',
-      __('Free backgrounds', 'ppsgen')
+      __('Free backgrounds', 'popup-by-supsystic')
     );
 
     if (ppsgen_is_pro_license_active()) {
@@ -686,7 +806,7 @@ if (!function_exists('ppsgen_get_background_asset_choices')) {
         ppsgen_collect_background_asset_choices(
           WP_PLUGIN_DIR . '/popup-by-supsystic-pro/public/assets/img/bg',
           plugins_url('popup-by-supsystic-pro/public/assets/img/bg'),
-          __('PRO backgrounds', 'ppsgen')
+          __('PRO backgrounds', 'popup-by-supsystic')
         )
       );
     }
@@ -695,31 +815,726 @@ if (!function_exists('ppsgen_get_background_asset_choices')) {
   }
 }
 
+if (!function_exists('ppsgen_unique_name')) {
+  /**
+   * CES 2.3.0 names without a browser prompt: a new automation, newsletter, step, list or block gets its name at once
+   * (it is renamed later in place). A name that is taken already gets " (2)", then " (3)" … (letter case does not count).
+   */
+  function ppsgen_unique_name(string $name, array $taken): string
+  {
+    $key = static function ($s): string {
+      $s = trim((string) $s);
+      return function_exists('mb_strtolower') ? mb_strtolower($s, 'UTF-8') : strtolower($s);
+    };
+    $name = trim($name);
+    $seen = [];
+    foreach ($taken as $t) {
+      $seen[$key($t)] = true;
+    }
+    if (!isset($seen[$key($name)])) {
+      return $name;
+    }
+    for ($n = 2; isset($seen[$key($name . ' (' . $n . ')')]); $n++) {
+    }
+    return $name . ' (' . $n . ')';
+  }
+}
+
+if (!function_exists('ppsgen_dated_name')) {
+  /** "Automation — December 16, 2026": a label (with %s) and today in the site's date format */
+  function ppsgen_dated_name(string $label): string
+  {
+    return sprintf($label, date_i18n((string) get_option('date_format', 'F j, Y')));
+  }
+}
+
+if (!function_exists('ppsgen_send_webhook')) {
+  /**
+   * CES 2.3.0 webhooks (forms Free, automation steps PRO): one JSON POST. With a secret, X-CES-Secret carries it and
+   * X-CES-Signature = sha256 HMAC of the body. wp_safe_remote_post: public addresses only. Returns ok / code / error.
+   */
+  function ppsgen_send_webhook(string $url, string $secret, array $payload): array
+  {
+    $url = esc_url_raw(trim($url), ['http', 'https']);
+    if ($url === '') {
+      return ['ok' => false, 'code' => 0, 'error' => 'no url'];
+    }
+    $body = (string) wp_json_encode($payload);
+    $headers = ['Content-Type' => 'application/json; charset=utf-8', 'User-Agent' => 'CES-Webhook/' . (defined('PPSGEN_VERSION') ? PPSGEN_VERSION : '2')];
+    if ($secret !== '') {
+      $headers['X-CES-Secret'] = $secret;
+      $headers['X-CES-Signature'] = 'sha256=' . hash_hmac('sha256', $body, $secret);
+    }
+    $r = wp_safe_remote_post($url, ['headers' => $headers, 'body' => $body, 'timeout' => 10, 'redirection' => 2]);
+    if (is_wp_error($r)) {
+      return ['ok' => false, 'code' => 0, 'error' => $r->get_error_message()];
+    }
+    $code = (int) wp_remote_retrieve_response_code($r);
+    return ['ok' => $code >= 200 && $code < 300, 'code' => $code, 'error' => $code >= 200 && $code < 300 ? '' : 'HTTP ' . $code];
+  }
+}
+
+if (!function_exists('ppsgen_render_smart_tag_chips')) {
+  /** CES 2.3.0 smart tags under a builder text field ($target: the field name): a click puts the tag at the cursor */
+  function ppsgen_render_smart_tag_chips(string $target): void
+  {
+    $tags = [
+      '{{contact.first_name|there}}' => __('First name', 'popup-by-supsystic'),
+      '{{utm.source|direct}}' => __('UTM source', 'popup-by-supsystic'),
+      '{{utm.campaign}}' => __('UTM campaign', 'popup-by-supsystic'),
+      '{{visitor.country|your country}}' => __('Country', 'popup-by-supsystic'),
+      '{{product.name}}' => __('Product', 'popup-by-supsystic'),
+      '{{cart.total}}' => __('Cart total', 'popup-by-supsystic'),
+      '{{cart.left_for_free_shipping}}' => __('Left for free shipping', 'popup-by-supsystic'),
+    ];
+    echo '<div class="cesSmartChips" data-for="' . esc_attr($target) . '"><span class="cesSmartChipsHint">' . esc_html__('Smart tags:', 'popup-by-supsystic') . '</span>';
+    foreach ($tags as $tag => $label) {
+      echo '<button type="button" class="cesSmartChip" data-tag="' . esc_attr($tag) . '" title="' . esc_attr($tag) . '">' . esc_html($label) . '</button>';
+    }
+    echo '</div>';
+  }
+}
+
+if (!function_exists('ppsgen_render_secret_input')) {
+  /** CES 2.3.0: a secret (webhook) shown as dots, with an eye to show it; the saved value is the same */
+  function ppsgen_render_secret_input($component, string $name, ?string $value = null): void
+  {
+    echo '<span class="cesSecret">';
+    $params = ['type' => 'password', 'attrs' => 'autocomplete="new-password" spellcheck="false"'];
+    if ($value !== null) {
+      $params['value'] = $value;
+    }
+    $component->input($name, $params);
+    echo '<button type="button" class="cesSecretEye" aria-label="' . esc_attr__('Show', 'popup-by-supsystic') . '" data-show="' . esc_attr__('Show', 'popup-by-supsystic') . '" data-hide="' . esc_attr__('Hide', 'popup-by-supsystic') . '"><span class="dashicons dashicons-visibility" aria-hidden="true"></span></button>';
+    echo '</span>';
+  }
+}
+
+if (!function_exists('ppsgen_render_form_partial_row')) {
+  /** CES 2.3.0 (PRO): Form › Submit Options › "Save partly filled forms" (on Free a PRO setting) */
+  function ppsgen_render_form_partial_row($component, array $settings, bool $pro): void
+  {
+    echo '<div class="ppsgenComponentRow' . ($pro ? '' : ' ppsgenExtFeature') . '"' . ($pro ? '' : ' data-ces-pro-set="partial_entries"') . '>';
+    echo '<div class="ppsgenComponentLabel" data-notice-label="' . esc_attr__('Save partly filled forms', 'popup-by-supsystic') . '" data-notice-label-desc="' . esc_attr__('What a visitor types is kept even if they never press the button: Submits shows it with a "Partial" badge until they send. A typed email becomes a contact with the tag "form-partial", so an automation can follow up (Entry › Contact has tag form-partial). The send replaces the partial row.', 'popup-by-supsystic') . '"></div>';
+    echo '<div class="ppsgenComponentOption">';
+    $component->checkboxToggle('[partial_save]', ['checked' => (string) ($settings['partial_save'] ?? '0') === '1']);
+    echo '</div></div>';
+  }
+}
+
+if (!function_exists('ppsgen_render_form_watch_row')) {
+  /** CES 2.3.0 (PRO, works with WooCommerce): Form › Submit Options › "Remember the product of the page" */
+  function ppsgen_render_form_watch_row($component, array $settings, bool $pro): void
+  {
+    $value = (string) ($settings['watch_product'] ?? '');
+    if (!class_exists('WooCommerce') && $value === '') {
+      return;
+    }
+    echo '<div class="ppsgenComponentRow' . ($pro ? '' : ' ppsgenExtFeature') . '"' . ($pro ? '' : ' data-ces-pro-set="product_alerts" data-ces-pro-select="1"') . '>';
+    echo '<div class="ppsgenComponentLabel" data-notice-label="' . esc_attr__('Remember the product of the page', 'popup-by-supsystic') . '" data-notice-label-desc="' . esc_attr__('A send on a product page keeps that product on the contact. An automation that starts on "a watched product is back in stock" or "the price of a watched product drops" then writes to them, with {{product.name}}, {{product.url}} and {{product.price}} in the email.', 'popup-by-supsystic') . '"></div>';
+    echo '<div class="ppsgenComponentOption">';
+    $component->select('[watch_product]', ['options' => ['' => __('Off', 'popup-by-supsystic'), 'stock' => __('For a back-in-stock alert', 'popup-by-supsystic'), 'price' => __('For a price drop alert', 'popup-by-supsystic')], 'selected' => $value]);
+    echo '</div></div>';
+  }
+}
+
+if (!function_exists('ppsgen_quiz_tag_on_send')) {
+  /**
+   * CES PRO 2.3.0 quiz: the popup's form was sent with the quiz score → the tag of the matching result (popup ›
+   * Options › Quiz results) goes to the contact. The tag comes from the popup's own rules, never from the browser.
+   */
+  function ppsgen_quiz_tag_on_send(int $popupId, $score, string $email): void
+  {
+    if ($popupId <= 0 || !is_numeric($score) || !is_email($email) || !defined('PPSGEN_PRO_VERSION')) {
+      return;
+    }
+    global $wpdb;
+    $settings = json_decode((string) $wpdb->get_var($wpdb->prepare("SELECT settings FROM {$wpdb->prefix}ppsgen_popups WHERE id = %d", $popupId)), true);
+    $score = (float) $score;
+    foreach ((array) ($settings['quiz_results'] ?? []) as $r) {
+      if (!is_array($r) || (trim((string) ($r['from'] ?? '')) === '' && trim((string) ($r['to'] ?? '')) === '')) {
+        continue;
+      }
+      $from = trim((string) ($r['from'] ?? '')) === '' ? -INF : (float) $r['from'];
+      $to = trim((string) ($r['to'] ?? '')) === '' ? INF : (float) $r['to'];
+      if ($score < $from || $score > $to) {
+        continue;
+      }
+      $slug = sanitize_title((string) ($r['tag'] ?? ''));
+      if ($slug === '') {
+        return;
+      }
+      $frame = FramePpsgen::getInstance();
+      $contact = $frame ? $frame->getModule('contact')->getModel() : null;
+      $contactId = $contact ? (int) $contact->getContactIdByEmail($email) : 0;
+      if (!$contactId) {
+        return;
+      }
+      $tagId = (int) $wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}ppsgen_contact_tags WHERE slug = %s", $slug));
+      if (!$tagId) {
+        $now = current_time('mysql');
+        $wpdb->insert("{$wpdb->prefix}ppsgen_contact_tags", ['slug' => $slug, 'order_index' => 0, 'created_at' => $now, 'updated_at' => $now]);
+        $tagId = (int) $wpdb->insert_id;
+      }
+      if ($tagId && method_exists($contact, 'addContactTags')) {
+        $contact->addContactTags([$tagId], $contactId, 'quiz');
+      }
+      return;
+    }
+  }
+}
+
+if (!function_exists('ppsgen_render_form_coupon_rows')) {
+  /**
+   * CES 2.3.0 (PRO, works with WooCommerce): Form › Submit Options › "Give a unique coupon" and its settings. Shown
+   * when WooCommerce is active or the option is already on; on Free the switch is a PRO setting (Save says Needs PRO).
+   */
+  function ppsgen_render_form_coupon_rows($component, array $settings, string $sprefix, bool $pro): void
+  {
+    $on = (string) ($settings['coupon_on'] ?? '0') === '1';
+    if (!class_exists('WooCommerce') && !$on) {
+      return;
+    }
+    $toggle = esc_attr($sprefix . '[coupon_on]');
+    $row = function (string $label, string $desc, callable $control, bool $sub = true) use ($toggle) {
+      echo '<div class="ppsgenComponentRow"' . ($sub ? ' data-toggle-name="' . $toggle . '" data-toggle-val="1"' : '') . '>';
+      echo '<div class="ppsgenComponentLabel" data-notice-label="' . esc_attr($label) . '"' . ($desc !== '' ? ' data-notice-label-desc="' . esc_attr($desc) . '"' : '') . '></div>';
+      echo '<div class="ppsgenComponentOption">';
+      $control();
+      echo '</div></div>';
+    };
+    echo '<div class="ppsgenComponentRow' . ($pro ? '' : ' ppsgenExtFeature') . '"' . ($pro ? '' : ' data-ces-pro-set="unique_coupons"') . '>';
+    echo '<div class="ppsgenComponentLabel" data-notice-label="' . esc_attr__('Give a unique coupon', 'popup-by-supsystic') . '" data-notice-label-desc="' . esc_attr__('Each send makes a WooCommerce coupon for the email given. Put {{coupon.code}} in the success message, in the popup (the "Unique coupon" block shows it after the send) and in the emails. A spin-to-win prize ("15% OFF", "$10 OFF", "Free shipping") sets the discount.', 'popup-by-supsystic') . '"></div>';
+    echo '<div class="ppsgenComponentOption">';
+    $component->checkboxToggle('[coupon_on]', ['checked' => $on, 'class' => 'data-option-toggle-trigger']);
+    echo '</div></div>';
+    $row(__('Discount', 'popup-by-supsystic'), '', function () use ($component, $settings) {
+      echo '<div class="ppsgenComponentOptionInline">';
+      $component->input('[coupon_amount]', ['type' => 'number', 'attrs' => 'min="0" step="1" style="max-width:110px"', 'value' => $component->value($settings['coupon_amount'] ?? null, '10')]);
+      $component->select('[coupon_type]', ['options' => ['percent' => __('% off', 'popup-by-supsystic'), 'fixed' => __('Fixed amount off', 'popup-by-supsystic')], 'selected' => $component->value($settings['coupon_type'] ?? null, 'percent')]);
+      echo '</div>';
+    });
+    $row(__('Valid for, days', 'popup-by-supsystic'), __('0 = no end date.', 'popup-by-supsystic'), function () use ($component, $settings) {
+      $component->input('[coupon_days]', ['type' => 'number', 'attrs' => 'min="0" max="365" step="1"', 'value' => $component->value($settings['coupon_days'] ?? null, '7')]);
+    });
+    $row(__('Code prefix', 'popup-by-supsystic'), __('Letters and digits, e.g. WELCOME → WELCOME-7KQ2M9XA.', 'popup-by-supsystic'), function () use ($component, $settings) {
+      $component->text('[coupon_prefix]', ['value' => $component->value($settings['coupon_prefix'] ?? null, 'WELCOME'), 'attrs' => 'maxlength="12" spellcheck="false"']);
+    });
+    $row(__('Free shipping', 'popup-by-supsystic'), __('The coupon also gives free shipping (with a "Free shipping" method that needs a coupon).', 'popup-by-supsystic'), function () use ($component, $settings) {
+      $component->checkboxToggle('[coupon_free_shipping]', ['checked' => (string) ($settings['coupon_free_shipping'] ?? '0') === '1']);
+    });
+    $row(__('Only for this email', 'popup-by-supsystic'), __('WooCommerce checks the billing email at checkout.', 'popup-by-supsystic'), function () use ($component, $settings) {
+      $component->checkboxToggle('[coupon_email_lock]', ['checked' => (string) ($settings['coupon_email_lock'] ?? '1') === '1']);
+    });
+    $row(__('One use', 'popup-by-supsystic'), __('Sending the form again with the same email gives the same code while it is unused.', 'popup-by-supsystic'), function () use ($component, $settings) {
+      $component->checkboxToggle('[coupon_one_use]', ['checked' => (string) ($settings['coupon_one_use'] ?? '1') === '1']);
+    });
+  }
+}
+
+if (!function_exists('ppsgen_form_coupon')) {
+  /**
+   * CES 2.3.0 (PRO): the form's unique coupon for this send ('' when the form gives none). The same email gets its
+   * unused, unexpired code again; a spin-to-win prize in the answers ("15% OFF", "$10 OFF", "Free shipping") sets
+   * the discount.
+   */
+  function ppsgen_form_coupon(int $formId, array $settings, array $fields, int $popupId = 0): string
+  {
+    if ((string) ($settings['coupon_on'] ?? '0') !== '1' || !defined('PPSGEN_PRO_VERSION') || !class_exists('WC_Coupon')) {
+      return '';
+    }
+    $email = sanitize_email((string) ($fields[$settings['form_logic_email_field'] ?? 'email'] ?? ($fields['email'] ?? '')));
+    if (!is_email($email)) {
+      return '';
+    }
+    $old = get_posts(['post_type' => 'shop_coupon', 'post_status' => 'publish', 'numberposts' => 1, 'fields' => 'ids', 'orderby' => 'ID', 'order' => 'DESC', 'meta_query' => [['key' => '_ces_form', 'value' => (string) $formId], ['key' => '_ces_email', 'value' => strtolower($email)]]]);
+    if ($old) {
+      $c = new WC_Coupon((int) $old[0]);
+      $expires = $c->get_date_expires();
+      if ((!$c->get_usage_limit() || $c->get_usage_count() < $c->get_usage_limit()) && (!$expires || $expires->getTimestamp() > time())) {
+        return strtoupper((string) $c->get_code());
+      }
+    }
+    $o = [
+      'email' => $email,
+      'type' => ($settings['coupon_type'] ?? 'percent') === 'fixed' ? 'fixed' : 'percent',
+      'amount' => (float) ($settings['coupon_amount'] ?? 10),
+      'days' => (int) ($settings['coupon_days'] ?? 7),
+      'prefix' => (string) ($settings['coupon_prefix'] ?? 'WELCOME'),
+      'free_shipping' => (string) ($settings['coupon_free_shipping'] ?? '0') === '1',
+      'email_lock' => (string) ($settings['coupon_email_lock'] ?? '1') === '1',
+      'one_use' => (string) ($settings['coupon_one_use'] ?? '1') === '1',
+      'source' => 'form #' . $formId,
+    ];
+    // a prize won in the popup (spin to win, scratch card…) is written into the answers: it sets the discount only when
+    // the answer names a prize this popup really shows (its own blocks, same discount). Anything else a visitor types
+    // gets the form's own discount (old PRO calls without the popup: the popup the form was sent from)
+    if ($popupId <= 0) {
+      $popupId = absint($_POST['ppsgen_popup_id'] ?? 0); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read inside the form submit, which checked its nonce
+    }
+    $prizes = ppsgen_prize_texts($popupId, $formId);
+    foreach ($fields as $key => $value) {
+      $text = is_array($value) ? implode(' ', array_filter($value, 'is_scalar')) : (string) $value;
+      if ($text === '' || (stripos((string) $key, 'prize') === false && !preg_match('/\b(prize|won|win|you got)\b/i', $text))) {
+        continue;
+      }
+      $offer = ppsgen_prize_offer($text);
+      if ($offer['type'] === '' && !$offer['free_shipping']) {
+        break;
+      }
+      // the same discount must be in a block of the popup that the answer quotes word for word
+      $norm = mb_strtolower(ppsgen_prize_norm($text));
+      $hasAmount = $offer['type'] === '';
+      $hasShipping = !$offer['free_shipping'];
+      foreach ($prizes as $p) {
+        if (mb_strpos($norm, mb_strtolower($p)) === false) {
+          continue;
+        }
+        $po = ppsgen_prize_offer($p);
+        $hasAmount = $hasAmount || ($po['type'] === $offer['type'] && abs($po['amount'] - $offer['amount']) < 0.001);
+        $hasShipping = $hasShipping || $po['free_shipping'];
+      }
+      if (!$hasAmount || !$hasShipping) {
+        break;
+      }
+      if ($offer['free_shipping']) {
+        $o['free_shipping'] = true;
+      }
+      if ($offer['type'] !== '') {
+        $o['type'] = $offer['type'];
+        $o['amount'] = $offer['amount'];
+      } elseif ($offer['free_shipping'] && !preg_match('/\d/', $text)) {
+        $o['amount'] = 0;
+      }
+      break;
+    }
+    if ($o['type'] === 'percent') {
+      $o['amount'] = min(100.0, max(0.0, (float) $o['amount']));
+    }
+    $code = ppsgen_wc_make_coupon($o);
+    if ($code !== '') {
+      $id = wc_get_coupon_id_by_code($code);
+      update_post_meta($id, '_ces_form', (string) $formId);
+      update_post_meta($id, '_ces_email', strtolower($email));
+    }
+    return $code;
+  }
+}
+
+if (!function_exists('ppsgen_client_ip')) {
+  /**
+   * The visitor's IP address for the rate limits (CES 2.3.0). A direct visit: REMOTE_ADDR, which a header cannot fake.
+   * When REMOTE_ADDR is a proxy on the site's side (a private or reserved address, or Cloudflare's published ranges),
+   * the address that proxy passed on: CF-Connecting-IP from Cloudflare; X-Forwarded-For read from the right (a proxy
+   * adds the address it saw at the end, a visitor can only write at the start), skipping private, reserved and Cloudflare
+   * hops; then X-Real-IP. A site whose proxy works another way sets it with the filter ppsgen_client_ip.
+   */
+  function ppsgen_client_ip(): string
+  {
+    $remote = isset($_SERVER['REMOTE_ADDR']) ? trim((string) $_SERVER['REMOTE_ADDR']) : '';
+    $ip = filter_var($remote, FILTER_VALIDATE_IP) ? $remote : '';
+    $public = static function ($v) {
+      return (bool) filter_var($v, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+    };
+    $header = static function ($name) {
+      return isset($_SERVER[$name]) && is_string($_SERVER[$name]) ? $_SERVER[$name] : '';
+    };
+    $viaCloudflare = $ip !== '' && ppsgen_ip_is_cloudflare($ip);
+    if ($ip !== '' && ($viaCloudflare || !$public($ip))) {
+      $found = '';
+      $cf = trim($header('HTTP_CF_CONNECTING_IP'));
+      if ($viaCloudflare && $public($cf)) {
+        $found = $cf;
+      }
+      if ($found === '') {
+        foreach (array_reverse(array_map('trim', explode(',', $header('HTTP_X_FORWARDED_FOR')))) as $hop) {
+          if ($public($hop) && !ppsgen_ip_is_cloudflare($hop)) {
+            $found = $hop;
+            break;
+          }
+        }
+      }
+      if ($found === '') {
+        $real = trim($header('HTTP_X_REAL_IP'));
+        $found = $public($real) ? $real : '';
+      }
+      if ($found !== '') {
+        $ip = $found;
+      }
+    }
+    return (string) apply_filters('ppsgen_client_ip', $ip, $remote);
+  }
+}
+
+if (!function_exists('ppsgen_ip_is_cloudflare')) {
+  /** Is the address one of Cloudflare's published ranges (cloudflare.com/ips) */
+  function ppsgen_ip_is_cloudflare(string $ip): bool
+  {
+    $bin = @inet_pton($ip);
+    if ($bin === false) {
+      return false;
+    }
+    $ranges = strlen($bin) === 4
+      ? ['173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22']
+      : ['2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32'];
+    foreach ($ranges as $range) {
+      list($net, $bits) = explode('/', $range);
+      $netBin = inet_pton($net);
+      $bits = (int) $bits;
+      $bytes = intdiv($bits, 8);
+      if (substr($bin, 0, $bytes) !== substr($netBin, 0, $bytes)) {
+        continue;
+      }
+      $rest = $bits % 8;
+      if ($rest === 0 || ((ord($bin[$bytes]) ^ ord($netBin[$bytes])) & (0xFF << (8 - $rest)) & 0xFF) === 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+}
+
+if (!function_exists('ppsgen_prize_norm')) {
+  /** A prize text as a visitor's browser reads it: tags out, entities decoded, one space between words */
+  function ppsgen_prize_norm(string $t): string
+  {
+    return trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(wp_strip_all_tags($t), ENT_QUOTES, 'UTF-8')));
+  }
+}
+
+if (!function_exists('ppsgen_prize_offer')) {
+  /**
+   * The discount a prize text names: ['type' => percent|fixed|'', 'amount', 'free_shipping']. A sum after "over",
+   * "above", "from", "min", "spend" is a condition ("orders over $50"), not the prize.
+   */
+  function ppsgen_prize_offer(string $text): array
+  {
+    $o = ['type' => '', 'amount' => 0.0, 'free_shipping' => (bool) preg_match('/free\s+shipping/i', $text)];
+    if (preg_match('/(\d{1,3})\s*%/', $text, $m)) {
+      $o['type'] = 'percent';
+      $o['amount'] = (float) $m[1];
+      return $o;
+    }
+    $cond = '(?<!over |above |from |min |min\. |minimum |spend |spend over |orders of )';
+    if (preg_match('/' . $cond . '(?:[$€£]\s*(\d{1,4})|\b(\d{1,4})\s*[$€£])/iu', $text, $m)) {
+      $o['type'] = 'fixed';
+      $o['amount'] = (float) ($m[1] !== '' ? $m[1] : $m[2]);
+    }
+    return $o;
+  }
+}
+
+if (!function_exists('ppsgen_prize_texts')) {
+  /**
+   * The prizes a game popup offers, for a coupon from a visitor's answer. Only when the popup is on (or the main popup
+   * of this A/B variant is), holds this form, and only from its game blocks — the wheel's prizes, the scratch card, the
+   * cards, the deals, the advent doors — whose class the popup's own game script reads. Other texts of the popup
+   * ("100% natural", "Up to 50% off") are never prizes. One line or "|" part each.
+   */
+  function ppsgen_prize_texts(int $popupId, int $formId): array
+  {
+    global $wpdb;
+    if ($popupId <= 0 || $formId <= 0) {
+      return [];
+    }
+    $popup = $wpdb->get_row($wpdb->prepare("SELECT id, settings, active FROM {$wpdb->prefix}ppsgen_popups WHERE id = %d", $popupId), ARRAY_A);
+    if (!$popup) {
+      return [];
+    }
+    $on = (int) $popup['active'] === 1;
+    if (!$on) {
+      if (!class_exists('CesAbPpsgen') && is_file(PPSGEN_PLUGIN_DIR . 'modules/popup/ab.php')) {
+        require_once PPSGEN_PLUGIN_DIR . 'modules/popup/ab.php';
+      }
+      $base = class_exists('CesAbPpsgen') ? (int) CesAbPpsgen::baseOf($popupId) : 0;
+      $on = $base > 0 && (int) $wpdb->get_var($wpdb->prepare("SELECT active FROM {$wpdb->prefix}ppsgen_popups WHERE id = %d", $base)) === 1;
+    }
+    if (!$on) {
+      return [];
+    }
+    $settings = json_decode((string) $popup['settings'], true);
+    $js = is_array($settings) && is_string($settings['custom_js'] ?? null) ? $settings['custom_js'] : '';
+    $rows = (array) $wpdb->get_results($wpdb->prepare("SELECT fkey, parent_key, type, settings FROM {$wpdb->prefix}ppsgen_popup_fields WHERE popup_id = %d", $popupId), ARRAY_A);
+    $byKey = [];
+    $hasForm = false;
+    foreach ($rows as $i => $row) {
+      $s = json_decode((string) $row['settings'], true);
+      $rows[$i]['s'] = is_array($s) ? $s : [];
+      $byKey[(string) $row['fkey']] = $rows[$i];
+      if ($row['type'] === 'form' && (int) ($rows[$i]['s']['form_id'] ?? 0) === $formId) {
+        $hasForm = true;
+      }
+    }
+    if (!$hasForm || $js === '') {
+      return [];
+    }
+    // the prize blocks of the game templates (spin wheel, scratch card, pick a card, daily deal, advent calendar)
+    $game = ['ces-prize', 'ces-prizes', 'ces-ptext', 'ces-plabel', 'ces-card', 'ces-pcard', 'ces-deck', 'ces-pprize', 'ces-pwhat', 'ces-deal', 'ces-deals', 'ces-dtitle', 'ces-ddesc', 'ces-gifts-src'];
+    $classes = function ($r) {
+      return preg_split('/\s+/', trim((string) ($r['s']['class'] ?? '')), -1, PREG_SPLIT_NO_EMPTY);
+    };
+    $out = [];
+    foreach ($rows as $row) {
+      // the block, its parent or the one above: a game class the popup's script reads
+      $chain = [$row];
+      $up = $byKey[(string) $row['parent_key']] ?? null;
+      if ($up) {
+        $chain[] = $up;
+        $up2 = $byKey[(string) $up['parent_key']] ?? null;
+        if ($up2) {
+          $chain[] = $up2;
+        }
+      }
+      $isPrize = false;
+      foreach ($chain as $r) {
+        foreach ($classes($r) as $c) {
+          if (in_array($c, $game, true) && preg_match('/\.' . preg_quote($c, '/') . '(?![\w-])/', $js)) {
+            $isPrize = true;
+          }
+        }
+      }
+      if (!$isPrize) {
+        continue;
+      }
+      // a card or a deal: its script joins the titles in it (not the code), e.g. "Free" + "shipping, any order"
+      if (array_intersect($classes($row), ['ces-prize', 'ces-card', 'ces-pcard', 'ces-deal'])) {
+        $words = [];
+        foreach ($rows as $kid) {
+          if ((string) $kid['parent_key'] === (string) $row['fkey'] && !preg_grep('/code/', $classes($kid))) {
+            $w = ppsgen_prize_norm(is_scalar($kid['s']['title_text'] ?? null) ? (string) $kid['s']['title_text'] : '');
+            if ($w !== '') {
+              $words[] = $w;
+            }
+          }
+        }
+        $joined = implode(' ', $words);
+        if ($joined !== '' && preg_match('/\d\s*%|[$€£]\s*\d|\d\s*[$€£]|free\s+shipping/i', $joined)) {
+          $out[] = $joined;
+        }
+      }
+      foreach (['title_text', 'html_textarea_content'] as $k) {
+        $raw = is_scalar($row['s'][$k] ?? null) ? (string) $row['s'][$k] : '';
+        foreach (preg_split('/<br\s*\/?>|<\/(?:p|div|li|h\d)>|\r?\n|\|/i', $raw) as $part) {
+          $part = ppsgen_prize_norm($part);
+          if ($part !== '' && preg_match('/\d\s*%|[$€£]\s*\d|\d\s*[$€£]|free\s+shipping/i', $part)) {
+            $out[] = $part;
+          }
+        }
+      }
+    }
+    return array_values(array_unique($out));
+  }
+}
+
+if (!function_exists('ppsgen_coupon_until')) {
+  /** "Valid until" date of a coupon in the site's date format ('' when it has no end) */
+  function ppsgen_coupon_until(string $code): string
+  {
+    if ($code === '' || !class_exists('WC_Coupon')) {
+      return '';
+    }
+    $date = (new WC_Coupon($code))->get_date_expires();
+    return $date ? (string) date_i18n((string) get_option('date_format'), $date->getTimestamp()) : '';
+  }
+}
+
+if (!function_exists('ppsgen_fill_coupon_email')) {
+  /** {{coupon.code}} in an automation email: the contact's newest CES coupon */
+  function ppsgen_fill_coupon_email($html, $contactId)
+  {
+    if (!is_string($html) || strpos($html, 'coupon.code') === false || !preg_match('/\{\{\s*coupon\.code/', $html)) {
+      return $html;
+    }
+    global $wpdb;
+    $email = (int) $contactId > 0 ? (string) $wpdb->get_var($wpdb->prepare("SELECT v.value FROM {$wpdb->prefix}ppsgen_contact_field_values v JOIN {$wpdb->prefix}ppsgen_contact_fields f ON f.id = v.field_id WHERE v.contact_id = %d AND f.slug = 'email' LIMIT 1", (int) $contactId)) : '';
+    $code = '';
+    if (is_email($email) && post_type_exists('shop_coupon')) {
+      $ids = get_posts(['post_type' => 'shop_coupon', 'post_status' => 'publish', 'numberposts' => 1, 'fields' => 'ids', 'orderby' => 'ID', 'order' => 'DESC', 'meta_query' => [['key' => '_ces_email', 'value' => strtolower($email)]]]);
+      $code = $ids ? (string) get_the_title((int) $ids[0]) : '';
+    }
+    return preg_replace_callback('/\{\{\s*coupon\.code(?:\|([^}]*))?\s*\}\}/', function ($m) use ($code) {
+      return $code !== '' ? esc_html(strtoupper($code)) : esc_html(trim((string) ($m[1] ?? '')));
+    }, $html);
+  }
+  add_filter('ppsgen_eca_email_html', 'ppsgen_fill_coupon_email', 10, 2);
+}
+
+if (!function_exists('ppsgen_wc_make_coupon')) {
+  /**
+   * CES 2.3.0 (works with WooCommerce): a unique coupon. $o: email, type (percent|fixed), amount, days (0 = no end),
+   * prefix, one_use (default on), email_lock (default on), free_shipping, source (a note in the coupon). Returns the
+   * code, or '' without WooCommerce.
+   */
+  function ppsgen_wc_make_coupon(array $o): string
+  {
+    if (!class_exists('WC_Coupon') || !function_exists('wc_get_coupon_id_by_code')) {
+      return '';
+    }
+    $prefix = strtoupper(substr((string) preg_replace('/[^A-Za-z0-9]/', '', (string) ($o['prefix'] ?? '')), 0, 12));
+    $abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    $code = '';
+    for ($try = 0; $try < 5; $try++) {
+      $rand = '';
+      for ($i = 0; $i < 8; $i++) {
+        $rand .= $abc[random_int(0, strlen($abc) - 1)];
+      }
+      $code = ($prefix !== '' ? $prefix . '-' : '') . $rand;
+      if (!wc_get_coupon_id_by_code($code)) {
+        break;
+      }
+    }
+    $coupon = new WC_Coupon();
+    $coupon->set_code($code);
+    $coupon->set_discount_type(($o['type'] ?? 'percent') === 'fixed' ? 'fixed_cart' : 'percent');
+    $coupon->set_amount(max(0, (float) ($o['amount'] ?? 10)));
+    $days = (int) ($o['days'] ?? 0);
+    if ($days > 0) {
+      $coupon->set_date_expires(time() + $days * DAY_IN_SECONDS);
+    }
+    if (!isset($o['one_use']) || !empty($o['one_use'])) {
+      $coupon->set_usage_limit(1);
+      $coupon->set_usage_limit_per_user(1);
+    }
+    $email = sanitize_email((string) ($o['email'] ?? ''));
+    if ((!isset($o['email_lock']) || !empty($o['email_lock'])) && is_email($email)) {
+      $coupon->set_email_restrictions([$email]);
+    }
+    if (!empty($o['free_shipping'])) {
+      $coupon->set_free_shipping(true);
+    }
+    $coupon->set_description('CES: ' . sanitize_text_field((string) ($o['source'] ?? 'unique coupon')) . ($email !== '' ? ' · ' . $email : ''));
+    $coupon->save();
+    return $coupon->get_id() ? $code : '';
+  }
+}
+
+if (!function_exists('ppsgen_run_form_webhook')) {
+  /**
+   * WP-Cron (hook ppsgen_form_webhook, registered in pps.php so it runs in any cron request): one try of a queued
+   * form webhook; a failure is tried again after 5 and 30 minutes; the last result is kept for the form's settings
+   */
+  function ppsgen_run_form_webhook($key, $attempt = 0): void
+  {
+    $key = (string) $key;
+    $job = get_transient($key);
+    if (!is_array($job) || empty($job['url'])) {
+      return;
+    }
+    $r = ppsgen_send_webhook((string) $job['url'], (string) ($job['secret'] ?? ''), (array) ($job['payload'] ?? []));
+    $attempt = (int) $attempt;
+    update_option('ppsgen_form_webhook_last_' . (int) ($job['form_id'] ?? 0), ['ok' => !empty($r['ok']), 'code' => (int) $r['code'], 'error' => (string) $r['error'], 'time' => time(), 'attempt' => $attempt + 1], false);
+    $retry = [300, 1800];
+    if (!empty($r['ok']) || !isset($retry[$attempt])) {
+      delete_transient($key);
+      return;
+    }
+    wp_schedule_single_event(time() + $retry[$attempt], 'ppsgen_form_webhook', [$key, $attempt + 1]);
+  }
+}
+
+if (!function_exists('ppsgen_webhook_clean_fields')) {
+  /** Form answers for a webhook: uploaded files as their names only (never a temporary path) */
+  function ppsgen_webhook_clean_fields(array $fields): array
+  {
+    $out = [];
+    foreach ($fields as $k => $v) {
+      if ((string) $k === '' || in_array((string) $k, ['unverified_submit', 'empty_field', 'partial_submit', 'partial_token'], true)) {
+        continue;
+      }
+      if (is_array($v) && isset($v['tmp_name'])) {
+        $v = $v['name'] ?? '';
+      } elseif (is_array($v)) {
+        $v = array_map(static function ($x) {
+          return is_array($x) && isset($x['tmp_name']) ? ($x['name'] ?? '') : $x;
+        }, $v);
+      }
+      $out[(string) $k] = $v;
+    }
+    return $out;
+  }
+}
+
 if (!function_exists('ppsgen_render_background_image_picker')) {
+  /**
+   * CES 2.3.0 image picker (Design › Background image of popups, overlays and forms): a preview tile the picture fills,
+   * Media Library / presets / Remove, and the path folded under "Image URL". The field keeps its name and value; the
+   * script in ppsgen.backend.js fills the preview (classes ppsgenBgImageInput / ppsgenBgImagePreview / *Btn kept).
+   */
   function ppsgen_render_background_image_picker($component, string $name, $value = ''): void
   {
     ?>
-    <div class="ppsgenBgImagePicker">
-      <div class="ppsgenComponentOptionNoticeUnder">
-        <?php esc_html_e('Relative or absolute path', 'ppsgen'); ?>
+    <div class="ppsgenBgImagePicker cesImgPick">
+      <div class="cesImgPickTile">
+        <img class="ppsgenBgImagePreview" alt="" />
+        <span class="cesImgPickEmpty"><span class="dashicons dashicons-format-image" aria-hidden="true"></span><?php esc_html_e('No image yet', 'popup-by-supsystic'); ?></span>
+        <button type="button" class="cesImgPickRemove" title="<?php esc_attr_e('Remove the image', 'popup-by-supsystic'); ?>" aria-label="<?php esc_attr_e('Remove the image', 'popup-by-supsystic'); ?>">&times;</button>
       </div>
-      <div class="ppsgenBgImagePickerRow">
-        <?php $component->text($name, [
-          'value' => $value,
-          'attrs' => 'class="ppsgenW250 ppsgenBgImageInput"',
-        ]); ?>
+      <div class="cesImgPickSide">
         <button type="button" class="ppsgenBgMediaBtn">
-          <span class="dashicons dashicons-format-image"></span>
-          <?php esc_html_e('Media Library', 'ppsgen'); ?>
+          <span class="dashicons dashicons-format-image" aria-hidden="true"></span>
+          <?php esc_html_e('Media Library', 'popup-by-supsystic'); ?>
         </button>
         <button type="button" class="ppsgenBgAssetsBtn">
-          <span class="dashicons dashicons-images-alt2"></span>
-          <?php esc_html_e('Show Images List', 'ppsgen'); ?>
+          <span class="dashicons dashicons-images-alt2" aria-hidden="true"></span>
+          <?php esc_html_e('Choose from presets', 'popup-by-supsystic'); ?>
         </button>
-        <span class="ppsgenBgImagePreviewWrap" aria-hidden="true">
-          <img class="ppsgenBgImagePreview" alt="" />
-        </span>
+        <button type="button" class="cesImgPickUrlToggle" aria-expanded="false"><span class="dashicons dashicons-admin-links" aria-hidden="true"></span><?php esc_html_e('Image URL', 'popup-by-supsystic'); ?></button>
       </div>
+      <div class="cesImgPickUrl" hidden>
+        <?php $component->text($name, [
+          'value' => $value,
+          'attrs' => 'class="ppsgenBgImageInput" placeholder="https://… or /wp-content/…" spellcheck="false"',
+        ]); ?>
+      </div>
+    </div>
+    <?php
+  }
+}
+
+if (!function_exists('ppsgen_render_background_image_props')) {
+  /**
+   * The settings under the image picker, labelled: Size / Repeat / Position in one row, Opacity as slider + value + %,
+   * the colour laid over the image. Fields [<key>_bg_size|repeat|position|opacity|img_color] with their old values.
+   */
+  function ppsgen_render_background_image_props($component, string $key, array $design, string $colorDefault = 'rgba(255,255,255,0.2)'): void
+  {
+    $f = static function (string $part) use ($key): string {
+      return '[' . $key . '_bg_' . $part . ']';
+    };
+    ?>
+    <div class="cesImgProps">
+      <label class="cesImgProp"><span><?php esc_html_e('Size', 'popup-by-supsystic'); ?></span>
+        <?php $component->select($f('size'), [
+          'options' => ['cover' => __('Fill', 'popup-by-supsystic'), 'contain' => __('Fit', 'popup-by-supsystic'), 'auto' => __('Original size', 'popup-by-supsystic')],
+          'selected' => $component->value($design[$key . '_bg_size'] ?? null, 'cover'),
+        ]); ?>
+      </label>
+      <label class="cesImgProp"><span><?php esc_html_e('Repeat', 'popup-by-supsystic'); ?></span>
+        <?php $component->select($f('repeat'), [
+          'options' => ['no-repeat' => __('No repeat', 'popup-by-supsystic'), 'repeat' => __('Tile', 'popup-by-supsystic'), 'repeat-x' => __('Across', 'popup-by-supsystic'), 'repeat-y' => __('Down', 'popup-by-supsystic')],
+          'selected' => $component->value($design[$key . '_bg_repeat'] ?? null, 'no-repeat'),
+        ]); ?>
+      </label>
+      <label class="cesImgProp"><span><?php esc_html_e('Position', 'popup-by-supsystic'); ?></span>
+        <?php $component->select($f('position'), [
+          'options' => ['center center' => __('Center', 'popup-by-supsystic'), 'top center' => __('Top', 'popup-by-supsystic'), 'bottom center' => __('Bottom', 'popup-by-supsystic'), 'left center' => __('Left', 'popup-by-supsystic'), 'right center' => __('Right', 'popup-by-supsystic')],
+          'selected' => $component->value($design[$key . '_bg_position'] ?? null, 'center center'),
+        ]); ?>
+      </label>
+    </div>
+    <div class="cesImgRow cesImgOpacity">
+      <span class="cesImgRowLabel"><?php esc_html_e('Opacity', 'popup-by-supsystic'); ?></span>
+      <?php $component->number($f('opacity'), [
+        'value' => $component->value($design[$key . '_bg_opacity'] ?? null, '100'),
+        'attrs' => 'min="0" max="100" class="ppsgenW60"',
+      ]); ?>
+      <span class="cesImgPct">%</span>
+    </div>
+    <div class="cesImgRow cesImgTint">
+      <span class="cesImgRowLabel"><?php esc_html_e('Colour over the image', 'popup-by-supsystic'); ?></span>
+      <?php $component->colorpicker($f('img_color'), [
+        'value' => $component->value($design[$key . '_bg_img_color'] ?? null, $colorDefault),
+      ]); ?>
     </div>
     <?php
   }
@@ -872,24 +1687,24 @@ if (!function_exists('ppsgen_render_legacy_admin_switch_banner')) {
     ?>
     <div class="ppsgenLegacyAdminSwitchBanner">
       <div class="ppsgenLegacyAdminSwitchBannerText">
-        <strong><?php esc_html_e('Classic PopUp is active', 'ppsgen'); ?></strong>
-        <span><?php esc_html_e('Switch to the new Customer Engagement System – Popups, Forms, CRM & Automation admin panel when you are ready.', 'ppsgen'); ?></span>
+        <strong><?php esc_html_e('Classic PopUp is active', 'popup-by-supsystic'); ?></strong>
+        <span><?php esc_html_e('Switch to the new Customer Engagement System – Popups, Forms, CRM & Automation admin panel when you are ready.', 'popup-by-supsystic'); ?></span>
       </div>
       <div class="ppsgenLegacyAdminSwitchBannerActions">
         <a class="ppsgenLegacyAdminSwitchLink" href="<?php echo esc_url($newAdminUrl); ?>">
           <span class="dashicons dashicons-visibility"></span>
-          <?php esc_html_e('Preview new interface and features', 'ppsgen'); ?>
+          <?php esc_html_e('Preview new interface and features', 'popup-by-supsystic'); ?>
         </a>
         <button type="button" class="ppsgenLegacyAdminSwitchBtn ppsgenLegacyAdminActivateBtn">
           <span class="dashicons dashicons-migrate"></span>
-          <?php esc_html_e('Activate new interface and features', 'ppsgen'); ?>
+          <?php esc_html_e('Activate new interface and features', 'popup-by-supsystic'); ?>
         </button>
       </div>
     </div>
     <?php if ($showUpgradeModal) { ?>
     <div class="ppsgenLegacyUpgradeModalOverlay" role="presentation">
       <div class="ppsgenLegacyUpgradeModal" role="dialog" aria-modal="true" aria-labelledby="ppsgenLegacyUpgradeModalTitle">
-        <button type="button" class="ppsgenLegacyUpgradeModalClose" aria-label="<?php esc_attr_e('Close for today', 'ppsgen'); ?>">
+        <button type="button" class="ppsgenLegacyUpgradeModalClose" aria-label="<?php esc_attr_e('Close for today', 'popup-by-supsystic'); ?>">
           <span class="dashicons dashicons-no-alt"></span>
         </button>
         <div class="ppsgenLegacyUpgradeModalVisual" aria-hidden="true">
@@ -898,29 +1713,29 @@ if (!function_exists('ppsgen_render_legacy_admin_switch_banner')) {
           </div>
           <div class="ppsgenLegacyUpgradeModalMetric">
             <strong>4-in-1</strong>
-            <span><?php esc_html_e('Popups, Forms, CRM, Email', 'ppsgen'); ?></span>
+            <span><?php esc_html_e('Popups, Forms, CRM, Email', 'popup-by-supsystic'); ?></span>
           </div>
         </div>
         <div class="ppsgenLegacyUpgradeModalContent">
-          <div class="ppsgenLegacyUpgradeModalEyebrow"><?php esc_html_e('A new Supsystic workspace is ready', 'ppsgen'); ?></div>
-          <h2 id="ppsgenLegacyUpgradeModalTitle"><?php esc_html_e('Move faster with Customer Engagement System – Popups, Forms, CRM & Automation', 'ppsgen'); ?></h2>
-          <p><?php esc_html_e('The new interface brings popups, forms, contacts, email campaigns, templates, statistics, and PRO tools into one clean workflow built for modern WordPress marketing.', 'ppsgen'); ?></p>
+          <div class="ppsgenLegacyUpgradeModalEyebrow"><?php esc_html_e('A new Supsystic workspace is ready', 'popup-by-supsystic'); ?></div>
+          <h2 id="ppsgenLegacyUpgradeModalTitle"><?php esc_html_e('Move faster with Customer Engagement System – Popups, Forms, CRM & Automation', 'popup-by-supsystic'); ?></h2>
+          <p><?php esc_html_e('The new interface brings popups, forms, contacts, email campaigns, templates, statistics, and PRO tools into one clean workflow built for modern WordPress marketing.', 'popup-by-supsystic'); ?></p>
           <ul>
-            <li><?php esc_html_e('Build conversion popups and forms with a faster visual editor.', 'ppsgen'); ?></li>
-            <li><?php esc_html_e('Connect every submit to CRM contacts, tags, campaigns, and automations.', 'ppsgen'); ?></li>
-            <li><?php esc_html_e('Keep your current Classic PopUp popups safe: after activation they will still work on the site and remain available for editing in Classic PopUp.', 'ppsgen'); ?></li>
+            <li><?php esc_html_e('Build conversion popups and forms with a faster visual editor.', 'popup-by-supsystic'); ?></li>
+            <li><?php esc_html_e('Connect every submit to CRM contacts, tags, campaigns, and automations.', 'popup-by-supsystic'); ?></li>
+            <li><?php esc_html_e('Keep your current Classic PopUp popups safe: after activation they will still work on the site and remain available for editing in Classic PopUp.', 'popup-by-supsystic'); ?></li>
           </ul>
           <div class="ppsgenLegacyUpgradeModalActions">
             <a class="ppsgenLegacyUpgradeModalBtn ppsgenLegacyUpgradeModalBtnSecondary" href="<?php echo esc_url($newAdminUrl); ?>">
               <span class="dashicons dashicons-visibility"></span>
-              <?php esc_html_e('Preview new interface and features', 'ppsgen'); ?>
+              <?php esc_html_e('Preview new interface and features', 'popup-by-supsystic'); ?>
             </a>
             <button type="button" class="ppsgenLegacyUpgradeModalBtn ppsgenLegacyUpgradeModalBtnPrimary">
               <span class="dashicons dashicons-migrate"></span>
-              <?php esc_html_e('Activate new interface and features', 'ppsgen'); ?>
+              <?php esc_html_e('Activate new interface and features', 'popup-by-supsystic'); ?>
             </button>
           </div>
-          <p class="ppsgenLegacyUpgradeModalNote"><?php esc_html_e('You can switch back to Classic PopUp anytime from Settings › Classic PopUp.', 'ppsgen'); ?></p>
+          <p class="ppsgenLegacyUpgradeModalNote"><?php esc_html_e('You can switch back to Classic PopUp anytime from Settings › Classic PopUp.', 'popup-by-supsystic'); ?></p>
         </div>
       </div>
     </div>
@@ -1337,7 +2152,7 @@ if (!function_exists('ppsgen_hide_inactive_mode_admin_menu')) {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only reads which screen is open
         if (empty($title) && isset($_GET['page']) && $_GET['page'] === 'ppsgen') {
           // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the admin page title WordPress lacks here
-          $title = __('Customer Engagement System', 'ppsgen');
+          $title = __('Customer Engagement System', 'popup-by-supsystic');
         }
       });
       return;
@@ -1416,6 +2231,83 @@ if (!defined('PPSGEN_NAME_PATTERN')) {
   define('PPSGEN_NAME_PATTERN', '^[\p{L}\p{M} \'’\-]{1,255}$');
 }
 
+if (!function_exists('ppsgen_contact_entry_chains')) {
+  /**
+   * CES 2.3.0 form "What to do with the contact": the automations a form's tags / manual lists can start — those whose
+   * entry has tag rules or "Contact is on list" (not newsletters, not the ones started by an event), for the
+   * read-only "Starts: …" line (computed in the editor from the picked tags and lists)
+   */
+  function ppsgen_contact_entry_chains(): array
+  {
+    global $wpdb;
+    $frame = class_exists('FramePpsgen') ? FramePpsgen::getInstance() : null;
+    $eca = $frame ? $frame->getModule('eca') : null;
+    if (!$eca) {
+      return [];
+    }
+    $skip = method_exists($eca->getModel(), 'getNewsletterIds') ? array_map('intval', (array) $eca->getModel()->getNewsletterIds()) : [];
+    $out = [];
+    foreach ((array) $wpdb->get_results("SELECT id, name, active, settings FROM {$wpdb->prefix}ppsgen_eca_chains ORDER BY id", ARRAY_A) as $c) {
+      if (in_array((int) $c['id'], $skip, true)) {
+        continue;
+      }
+      $set = json_decode((string) $c['settings'], true);
+      $set = is_array($set) ? $set : [];
+      if (!empty($set['entry_event'])) {
+        continue;
+      }
+      $tags = $set['entry_tag_yes'] ?? [];
+      $tags = array_values(array_filter(array_map('strval', array_map('intval', is_array($tags) ? $tags : explode(',', (string) $tags)))));
+      $list = sanitize_key((string) ($set['entry_list_id'] ?? ''));
+      if (!$tags && $list === '') {
+        continue;
+      }
+      $out[] = [
+        'id' => (int) $c['id'],
+        'name' => (string) $c['name'],
+        'url' => admin_url('admin.php?page=ppsgen&tab=eca_chain_edit&id=' . (int) $c['id']),
+        'active' => !empty($c['active']),
+        'tags' => $tags,
+        'cond' => ($set['entry_tag_yes_condition'] ?? 'or') === 'and' ? 'and' : 'or',
+        'list' => $list,
+      ];
+    }
+    return $out;
+  }
+}
+
+if (!function_exists('ppsgen_field_options')) {
+  /**
+   * CES 2.3.0: a choice field's options (checkbox / radio / select) as one "key => option" map. Older installs wrote the
+   * default "User Agreement" field's options wrapped in a list ([{"key_…": {"value": …}}]), so its choice never
+   * matched and a form with it could not be sent. Both shapes are read the same; nothing stored is rewritten here (the
+   * plain shape is written the next time the field or the form is saved).
+   */
+  function ppsgen_field_options($options): array
+  {
+    if (!is_array($options)) {
+      return [];
+    }
+    if ($options && array_keys($options) === range(0, count($options) - 1)) {
+      $merged = [];
+      foreach ($options as $el) {
+        // a plain list of options ({value, label}) stays as it is
+        if (!is_array($el) || !$el || array_key_exists('value', $el) || array_key_exists('label', $el)) {
+          return $options;
+        }
+        foreach ($el as $k => $o) {
+          if (!is_array($o) || !array_key_exists('value', $o)) {
+            return $options;
+          }
+          $merged[$k] = $o;
+        }
+      }
+      return $merged;
+    }
+    return $options;
+  }
+}
+
 if (!function_exists('ppsgen_name_pattern_stored')) {
   // The default name rule as written into field settings: plain backslashes, not the editor's "@@BL@@" codes, so the
   // server check of CES 2.1.0 (which does not decode them) still accepts names if a site rolls back after the update
@@ -1452,10 +2344,10 @@ if (!function_exists('ppsgen_upgrade_name_rule_settings')) {
     ];
     foreach ($titles as $oldTitle => $newTitle) {
       // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- the old default tooltips, as translated at install
-      if (isset($settings['title']) && ($settings['title'] === $oldTitle || $settings['title'] === __($oldTitle, 'ppsgen'))) {
+      if (isset($settings['title']) && ($settings['title'] === $oldTitle || $settings['title'] === __($oldTitle, 'popup-by-supsystic'))) {
         // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText
-        $replace['"title":' . wp_json_encode($settings['title'])] = '"title":' . wp_json_encode(__($newTitle, 'ppsgen'));
-        $settings['title'] = __($newTitle, 'ppsgen');
+        $replace['"title":' . wp_json_encode($settings['title'])] = '"title":' . wp_json_encode(__($newTitle, 'popup-by-supsystic'));
+        $settings['title'] = __($newTitle, 'popup-by-supsystic');
         break;
       }
     }
@@ -1467,5 +2359,156 @@ if (!function_exists('ppsgen_upgrade_name_rule_settings')) {
       $count += $n;
     }
     return $count === count($replace) ? $out : (string) wp_json_encode($settings);
+  }
+}
+
+
+/**
+ * B224 (CES 2.3.0): a new form or popup starts with empty statistics. The id of a deleted form / popup can be given
+ * again (the database hands out the next id after the highest one left, e.g. after a restart or a database move), and
+ * what was kept under that id outlived the deleted object: its views, submits, A/B setup, day-by-day counts and form
+ * logic showed on the new one. Called right after the new row is added, before it writes anything of its own.
+ */
+function ppsgen_reset_new_object(string $kind, int $id): void
+{
+  global $wpdb;
+  if ($id <= 0 || !in_array($kind, ['form', 'popup'], true)) {
+    return;
+  }
+  $p = $wpdb->prefix;
+  $wpdb->delete("{$p}ppsgen_options", ['mod_slug' => $kind, 'mod_obj_id' => $id]);
+  $tables = $kind === 'form'
+    ? ['ppsgen_form_fields' => 'form_id', 'ppsgen_form_submits' => 'form_id', 'ppsgen_form_conditional_logic' => 'form_id', 'ppsgen_temp_users' => 'form_id']
+    : ['ppsgen_popup_fields' => 'popup_id', 'ppsgen_popup_submits' => 'popup_id', 'ppsgen_popup_daily' => 'popup_id'];
+  foreach ($tables as $table => $column) {
+    if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($p . $table))) === $p . $table) {
+      $wpdb->delete($p . $table, [$column => $id]);
+    }
+  }
+}
+
+if (!function_exists('ppsgen_tag_line_html')) {
+  /**
+   * CES 2.3.0 (B202, B229): a contact's tags in one row in the lists (Contacts › All contacts, Automations › Contacts):
+   * the first 3 chips, then "+N" that carries the whole list (data-tags, title) for its popover
+   * (ppsgen.backend.tagrow.js). The other tags are not in the page as chips and nothing is measured in the browser, so a
+   * list of thousands of contacts with dozens of tags each loads like a plain table.
+   */
+  function ppsgen_tag_line_html(array $tags, int $shown = 3): string
+  {
+    $tags = array_values(array_filter(array_map('strval', $tags), 'strlen'));
+    if (!$tags) {
+      return '<span class="cesDash">—</span>';
+    }
+    $html = '<span class="cesTagLine">';
+    foreach (array_slice($tags, 0, $shown) as $tag) {
+      $html .= '<span class="cesTagChip" title="' . esc_attr($tag) . '">' . esc_html($tag) . '</span>';
+    }
+    $rest = count($tags) - $shown;
+    if ($rest > 0) {
+      $all = implode(', ', $tags);
+      $html .= '<button type="button" class="cesTagMore" aria-haspopup="dialog" aria-expanded="false" data-tags="' . esc_attr((string) wp_json_encode($tags)) . '" title="' . esc_attr($all) . '" aria-label="' . esc_attr(count($tags) . ': ' . $all) . '">+' . $rest . '</button>';
+    }
+    return $html . '</span>';
+  }
+}
+
+// B232 (CES 2.3.0): each admin list's "Sort" menu remembers the choice per WordPress user (user meta
+// ppsgen_list_sort, one entry per list); saved by wp_ajax_ppsgen_save_list_sort from ppsgen.backend.lists.js
+if (!function_exists('ppsgen_list_sort_select')) {
+  function ppsgen_list_sort_select(string $list, array $options): void
+  {
+    $saved = get_user_meta(get_current_user_id(), 'ppsgen_list_sort', true);
+    $choice = is_array($saved) && isset($saved[$list], $options[$saved[$list]]) ? (string) $saved[$list] : (string) array_key_first($options);
+    echo '<select class="cesListSort" data-list="' . esc_attr($list) . '" aria-label="' . esc_attr__('Sort', 'popup-by-supsystic') . '">';
+    foreach ($options as $value => $label) {
+      echo '<option value="' . esc_attr((string) $value) . '"' . selected($choice, (string) $value, false) . '>' . esc_html((string) $label) . '</option>';
+    }
+    echo '</select>';
+  }
+}
+
+if (!function_exists('ppsgen_ajax_save_list_sort')) {
+  function ppsgen_ajax_save_list_sort(): void
+  {
+    check_ajax_referer('ppsgenAjaxNonce', 'nonce_code');
+    if (!current_user_can('manage_options')) {
+      wp_send_json_error();
+    }
+    // phpcs:disable WordPress.Security.NonceVerification.Missing -- checked above
+    $list = sanitize_key(wp_unslash((string) ($_POST['list'] ?? '')));
+    $sort = sanitize_key(wp_unslash((string) ($_POST['sort'] ?? '')));
+    // phpcs:enable
+    if ($list === '' || $sort === '' || strlen($list) > 40 || strlen($sort) > 20) {
+      wp_send_json_error();
+    }
+    $saved = get_user_meta(get_current_user_id(), 'ppsgen_list_sort', true);
+    $saved = is_array($saved) ? $saved : [];
+    $saved[$list] = $sort;
+    update_user_meta(get_current_user_id(), 'ppsgen_list_sort', array_slice($saved, -20, null, true));
+    wp_send_json_success();
+  }
+  add_action('wp_ajax_ppsgen_save_list_sort', 'ppsgen_ajax_save_list_sort');
+}
+
+// CES 2.4.0: the visitor's country (two letters, '' when unknown) for the stats of popup actions and form entries,
+// found the way the country rules find it — Cloudflare's header, else the GeoLite add-on / CES PRO / the Free database
+// in the plugin; never an outside request
+if (!function_exists('ppsgen_visitor_country')) {
+  function ppsgen_visitor_country(): string
+  {
+    $cf = isset($_SERVER['HTTP_CF_IPCOUNTRY']) ? strtoupper(sanitize_text_field(wp_unslash($_SERVER['HTTP_CF_IPCOUNTRY']))) : '';
+    if (preg_match('/^[A-Z]{2}$/', $cf) && !in_array($cf, ['XX', 'T1'], true)) {
+      return $cf;
+    }
+    if (!class_exists('PopupGeoPpsgen') && is_file(PPSGEN_PLUGIN_DIR . 'modules/popup/geo/geo.php')) {
+      require_once PPSGEN_PLUGIN_DIR . 'modules/popup/geo/geo.php';
+    }
+    if (!class_exists('PopupGeoPpsgen')) {
+      return '';
+    }
+    $code = PopupGeoPpsgen::countryCode(PopupGeoPpsgen::ip());
+    return preg_match('/^[A-Z]{2}$/', $code) ? $code : '';
+  }
+}
+
+// CES 2.4.0: the country column of popup actions and form entries, added once (rows saved before keep it empty)
+if (!function_exists('ppsgen_stats_country_ready')) {
+  function ppsgen_stats_country_ready(): bool
+  {
+    if (get_option('ppsgen_stats_country_cols') === '1') {
+      return true;
+    }
+    global $wpdb;
+    $ok = true;
+    foreach (['ppsgen_popup_submits', 'ppsgen_form_submits'] as $t) {
+      $table = $wpdb->prefix . $t;
+      if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) {
+        $ok = false;
+        continue;
+      }
+      if (!$wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM {$table} LIKE %s", 'country'))) {
+        $ok = $wpdb->query("ALTER TABLE {$table} ADD COLUMN country CHAR(2) NOT NULL DEFAULT ''") !== false && $ok;
+      }
+    }
+    if ($ok) {
+      update_option('ppsgen_stats_country_cols', '1', true);
+    }
+    return $ok;
+  }
+}
+
+// CES 2.4.0: write the country to a stats row just saved
+if (!function_exists('ppsgen_stats_set_country')) {
+  function ppsgen_stats_set_country(string $table, int $id): void
+  {
+    if ($id <= 0 || !ppsgen_stats_country_ready()) {
+      return;
+    }
+    $cc = ppsgen_visitor_country();
+    if ($cc !== '') {
+      global $wpdb;
+      $wpdb->update($wpdb->prefix . $table, ['country' => $cc], ['id' => $id], ['%s'], ['%d']);
+    }
   }
 }

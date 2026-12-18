@@ -16,13 +16,13 @@ $formSubmits = !empty($this->formSubmits) ? $this->formSubmits : [];
       ?>
       <div class="ppsgenFormSubmitsRow">
         <div class="ppsgenFormSubmitsRowTitle">
-          <div class="ppsgenFormSubmitsRowTitleEl"><?php esc_html_e('Submit ID:', 'ppsgen'); ?> <span><?php echo esc_html($submit['id']); ?></span></div>
+          <div class="ppsgenFormSubmitsRowTitleEl" data-k="id"><?php esc_html_e('Submit ID:', 'popup-by-supsystic'); ?> <span><?php echo esc_html($submit['id']); ?></span></div>
           <?php
           $userId = isset($submit['wp_user_id']) ? (int) $submit['wp_user_id'] : 0;
           $editUserUrl = $userId ? get_edit_user_link($userId) : '';
           ?>
-          <div class="ppsgenFormSubmitsRowTitleEl">
-              <?php esc_html_e('User ID:', 'ppsgen'); ?>
+          <div class="ppsgenFormSubmitsRowTitleEl" data-k="user">
+              <?php esc_html_e('User ID:', 'popup-by-supsystic'); ?>
               <?php if ($editUserUrl) { ?>
                   <a target="_blank" href="<?php echo esc_url($editUserUrl); ?>">
                       <?php echo esc_html($userId); ?>
@@ -31,26 +31,26 @@ $formSubmits = !empty($this->formSubmits) ? $this->formSubmits : [];
                   <span><?php echo esc_html($userId); ?></span>
               <?php } ?>
           </div>
-          <div class="ppsgenFormSubmitsRowTitleEl"><?php esc_html_e('Form:', 'ppsgen'); ?> <span><a href="?page=ppsgen&tab=form_edit&id=<?php echo esc_attr($submit['form_id']); ?>"><?php echo esc_html($submit['form_id']); ?></a></span></div>
+          <div class="ppsgenFormSubmitsRowTitleEl"><?php esc_html_e('Form:', 'popup-by-supsystic'); ?> <span><a href="?page=ppsgen&tab=form_edit&id=<?php echo esc_attr($submit['form_id']); ?>"><?php echo esc_html($submit['form_id']); ?></a></span></div>
           <?php $submitGeo = $this->getFrame()->core('helper')->getGeoLiteLocationLabelByIp($submit['ip'] ?? ''); ?>
-          <div class="ppsgenFormSubmitsRowTitleEl"><?php esc_html_e('IP:', 'ppsgen'); ?> <span><?php echo esc_html($submit['ip']); ?></span><?php if (!empty($submitGeo)) { ?> <span>(<?php echo esc_html($submitGeo); ?>)</span><?php } ?></div>
+          <div class="ppsgenFormSubmitsRowTitleEl" data-k="ip"><?php esc_html_e('IP:', 'popup-by-supsystic'); ?> <span><?php echo esc_html($submit['ip']); ?></span><?php if (!empty($submitGeo)) { ?> <span>(<?php echo esc_html($submitGeo); ?>)</span><?php } ?></div>
           <div class="ppsgenFormSubmitsRowTitleEl"><span><?php echo esc_html($submit['created_date']); ?></span></div>
           <div class="ppsgenFormSubmitsRowTitleBtns">
 
             <?php if (!$submitIsVerified) { ?>
               <a class="ppsgenTableListBtn ppsgenFormSubmitsRowTitleVerifySubmitContactBtn" data-obj="<?php echo esc_attr($submit['id']); ?>" title="<?php echo esc_attr__(
   'Verify Submit',
-  'ppsgen',
+  'popup-by-supsystic',
 ); ?>"><span class="dashicons dashicons-feedback"></span><span class="dashicons dashicons-yes-alt"></span></a>
             <?php } ?>
 
             <?php if (!$submitIsVerified) { ?>
-              <span title="<?php echo esc_attr__('Submit Is Not Verified', 'ppsgen'); ?>" class="ppsgenVerifiedIcon ppsgenFormSubmitsRowVerifySubmitIcon"><span class="dashicons dashicons-feedback"></span><span class="dashicons dashicons-dismiss"></span></span>
+              <span title="<?php echo esc_attr__('Submit Is Not Verified', 'popup-by-supsystic'); ?>" class="ppsgenVerifiedIcon ppsgenFormSubmitsRowVerifySubmitIcon"><span class="dashicons dashicons-feedback"></span><span class="dashicons dashicons-dismiss"></span></span>
             <?php } else { ?>
-              <span title="<?php echo esc_attr__('Submit Is Verified', 'ppsgen'); ?>" class="ppsgenVerifiedIcon ppsgenFormSubmitsRowVerifySubmitIcon"><span class="dashicons dashicons-feedback"></span><span class="dashicons dashicons-yes-alt"></span></span>
+              <span title="<?php echo esc_attr__('Submit Is Verified', 'popup-by-supsystic'); ?>" class="ppsgenVerifiedIcon ppsgenFormSubmitsRowVerifySubmitIcon"><span class="dashicons dashicons-feedback"></span><span class="dashicons dashicons-yes-alt"></span></span>
             <?php } ?>
 
-            <a class="ppsgenTableListBtn ppsgenFormSubmitsRowTitleDeleteBtn" data-obj="<?php echo esc_attr($submit['id']); ?>" title="<?php echo esc_attr__('Delete Submit', 'ppsgen'); ?>"><span class="dashicons dashicons-trash"></span></a>
+            <a class="ppsgenTableListBtn ppsgenFormSubmitsRowTitleDeleteBtn" data-obj="<?php echo esc_attr($submit['id']); ?>" title="<?php echo esc_attr__('Delete Submit', 'popup-by-supsystic'); ?>"><span class="dashicons dashicons-trash"></span></a>
           </div>
         </div>
         <div class="ppsgenFormSubmitsRowData">
@@ -78,7 +78,7 @@ $formSubmits = !empty($this->formSubmits) ? $this->formSubmits : [];
               <?php } ?>
             <?php } ?>
           <?php } else { ?>
-            <?php esc_html_e('There are no available field data in this submission.', 'ppsgen'); ?>
+            <?php esc_html_e('There are no available field data in this submission.', 'popup-by-supsystic'); ?>
           <?php } ?>    
         </div>
       </div>
@@ -86,6 +86,6 @@ $formSubmits = !empty($this->formSubmits) ? $this->formSubmits : [];
   </div>
 <?php } else { ?>
   <div class="ppsgenFormSubmitsWrapperWarning">
-    <?php esc_html_e('This Contact does not have any Form Submits yet.', 'ppsgen'); ?>
+    <?php esc_html_e('This Contact does not have any Form Submits yet.', 'popup-by-supsystic'); ?>
   </div>
 <?php } ?>

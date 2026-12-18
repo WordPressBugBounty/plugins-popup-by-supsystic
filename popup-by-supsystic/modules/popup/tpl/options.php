@@ -2,59 +2,89 @@
 if (!defined('ABSPATH')) {
   exit();
 }
-$component = $this->component;
-$popupOptions = $this->popupOptions;
-$prefix = 'data[popup]';
-$component->setNamePrefix($prefix);
+// CES 2.3.0: popups have no spam setting of their own. Their forms are CES forms and use Settings › Forms (the select
+// that stood here was saved nowhere useful and the page could not save at all).
+$formsUrl = add_query_arg(['page' => 'ppsgen', 'tab' => 'settings_spam'], admin_url('admin.php'));
+$perVisit = FramePpsgen::getInstance()->getModule('popup')->getModel()->getPopupsPerVisit();
+$analyticsOn = FramePpsgen::getInstance()->getModule('popup')->getModel()->getAnalyticsEvents();
+$tabTitle = FramePpsgen::getInstance()->getModule('popup')->getModel()->getTabTitle();
 ?>
 <div class="ppsgenModulePageTitleWrapper">
   <h2 class="ppsgenModulePageTitle">
     <span class="dashicons dashicons-admin-settings"></span>
-    <?php esc_html_e('Popup defaults', 'ppsgen'); ?>
+    <?php esc_html_e('Popup defaults', 'popup-by-supsystic'); ?>
   </h2>
-  <button class="ppsgenSaveBtn ppsgenPopupOptionsSaveBtn"><span class="dashicons dashicons-yes-alt"></span><?php esc_html_e('Save', 'ppsgen'); ?></button>
+  <button class="ppsgenSaveBtn ppsgenPopupOptionsSaveBtn"><span class="dashicons dashicons-yes-alt"></span><?php esc_html_e('Save', 'popup-by-supsystic'); ?></button>
 </div>
 <div class="ppsgenOptionsWrapper">
-  <popup class="ppsgenOptionsPopup ppsgenPopupOptionsPopup" id="ppsgenPopupOptionsPopup">
+  <form class="ppsgenOptionsForm" id="ppsgenPopupOptionsPopup">
     <input type="hidden" name="plugin" value="<?php ppsgen_esc_attr(PPSGEN_PLUGIN_SHORTNAME); ?>">
     <input type="hidden" name="mod" value="popup">
-    <input type="hidden" id="action" name="action" value="editPopupOptions">
-    <div class="ppsgenComponentsList">
+    <input type="hidden" name="action" value="editPopupOptions">
+    <div class="ppsgenComponentsList cesCap cesPerVisit">
+      <div class="cesCapHead">
+        <h3><?php esc_html_e('Popups per visit', 'popup-by-supsystic'); ?></h3>
+        <p><?php esc_html_e('Never show a visitor more than this many different popups in one visit. When several want to show at once, the one with the higher Priority (popup › When & where › Frequency) goes first. A visit ends after 30 minutes without a page view.', 'popup-by-supsystic'); ?></p>
+      </div>
       <div class="ppsgenComponentRow">
-        <div class="ppsgenComponentLabel" data-notice-label="<?php esc_attr_e('Select bot protection type', 'ppsgen'); ?>" data-notice-label-desc="<?php esc_attr_e('Select type of protection from bots.', 'ppsgen'); ?>"></div>
-        <div class="ppsgenComponentOption">
-          <?php $component->select('[bot_protection]', [
-            'options' => [
-              'none' => __('None', 'ppsgen'),
-              'honeypot' => __('Honeypot (Hidden field)', 'ppsgen'),
-              'google_recaptcha_v2' => __('Google reCAPTCHA v2 (Submit Checkbox)', 'ppsgen'),
-              'google_recaptcha_v2_hidden' => __('Google reCAPTCHA v2 (Hidden Badge)', 'ppsgen'),
-            ],
-            'class' => 'data-option-toggle-trigger',
-            // select() needs a string; an empty array triggered "Array to string conversion" before the option was saved
-            'selected' => !empty($popupOptions['bot_protection']) ? (string) $component->value($popupOptions['bot_protection'] ?? null) : 'none',
-          ]); ?>
-        </div>
-      </div>
-      <div class="ppsgenComponentRow" data-toggle-name="<?php ppsgen_esc_attr($prefix); ?>[bot_protection]" data-toggle-val="google_recaptcha_v2, google_recaptcha_v2_hidden">
-        <div class="ppsgenComponentLabel" data-notice-label="<?php esc_attr_e('Google reCAPTCHA Public Key', 'ppsgen'); ?>"></div>
-        <div class="ppsgenComponentOption" data-toggle-name="<?php ppsgen_esc_attr($prefix); ?>[bot_protection]" data-toggle-val="google_recaptcha_v2_hidden">
-          <?php $component->text('[google_recaptchav2_hidden_public]', ['value' => $component->value($popupOptions['google_recaptchav2_hidden_public'] ?? null)]); ?>
-        </div>
-        <div class="ppsgenComponentOption" data-toggle-name="<?php ppsgen_esc_attr($prefix); ?>[bot_protection]" data-toggle-val="google_recaptcha_v2">
-          <?php $component->text('[google_recaptchav2_public]', ['value' => $component->value($popupOptions['google_recaptchav2_public'] ?? null)]); ?>
-        </div>
-      </div>
-      <div class="ppsgenComponentRow" data-toggle-name="<?php ppsgen_esc_attr($prefix); ?>[bot_protection]" data-toggle-val="google_recaptcha_v2, google_recaptcha_v2_hidden">
-        <div class="ppsgenComponentLabel" data-notice-label="<?php esc_attr_e('Google reCAPTCHA Secret Key', 'ppsgen'); ?>"></div>
-        <div class="ppsgenComponentOption" data-toggle-name="<?php ppsgen_esc_attr($prefix); ?>[bot_protection]" data-toggle-val="google_recaptcha_v2_hidden">
-          <?php $component->text('[google_recaptchav2_hidden_secret]', ['value' => $component->value($popupOptions['google_recaptchav2_hidden_secret'] ?? null)]); ?>
-        </div>
-        <div class="ppsgenComponentOption" data-toggle-name="<?php ppsgen_esc_attr($prefix); ?>[bot_protection]" data-toggle-val="google_recaptcha_v2">
-          <?php $component->text('[google_recaptchav2_secret]', ['value' => $component->value($popupOptions['google_recaptchav2_secret'] ?? null)]); ?>
+        <div class="ppsgenComponentLabel" data-notice-label="<?php esc_attr_e('At most', 'popup-by-supsystic'); ?>" data-notice-label-desc="<?php esc_attr_e('0 = no limit.', 'popup-by-supsystic'); ?>"></div>
+        <div class="ppsgenComponentOptionInline">
+          <input type="number" name="data[popup][popups_per_visit]" min="0" max="20" step="1" value="<?php echo esc_attr((string) $perVisit); ?>" style="width: 80px;">
+          <span><?php esc_html_e('popups per visit (0 = no limit)', 'popup-by-supsystic'); ?></span>
         </div>
       </div>
     </div>
-    <button class="ppsgenSaveBtn ppsgenPopupOptionsSaveBtn"><span class="dashicons dashicons-yes-alt"></span><?php esc_html_e('Save', 'ppsgen'); ?></button>
-  </popup>
+    <div class="ppsgenComponentsList cesCap cesAnalytics">
+      <div class="cesCapHead">
+        <h3><?php esc_html_e('Analytics events', 'popup-by-supsystic'); ?></h3>
+        <p><?php esc_html_e('Send ces_popup_view, ces_popup_submit, ces_popup_close and ces_form_submit (with the popup or form id, name and A/B variant) to Google Tag Manager, Google Analytics 4 and the Meta Pixel when they are on your pages. CES loads no tracking script of its own.', 'popup-by-supsystic'); ?></p>
+      </div>
+      <div class="ppsgenComponentRow">
+        <div class="ppsgenComponentLabel" data-notice-label="<?php esc_attr_e('Send events', 'popup-by-supsystic'); ?>"></div>
+        <div class="ppsgenComponentOptionInline">
+          <div class="ppsgenSwitchWrapper">
+            <div class="ppsgenSwitch">
+              <input type="hidden" name="data[popup][analytics_events]" value="0">
+              <input type="checkbox" id="ppsgenAnalyticsEvents" name="data[popup][analytics_events]" value="1"<?php checked($analyticsOn); ?>>
+              <label for="ppsgenAnalyticsEvents"></label>
+            </div>
+            <label for="ppsgenAnalyticsEvents"><?php esc_html_e('for popups and forms', 'popup-by-supsystic'); ?></label>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="ppsgenComponentsList cesCap cesTabTitle">
+      <div class="cesCapHead">
+        <h3><?php esc_html_e('Come-back tab title', 'popup-by-supsystic'); ?></h3>
+        <p><?php esc_html_e('When a visitor switches to another browser tab, your tab title changes to this text and back every second or two, so they find their way back. It stops as soon as they return. A popup can have its own text (popup › Options).', 'popup-by-supsystic'); ?></p>
+      </div>
+      <div class="ppsgenComponentRow">
+        <div class="ppsgenComponentLabel" data-notice-label="<?php esc_attr_e('On every page', 'popup-by-supsystic'); ?>"></div>
+        <div class="ppsgenComponentOptionInline">
+          <div class="ppsgenSwitchWrapper">
+            <div class="ppsgenSwitch">
+              <input type="hidden" name="data[popup][tab_title_on]" value="0">
+              <input type="checkbox" id="ppsgenTabTitleOn" name="data[popup][tab_title_on]" value="1"<?php checked($tabTitle['on']); ?>>
+              <label for="ppsgenTabTitleOn"></label>
+            </div>
+            <label for="ppsgenTabTitleOn"><?php esc_html_e('change the tab title while the visitor is away', 'popup-by-supsystic'); ?></label>
+          </div>
+        </div>
+      </div>
+      <div class="ppsgenComponentRow">
+        <div class="ppsgenComponentLabel" data-notice-label="<?php esc_attr_e('Text', 'popup-by-supsystic'); ?>"></div>
+        <div class="ppsgenComponentOption">
+          <input type="text" name="data[popup][tab_title_text]" maxlength="80" value="<?php echo esc_attr($tabTitle['text']); ?>" placeholder="<?php esc_attr_e('Come back — your offer is waiting!', 'popup-by-supsystic'); ?>">
+        </div>
+      </div>
+    </div>
+  </form>
+  <div class="ppsgenComponentsList cesCapMoved">
+    <span class="dashicons dashicons-shield" aria-hidden="true"></span>
+    <div>
+      <h3><?php esc_html_e('Spam protection', 'popup-by-supsystic'); ?></h3>
+      <p><?php esc_html_e('The forms in your popups are CES forms: they use the spam protection set in Settings › Spam protection, the same for every form on the site.', 'popup-by-supsystic'); ?></p>
+      <a class="ppsgenBtnPrimary" href="<?php echo esc_url($formsUrl); ?>"><?php esc_html_e('Open Settings › Spam protection', 'popup-by-supsystic'); ?></a>
+    </div>
+  </div>
 </div>

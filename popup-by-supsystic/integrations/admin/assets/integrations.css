@@ -1,0 +1,280 @@
+/* CES › Settings › Integrations: built on the CES shell variables (light and dark theme) */
+.ppsgenIntg {
+  max-width: 980px;
+  color: var(--ppsgen-shell-text, #1c1f2e);
+}
+
+.ppsgenIntgLead {
+  margin: 0 0 16px;
+  color: var(--ppsgen-shell-muted, #5e6378);
+  font-size: 14px;
+}
+
+.ppsgenIntgCard {
+  margin-bottom: 18px;
+}
+
+.ppsgenIntgForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 560px;
+}
+
+.ppsgenIntgField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ppsgenIntgField[hidden],
+.ppsgenIntgLists[hidden],
+.ppsgenIntgRowResult[hidden] {
+  display: none;
+}
+
+.ppsgenIntgFieldLabel {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ppsgenIntgField input[type="text"],
+.ppsgenIntgField input[type="password"],
+.ppsgenIntgField input[type="url"],
+.ppsgenIntgField input[type="number"],
+.ppsgenIntgField select {
+  width: 100%;
+  max-width: 560px;
+  min-height: 36px;
+  border: 1px solid var(--ppsgen-shell-border, #d9dce8);
+  border-radius: 6px;
+  background: var(--ppsgen-shell-surface, #ffffff);
+  color: var(--ppsgen-shell-text, #1c1f2e);
+}
+
+.ppsgenIntgHelp {
+  color: var(--ppsgen-shell-muted, #5e6378);
+  font-size: 12px;
+}
+
+.ppsgenIntgDesc:empty {
+  display: none;
+}
+
+.ppsgenIntgDesc {
+  margin: 0;
+}
+
+.ppsgenIntgFields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ppsgenIntgActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ppsgenIntgActions button[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ppsgenIntgStatus {
+  font-size: 13px;
+}
+
+.ppsgenIntgStatus.is-ok,
+.ppsgenIntgRowResult .is-ok {
+  color: var(--ppsgen-shell-ok, #1f8a4c);
+}
+
+.ppsgenIntgStatus.is-error,
+.ppsgenIntgRowResult .is-error,
+.ppsgenIntgWarn {
+  color: #c0392b;
+}
+
+.ppsgenIntgLists {
+  padding: 10px 12px;
+  border: 1px solid var(--ppsgen-shell-border, #d9dce8);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.ppsgenIntgLists h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.ppsgenIntgLists ul {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.ppsgenIntgLists code {
+  font-size: 12px;
+}
+
+.ppsgenIntgTableWrap {
+  overflow-x: auto;
+}
+
+.ppsgenIntgTable td {
+  vertical-align: top;
+}
+
+.ppsgenIntgDetails {
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.ppsgenIntgRowActions {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.ppsgenIntgSmallBtn {
+  min-height: 28px;
+  padding: 0 10px;
+  margin-left: 4px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ppsgenIntgDanger {
+  border-color: #c0392b;
+  color: #c0392b;
+}
+
+.ppsgenIntgGroupTitle {
+  margin: 18px 0 8px;
+  color: var(--ppsgen-shell-muted, #5e6378);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ppsgenIntgServices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ppsgenIntgService {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--ppsgen-shell-border, #d9dce8);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.ppsgenIntgService-closed,
+.ppsgenIntgService-off {
+  opacity: 0.7;
+}
+
+.ppsgenIntgServiceHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.ppsgenIntgBadge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ppsgen-shell-accent-soft, #e8ecfb);
+  color: var(--ppsgen-shell-text, #1c1f2e);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ppsgenIntgBadge-ok {
+  background: rgba(31, 138, 76, 0.14);
+  color: var(--ppsgen-shell-ok, #1f8a4c);
+}
+
+.ppsgenIntgBadge-pro {
+  background: var(--ppsgen-shell-accent, #3f51b5);
+  color: #ffffff;
+}
+
+.ppsgenIntgBadge-closed {
+  background: rgba(192, 57, 43, 0.12);
+  color: #c0392b;
+}
+
+.ppsgenIntgBadge-off,
+.ppsgenIntgBadge-form {
+  background: rgba(178, 106, 0, 0.14);
+  color: var(--ppsgen-shell-warn, #b26a00);
+}
+
+.ppsgenIntgPro {
+  margin: 16px 0 0;
+}
+
+.ppsgen-theme-dark .ppsgenIntgStatus.is-error,
+.ppsgen-theme-dark .ppsgenIntgRowResult .is-error,
+.ppsgen-theme-dark .ppsgenIntgWarn,
+.ppsgen-theme-dark .ppsgenIntgBadge-closed,
+.ppsgen-theme-dark .ppsgenIntgDanger {
+  color: #ff8a80;
+  border-color: #ff8a80;
+}
+
+.ppsgenIntgUsedBy {
+  margin-top: 6px;
+  line-height: 1.5;
+}
+
+[data-ppsgen-intg-link] {
+  max-width: 100%;
+  min-width: 220px;
+}
+
+/* Moved popups on a phone: one card per popup (name, service, then the account) */
+@media (max-width: 600px) {
+  .ppsgenIntgMovedTable thead {
+    display: none;
+  }
+
+  .ppsgenIntgMovedTable,
+  .ppsgenIntgMovedTable tbody,
+  .ppsgenIntgMovedTable tr,
+  .ppsgenIntgMovedTable td {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .ppsgenIntgMovedTable td {
+    padding: 2px 0;
+    border: 0;
+  }
+
+  .ppsgenIntgMovedTable tr {
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(127, 127, 127, 0.25);
+  }
+
+  .ppsgenIntgMovedTable [data-ppsgen-intg-link] {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+}

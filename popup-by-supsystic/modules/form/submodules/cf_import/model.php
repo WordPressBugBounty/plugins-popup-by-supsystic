@@ -50,9 +50,17 @@ class CfImportSubmoduleModelPpsgen extends BaseModelPpsgen
     $map = [];
     foreach ($this->getState()['forms'] as $cfId => $info) {
       $cesId = (int) ($info['ces_id'] ?? 0);
-      if ($cesId > 0 && $wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}ppsgen_forms WHERE id = %d", $cesId))) {
-        $map[(int) $cfId] = $cesId;
+      $created = $cesId > 0 ? $wpdb->get_var($wpdb->prepare("SELECT created_at FROM {$wpdb->prefix}ppsgen_forms WHERE id = %d", $cesId)) : null;
+      if ($created === null) {
+        continue;
       }
+      // B224: the moved form was deleted and another form got its id: that one is not the move (made at "at")
+      $at = strtotime((string) ($info['at'] ?? ''));
+      $made = strtotime((string) $created);
+      if ($at && $made && abs($made - $at) > DAY_IN_SECONDS) {
+        continue;
+      }
+      $map[(int) $cfId] = $cesId;
     }
     return $map;
   }
@@ -215,6 +223,8 @@ class CfImportSubmoduleModelPpsgen extends BaseModelPpsgen
         'newSubmissions' => $cesId ? max(0, (int) ($submissions[$id] ?? 0) - $movedSubmits) : 0,
         'pages' => array_values($usage[$id] ?? []),
         'cesId' => $cesId,
+        // A moved form starts with the standard CES look; true once a look was picked in the form editor
+        'styled' => $cesId ? $this->cesFormStyled($cesId) : false,
         'editUrl' => $cesId ? admin_url('admin.php?page=ppsgen&tab=form_edit&id=' . $cesId) : '',
         'cfShortcode' => '[' . self::CF_SHORTCODE . ' id=' . $id . ']',
         'cesShortcode' => $cesId ? '[' . self::CES_SHORTCODE . ' id=' . $cesId . ']' : '',
@@ -232,6 +242,16 @@ class CfImportSubmoduleModelPpsgen extends BaseModelPpsgen
       'limit' => function_exists('ppsgen_get_contact_limit_status') ? ppsgen_get_contact_limit_status() : ['applies' => false],
       'isPro' => $this->isCesPro(),
     ];
+  }
+
+  /** The CES form has a look of its own (a template or colour style picked in the editor), not the empty design of the move */
+  protected function cesFormStyled(int $cesId): bool
+  {
+    global $wpdb;
+    $design = json_decode((string) $wpdb->get_var($wpdb->prepare("SELECT design FROM {$wpdb->prefix}ppsgen_forms WHERE id = %d", $cesId)), true);
+    return is_array($design) && !empty(array_filter($design, static function ($v) {
+      return $v !== '' && $v !== null && $v !== [];
+    }));
   }
 
   /** Classic PopUp popups that show a Contact Form form inside (they keep using Contact Form) */
@@ -402,42 +422,166 @@ class CfImportSubmoduleModelPpsgen extends BaseModelPpsgen
    * @param array $options submissions, contacts
    * @return array results per form, totals
    */
+  /** The move in one request (as before 2.3.0): the same run the batches use, without a time budget */
   public function import(array $ids, array $options): array
   {
+    $run = $this->importStart($ids, $options);
+    do {
+      $step = $this->importStep((string) $run['token'], 0, 0);
+    } while (empty($step['done']) && empty($step['error']));
+    return $step['report'] ?? ['results' => [], 'totals' => ['forms' => 0, 'skipped' => 0, 'submissions' => 0, 'contacts' => 0, 'limited' => 0], 'limitMessage' => '', 'coupon' => null];
+  }
+
+  /* ---------------------------------------------------------------- the move in batches (B221) */
+  // One move at a time: which forms, where it is, what it did so far. Each request works within a budget (time and
+  // rows), saves where it stopped and says how far it is; the browser asks again until it is done.
+  const RUN_OPTION = 'ppsgen_cf_import_run';
+  const BATCH_SECONDS = 10;
+  const BATCH_ROWS = 500;
+
+  public function importStart(array $ids, array $options): array
+  {
+    global $wpdb;
     $options = wp_parse_args($options, ['submissions' => true, 'contacts' => true]);
-    $rows = $this->getSourceRows($ids);
-    $imported = $this->getImportedMap();
-    $results = [];
-    $totals = ['forms' => 0, 'skipped' => 0, 'submissions' => 0, 'contacts' => 0, 'limited' => 0];
-    foreach ($rows as $cfId => $row) {
-      try {
-        if (!empty($imported[$cfId])) {
-          $res = ['id' => $cfId, 'name' => (string) $row['label'], 'status' => 'exists', 'cesId' => $imported[$cfId]];
-          $totals['skipped']++;
-        } else {
-          $res = $this->importForm($row, $options);
-          $totals['forms']++;
-        }
-        if (!empty($options['submissions'])) {
-          $sub = $this->importSubmissions($cfId, (int) $res['cesId'], !empty($options['contacts']));
-          $res['submissions'] = $sub;
-          $totals['submissions'] += $sub['moved'];
-          $totals['contacts'] += $sub['contacts'];
-          $totals['limited'] += $sub['limited'];
-        }
-        $res['editUrl'] = admin_url('admin.php?page=ppsgen&tab=form_edit&id=' . (int) $res['cesId']);
-        // The look is picked in the editor: the Design tab opens with the colour styles at its top
-        $res['designUrl'] = admin_url('admin.php?page=ppsgen&tab=form_edit&id=' . (int) $res['cesId'] . '&obj_edit_active_tab=design');
-        $res['shortcode'] = '[' . self::CES_SHORTCODE . ' id=' . (int) $res['cesId'] . ']';
-        if ($res['status'] === 'exists') {
-          $state = $this->getState();
-          $res['report'] = $state['forms'][$cfId]['report'] ?? null;
-        }
-        $results[] = $res;
-      } catch (\Throwable $e) {
-        $results[] = ['id' => $cfId, 'name' => (string) $row['label'], 'status' => 'error', 'message' => $e->getMessage()];
-      }
+    $options = ['submissions' => !empty($options['submissions']), 'contacts' => !empty($options['contacts'])];
+    $cfIds = array_map('intval', array_keys($this->getSourceRows($ids)));
+    $subTotal = 0;
+    if ($options['submissions'] && $cfIds && $this->contactsTableExists()) {
+      // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- ids are integers
+      $subTotal = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}cfs_contacts WHERE form_id IN (" . implode(',', $cfIds) . ')');
     }
+    // forms a request of an earlier move may have left half written down: their rows are checked before adding
+    $old = get_option(self::RUN_OPTION);
+    $dirty = is_array($old) && is_array($old['dirty'] ?? null) ? array_map('intval', $old['dirty']) : [];
+    $run = [
+      'token' => wp_generate_password(16, false),
+      'ids' => $cfIds,
+      'options' => $options,
+      'i' => 0,
+      'phase' => 'form',
+      'after' => 0,
+      'dirty' => $dirty,
+      'results' => [],
+      'totals' => ['forms' => 0, 'skipped' => 0, 'submissions' => 0, 'contacts' => 0, 'limited' => 0],
+      'sub_total' => $subTotal,
+      'started' => time(),
+    ];
+    update_option(self::RUN_OPTION, $run, false);
+    return $run;
+  }
+
+  /**
+   * Works on the move until the budget is used ($seconds / $rows, 0 = no limit) and saves where it stopped.
+   * Not done: ['done' => false, 'token', 'progress']. Done: ['done' => true, 'report' => the report import() gives].
+   */
+  public function importStep(string $token, int $seconds = self::BATCH_SECONDS, int $rows = self::BATCH_ROWS): array
+  {
+    $run = get_option(self::RUN_OPTION);
+    if (!is_array($run) || $token === '' || !hash_equals((string) ($run['token'] ?? ''), $token)) {
+      return ['done' => false, 'error' => __('This move is no longer running. Start it again: what was moved already stays and is not moved twice.', 'popup-by-supsystic')];
+    }
+    $deadline = $seconds > 0 ? microtime(true) + $seconds : 0.0;
+    $rowsLeft = $rows > 0 ? $rows : PHP_INT_MAX;
+    $sources = $this->getSourceRows((array) $run['ids']);
+    $options = (array) $run['options'];
+    while ((int) $run['i'] < count($run['ids'])) {
+      if (($deadline && microtime(true) >= $deadline) || $rowsLeft <= 0) {
+        break;
+      }
+      $cfId = (int) $run['ids'][(int) $run['i']];
+      $row = $sources[$cfId] ?? null;
+      $key = (string) $cfId;
+      try {
+        if ($row === null) {
+          throw new \RuntimeException(__('This form is no longer in Contact Form.', 'popup-by-supsystic'));
+        }
+        if ($run['phase'] === 'form') {
+          $imported = $this->getImportedMap();
+          if (!empty($imported[$cfId])) {
+            $res = ['id' => $cfId, 'name' => (string) $row['label'], 'status' => 'exists', 'cesId' => $imported[$cfId]];
+            $run['totals']['skipped']++;
+          } else {
+            $res = $this->importForm($row, $options);
+            $run['totals']['forms']++;
+          }
+          if (!empty($options['submissions'])) {
+            $res['submissions'] = ['moved' => 0, 'contacts' => 0, 'linked' => 0, 'limited' => 0];
+          }
+          $run['results'][$key] = $res;
+          $run['phase'] = 'subs';
+          $run['after'] = 0;
+          update_option(self::RUN_OPTION, $run, false);
+        }
+        $res = $run['results'][$key];
+        if (!empty($options['submissions'])) {
+          // a batch that died half way (time out) may have moved rows it did not write down: those are checked
+          $run['dirty'] = array_map('intval', (array) ($run['dirty'] ?? []));
+          $checkDup = in_array($cfId, $run['dirty'], true);
+          if (!$checkDup) {
+            $run['dirty'][] = $cfId;
+            update_option(self::RUN_OPTION, $run, false);
+          }
+          $sub = $this->importSubmissionsBatch($cfId, (int) $res['cesId'], !empty($options['contacts']), (int) $run['after'], $rowsLeft, $deadline, $checkDup);
+          foreach (['moved', 'contacts', 'linked', 'limited'] as $k) {
+            $res['submissions'][$k] += $sub[$k];
+          }
+          $run['totals']['submissions'] += $sub['moved'];
+          $run['totals']['contacts'] += $sub['contacts'];
+          $run['totals']['limited'] += $sub['limited'];
+          $rowsLeft -= $sub['read'];
+          $run['after'] = $sub['lastId'];
+          $run['dirty'] = array_values(array_diff($run['dirty'], [$cfId]));
+          if (!$sub['finished']) {
+            $run['results'][$key] = $res;
+            update_option(self::RUN_OPTION, $run, false);
+            continue;
+          }
+        }
+        $run['results'][$key] = $this->finishFormResult($res);
+      } catch (\Throwable $e) {
+        $run['results'][$key] = ['id' => $cfId, 'name' => (string) ($row['label'] ?? ''), 'status' => 'error', 'message' => $e->getMessage()];
+      }
+      $run['i'] = (int) $run['i'] + 1;
+      $run['phase'] = 'form';
+      $run['after'] = 0;
+      update_option(self::RUN_OPTION, $run, false);
+    }
+    if ((int) $run['i'] < count($run['ids'])) {
+      return ['done' => false, 'token' => $token, 'progress' => $this->importProgress($run)];
+    }
+    delete_option(self::RUN_OPTION);
+    return ['done' => true, 'progress' => $this->importProgress($run), 'report' => $this->importReport(array_values($run['results']), $run['totals'])];
+  }
+
+  /** Forms: done of all; submissions: moved (also by an earlier move) of all in these forms */
+  protected function importProgress(array $run): array
+  {
+    $state = $this->getState();
+    $moved = 0;
+    foreach ((array) $run['ids'] as $cfId) {
+      $moved += count((array) ($state['forms'][$cfId]['submits'] ?? []));
+    }
+    return [
+      'forms' => ['done' => min((int) $run['i'], count($run['ids'])), 'total' => count($run['ids'])],
+      'submissions' => ['done' => min($moved, (int) $run['sub_total']), 'total' => (int) $run['sub_total'], 'on' => !empty($run['options']['submissions'])],
+    ];
+  }
+
+  protected function finishFormResult(array $res): array
+  {
+    $res['editUrl'] = admin_url('admin.php?page=ppsgen&tab=form_edit&id=' . (int) $res['cesId']);
+    // The look is picked in the editor: the Design tab opens with the colour styles at its top
+    $res['designUrl'] = admin_url('admin.php?page=ppsgen&tab=form_edit&id=' . (int) $res['cesId'] . '&obj_edit_active_tab=design');
+    $res['shortcode'] = '[' . self::CES_SHORTCODE . ' id=' . (int) $res['cesId'] . ']';
+    if ($res['status'] === 'exists') {
+      $state = $this->getState();
+      $res['report'] = $state['forms'][$res['id']]['report'] ?? null;
+    }
+    return $res;
+  }
+
+  protected function importReport(array $results, array $totals): array
+  {
     $message = '';
     if ($totals['limited'] > 0 && function_exists('ppsgen_get_contact_import_limit_message')) {
       $message = ppsgen_get_contact_import_limit_message($totals['limited']);
@@ -533,8 +677,9 @@ class CfImportSubmoduleModelPpsgen extends BaseModelPpsgen
     ]);
     $cesId = (int) $wpdb->insert_id;
     if (!$ok || !$cesId) {
-      throw new \RuntimeException(__('The form could not be saved in CES.', 'ppsgen') . ' ' . $wpdb->last_error);
+      throw new \RuntimeException(__('The form could not be saved in CES.', 'popup-by-supsystic') . ' ' . $wpdb->last_error);
     }
+    ppsgen_reset_new_object('form', $cesId);
     $order = 0;
     foreach ($data['fields'] as $field) {
       $order++;
@@ -591,10 +736,10 @@ class CfImportSubmoduleModelPpsgen extends BaseModelPpsgen
       $formModel->updateOption('bot_protection', 'options', 'google_recaptcha_v2', 0, 'form', 'json');
       $formModel->updateOption('google_recaptchav2_public', 'options', $keys['public'], 0, 'form', 'json');
       $formModel->updateOption('google_recaptchav2_secret', 'options', $keys['secret'], 0, 'form', 'json');
-      return __('Your reCAPTCHA keys, in Settings › Forms (CES had no spam protection set)', 'ppsgen');
+      return __('Your reCAPTCHA keys, in Settings › Spam protection (CES had no spam protection set)', 'popup-by-supsystic');
     }
     $formModel->updateOption('bot_protection', 'options', 'honeypot', 0, 'form', 'json');
-    return __('Spam protection in Settings › Forms is now the invisible honeypot (CES had none set)', 'ppsgen');
+    return __('Settings › Spam protection is now the invisible honeypot (CES had none set)', 'popup-by-supsystic');
   }
 
   /* ---------------------------------------------------------------- submissions */
@@ -606,8 +751,20 @@ class CfImportSubmoduleModelPpsgen extends BaseModelPpsgen
    */
   public function importSubmissions(int $cfId, int $cesId, bool $withContacts): array
   {
+    $sub = $this->importSubmissionsBatch($cfId, $cesId, $withContacts, 0, PHP_INT_MAX, 0.0, false);
+    return ['moved' => $sub['moved'], 'contacts' => $sub['contacts'], 'linked' => $sub['linked'], 'limited' => $sub['limited']];
+  }
+
+  /**
+   * Moves the submissions of one form after Contact Form row $afterId, up to $maxRows rows read or until $deadline
+   * (microtime, 0 = none). What was moved is written down every few rows and at the end, so a request that dies
+   * loses at most those few; $checkDup (the batch before died) then looks for such rows before adding them again.
+   * Returns the counts, the last row read (lastId), how many were read and whether the form is finished.
+   */
+  public function importSubmissionsBatch(int $cfId, int $cesId, bool $withContacts, int $afterId, int $maxRows, float $deadline, bool $checkDup): array
+  {
     global $wpdb;
-    $out = ['moved' => 0, 'contacts' => 0, 'linked' => 0, 'limited' => 0];
+    $out = ['moved' => 0, 'contacts' => 0, 'linked' => 0, 'limited' => 0, 'lastId' => $afterId, 'read' => 0, 'finished' => true];
     if (!$this->contactsTableExists() || $cesId <= 0) {
       return $out;
     }
@@ -622,11 +779,31 @@ class CfImportSubmoduleModelPpsgen extends BaseModelPpsgen
     $countries = $this->getConverterEnv()['countries'];
     $countryFields = $this->getCountryFieldNames($cfId);
     $tagId = $withContacts ? $this->getTagId() : 0;
-    $lastId = 0;
+    $lastId = $afterId;
+    $sinceSave = 0;
+    $movedSinceStats = 0;
+    $save = function () use ($cfId, $cesId, &$info, &$done, &$movedSinceStats) {
+      if ($movedSinceStats > 0) {
+        $formModel = $this->getFrame()->getModule('form')->getModel();
+        $total = (int) $formModel->getOption('submit_total', 'stats', $cesId, 'form');
+        $success = (int) $formModel->getOption('submit_success', 'stats', $cesId, 'form');
+        $formModel->updateOption('submit_total', 'stats', $total + $movedSinceStats, $cesId, 'form', 'json');
+        $formModel->updateOption('submit_success', 'stats', $success + $movedSinceStats, $cesId, 'form', 'json');
+        $movedSinceStats = 0;
+      }
+      $state = $this->getState();
+      $info['submits'] = $done;
+      $info['contacts'] = array_values(array_unique(array_map('intval', (array) ($info['contacts'] ?? []))));
+      $state['forms'][$cfId] = $info;
+      $this->saveState($state);
+    };
+    $stop = false;
     do {
-      $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}cfs_contacts WHERE form_id = %d AND id > %d ORDER BY id ASC LIMIT 200", $cfId, $lastId), ARRAY_A);
+      $limit = (int) min(200, max(1, $maxRows - $out['read']));
+      $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}cfs_contacts WHERE form_id = %d AND id > %d ORDER BY id ASC LIMIT %d", $cfId, $lastId, $limit), ARRAY_A);
       foreach ((array) $rows as $row) {
         $lastId = (int) $row['id'];
+        $out['read']++;
         if (isset($done[$lastId])) {
           continue;
         }
@@ -642,6 +819,14 @@ class CfImportSubmoduleModelPpsgen extends BaseModelPpsgen
             }, $value) : ($countries[(int) $value] ?? $value);
           }
           $values[$fieldMap[$name]] = $value;
+        }
+        $json = wp_json_encode($values, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($checkDup) {
+          $already = (int) $wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}ppsgen_form_submits WHERE form_id = %d AND created_date = %s AND ip = %s AND fields_values = %s LIMIT 1", $cesId, (string) $row['date_created'], (string) $row['ip'], $json));
+          if ($already) {
+            $done[$lastId] = $already;
+            continue;
+          }
         }
         $contactId = 0;
         if ($withContacts && $emailSlug !== '' && !empty($values['email']) && is_email((string) $values['email'])) {
@@ -664,27 +849,30 @@ class CfImportSubmoduleModelPpsgen extends BaseModelPpsgen
           'wp_user_id' => null,
           'contact_id' => $contactId ?: null,
           'ip' => (string) $row['ip'],
-          'fields_values' => wp_json_encode($values, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+          'fields_values' => $json,
           'created_date' => (string) $row['date_created'],
         ]);
         if ($ok) {
           $done[$lastId] = (int) $wpdb->insert_id;
           $out['moved']++;
+          $movedSinceStats++;
+          if (++$sinceSave >= 100) {
+            $save();
+            $sinceSave = 0;
+          }
+        }
+        if (($deadline > 0 && microtime(true) >= $deadline) || $out['read'] >= $maxRows) {
+          $stop = true;
+          break;
         }
       }
-    } while (!empty($rows) && count($rows) === 200);
-    if ($out['moved'] > 0) {
-      $formModel = $this->getFrame()->getModule('form')->getModel();
-      $total = (int) $formModel->getOption('submit_total', 'stats', $cesId, 'form');
-      $success = (int) $formModel->getOption('submit_success', 'stats', $cesId, 'form');
-      $formModel->updateOption('submit_total', 'stats', $total + $out['moved'], $cesId, 'form', 'json');
-      $formModel->updateOption('submit_success', 'stats', $success + $out['moved'], $cesId, 'form', 'json');
+    } while (!$stop && !empty($rows) && count($rows) === $limit && $out['read'] < $maxRows);
+    $save();
+    $out['lastId'] = $lastId;
+    if ($stop || (!empty($rows) && count($rows) === $limit)) {
+      // stopped by the budget: finished only if no row is left after the last one read
+      $out['finished'] = !$wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}cfs_contacts WHERE form_id = %d AND id > %d LIMIT 1", $cfId, $lastId));
     }
-    $state = $this->getState();
-    $info['submits'] = $done;
-    $info['contacts'] = array_values(array_unique(array_map('intval', (array) ($info['contacts'] ?? []))));
-    $state['forms'][$cfId] = $info;
-    $this->saveState($state);
     return $out;
   }
 
@@ -804,7 +992,7 @@ class CfImportSubmoduleModelPpsgen extends BaseModelPpsgen
         }
         foreach (['text', 'content'] as $prop) {
           if (isset($widget[$prop]) && is_string($widget[$prop]) && strpos($widget[$prop], '[' . self::CF_SHORTCODE) !== false) {
-            $locations['option:' . $option . ':' . $num . ':' . $prop] = ['kind' => 'option', 'id' => (int) $num, 'key' => $option . ':' . $prop, 'title' => sprintf(__('Widget "%s"', 'ppsgen'), !empty($widget['title']) ? $widget['title'] : $option . ' #' . $num), 'type' => 'widget', 'content' => $widget[$prop]];
+            $locations['option:' . $option . ':' . $num . ':' . $prop] = ['kind' => 'option', 'id' => (int) $num, 'key' => $option . ':' . $prop, 'title' => sprintf(__('Widget "%s"', 'popup-by-supsystic'), !empty($widget['title']) ? $widget['title'] : $option . ' #' . $num), 'type' => 'widget', 'content' => $widget[$prop]];
           }
         }
       }
@@ -877,7 +1065,7 @@ class CfImportSubmoduleModelPpsgen extends BaseModelPpsgen
         'title' => (string) ($entry['title'] ?? $key),
         'count' => count((array) ($entry['pairs'] ?? [])),
         'at' => (string) ($entry['at'] ?? ''),
-        'type' => $postId ? $this->typeLabel((string) get_post_type($postId)) : __('Widget', 'ppsgen'),
+        'type' => $postId ? $this->typeLabel((string) get_post_type($postId)) : __('Widget', 'popup-by-supsystic'),
         'url' => $postId ? (string) get_edit_post_link($postId, 'raw') : admin_url('widgets.php'),
       ];
     }
@@ -888,7 +1076,7 @@ class CfImportSubmoduleModelPpsgen extends BaseModelPpsgen
   protected function typeLabel(string $type): string
   {
     if ($type === 'widget') {
-      return __('Widget', 'ppsgen');
+      return __('Widget', 'popup-by-supsystic');
     }
     $object = get_post_type_object($type);
     return $object && !empty($object->labels->singular_name) ? (string) $object->labels->singular_name : $type;

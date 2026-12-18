@@ -11,7 +11,7 @@ $contactFieldLogsGrouped = is_array($this->contactFieldLogsGrouped ?? null) ? $t
 $component->setNamePrefix($prefix);
 ?>
 
-<h3><?php esc_html_e('Contact Fields', 'ppsgen'); ?></h3>
+<h3><?php esc_html_e('Contact Fields', 'popup-by-supsystic'); ?></h3>
 <?php foreach ($contactFields as $cf) { ?>
 <?php if (!array_key_exists($cf['field_type'], $contactFieldTypes)) {
   continue;
@@ -38,7 +38,7 @@ $component->setNamePrefix($prefix);
       <?php $this->frame->getCfb()->build($cf['field_type'], $fieldSettings, $fieldAttrs, $fieldOptions); ?>
       <?php if (!empty($fieldHistory)) { ?>
         <button type="button" class="ppsgenContactFieldHistoryBtn" data-field-id="<?php echo esc_attr((int) $cf['id']); ?>">
-          <span class="dashicons dashicons-backup"></span> <?php esc_html_e('History', 'ppsgen'); ?>
+          <span class="dashicons dashicons-backup"></span> <?php esc_html_e('History', 'popup-by-supsystic'); ?>
         </button>
         <div class="ppsgenContactFieldHistoryPanel" data-field-id="<?php echo esc_attr((int) $cf['id']); ?>" style="display:none;">
           <div class="ppsgenContactFieldHistoryList">
@@ -49,10 +49,10 @@ $component->setNamePrefix($prefix);
                   <span class="ppsgenContactFieldHistoryTime"><?php echo esc_html($historyRow['time'] ?? ''); ?></span>
                 </div>
                 <div class="ppsgenContactFieldHistoryText">
-                  <strong><?php esc_html_e('Was:', 'ppsgen'); ?></strong> <?php echo esc_html($historyRow['before'] ?? ''); ?>
+                  <strong><?php esc_html_e('Was:', 'popup-by-supsystic'); ?></strong> <?php echo esc_html($historyRow['before'] ?? ''); ?>
                 </div>
                 <div class="ppsgenContactFieldHistoryText">
-                  <strong><?php esc_html_e('Became:', 'ppsgen'); ?></strong> <?php echo esc_html($historyRow['after'] ?? ''); ?>
+                  <strong><?php esc_html_e('Became:', 'popup-by-supsystic'); ?></strong> <?php echo esc_html($historyRow['after'] ?? ''); ?>
                 </div>
               </div>
             <?php } ?>

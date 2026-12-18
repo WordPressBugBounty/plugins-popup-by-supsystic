@@ -29,6 +29,10 @@ class ModuleManagerPpsgen
     $isPluginPage = $this->getFrame()->isPluginAdminPage();
     $isAjax = wp_doing_ajax();
     $isFrontend = !is_admin() && !$isAjax;
+    // CES 2.3.0: modules that were turned off are turned on once, with nothing new appearing on the site
+    if (get_option('ppsgen_installer_last_version') !== false && class_exists('CesModulesOnPpsgen')) {
+      CesModulesOnPpsgen::migrate();
+    }
     $modulesList = $this->getModulesList();
     if (empty($modulesList)) {
       return;
@@ -46,7 +50,33 @@ class ModuleManagerPpsgen
     }
   }
 
-  private function loadSingleModule(array $module, string $modulesDir, array $addonModuleMap, bool $isPluginPage, bool $isAjax, bool $isFrontend): void
+  /**
+   * CES 2.3.0: a site updated straight from Classic Popup 1.x may get no visit of a CES admin page before WP-Cron moves
+   * its popups (classic_layout/migrate.php). The move installs CES the way that visit would: every module runs its
+   * backend init once (it creates its tables), and visitors' requests load the modules from then on.
+   */
+  public function installForClassicMove(): bool
+  {
+    if (get_option('ppsgen_modules_ready') !== false) {
+      return true;
+    }
+    global $wpdb;
+    $table = $wpdb->prefix . 'ppsgen_modules';
+    if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) !== $table) {
+      return false;
+    }
+    $modulesDir = PPSGEN_PLUGIN_DIR . 'modules/';
+    $addonModuleMap = $this->getFrame()->getModulesMap() ?? [];
+    foreach ((array) $wpdb->get_results("SELECT * FROM {$table} WHERE type IN (0,3,6)", ARRAY_A) as $module) {
+      if (!$this->getFrame()->getModule($module['slug'])) {
+        $this->loadSingleModule($module, $modulesDir, $addonModuleMap, false, false, false, true);
+      }
+    }
+    update_option('ppsgen_modules_ready', defined('PPSGEN_VERSION') ? PPSGEN_VERSION : '1');
+    return true;
+  }
+
+  private function loadSingleModule(array $module, string $modulesDir, array $addonModuleMap, bool $isPluginPage, bool $isAjax, bool $isFrontend, bool $install = false): void
   {
     if ($module['active'] != '1' || $module['available'] != '1') {
       return;
@@ -90,6 +120,7 @@ class ModuleManagerPpsgen
       }
     }
     if (
+      $install ||
       ($moduleSlug === 'dashboard' && is_admin() && current_user_can('manage_options')) ||
       ($isPluginPage && is_admin() && current_user_can('manage_options')) ||
       ($isAjax && $frame->core('request')->getVar('plugin') == 'ppsgen' && !empty($frame->core('request')->getVar('action')) && strpos($frame->core('request')->getMod(), $moduleSlug) !== false)

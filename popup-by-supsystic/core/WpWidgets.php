@@ -82,36 +82,36 @@ abstract class PpsgenObjectWpWidget extends WP_Widget
     $createUrl = admin_url('admin.php?page=ppsgen&tab=template_add&template_type=' . $type);
     $editUrl = admin_url('admin.php?page=ppsgen&tab=' . $type . '_edit&id=' . $id); ?>
     <p>
-      <label for="<?php echo esc_attr($this->get_field_id('title')); ?>"><?php esc_html_e('Title:', 'ppsgen'); ?></label>
+      <label for="<?php echo esc_attr($this->get_field_id('title')); ?>"><?php esc_html_e('Title:', 'popup-by-supsystic'); ?></label>
       <input class="widefat" type="text" id="<?php echo esc_attr($this->get_field_id('title')); ?>" name="<?php echo esc_attr($this->get_field_name('title')); ?>" value="<?php echo esc_attr((string) ($instance['title'] ?? '')); ?>">
     </p>
     <?php if ($objects) { ?>
     <p>
-      <label for="<?php echo esc_attr($this->get_field_id('object_id')); ?>"><?php echo esc_html($type === 'popup' ? __('Popup:', 'ppsgen') : __('Form:', 'ppsgen')); ?></label>
+      <label for="<?php echo esc_attr($this->get_field_id('object_id')); ?>"><?php echo esc_html($type === 'popup' ? __('Popup:', 'popup-by-supsystic') : __('Form:', 'popup-by-supsystic')); ?></label>
       <select class="widefat" id="<?php echo esc_attr($this->get_field_id('object_id')); ?>" name="<?php echo esc_attr($this->get_field_name('object_id')); ?>">
-        <option value="0"><?php echo esc_html($type === 'popup' ? __('— Select a popup —', 'ppsgen') : __('— Select a form —', 'ppsgen')); ?></option>
+        <option value="0"><?php echo esc_html($type === 'popup' ? __('— Select a popup —', 'popup-by-supsystic') : __('— Select a form —', 'popup-by-supsystic')); ?></option>
         <?php foreach ($objects as $o) { ?>
-        <option value="<?php echo (int) $o['id']; ?>" <?php selected($id, (int) $o['id']); ?>><?php echo esc_html($o['name'] . ' (#' . (int) $o['id'] . ')' . ($type === 'popup' && empty($o['active']) ? ' — ' . __('off', 'ppsgen') : '')); ?></option>
+        <option value="<?php echo (int) $o['id']; ?>" <?php selected($id, (int) $o['id']); ?>><?php echo esc_html($o['name'] . ' (#' . (int) $o['id'] . ')' . ($type === 'popup' && empty($o['active']) ? ' — ' . __('off', 'popup-by-supsystic') : '')); ?></option>
         <?php } ?>
       </select>
     </p>
     <?php if ($type === 'popup') { ?>
     <p>
-      <?php esc_html_e('Display:', 'ppsgen'); ?><br>
-      <label><input type="radio" name="<?php echo esc_attr($this->get_field_name('display')); ?>" value="popup" <?php checked(($instance['display'] ?? 'popup') !== 'embed'); ?>> <?php esc_html_e('Display by popup rules', 'ppsgen'); ?></label><br>
-      <label><input type="radio" name="<?php echo esc_attr($this->get_field_name('display')); ?>" value="embed" <?php checked(($instance['display'] ?? '') === 'embed'); ?>> <?php esc_html_e('Display as embedded element', 'ppsgen'); ?></label><br>
-      <span class="description"><?php esc_html_e('By popup rules: the popup shows as set in the popup itself (trigger, pages, frequency, devices). Embedded: the popup content is shown in the sidebar.', 'ppsgen'); ?></span>
+      <?php esc_html_e('Display:', 'popup-by-supsystic'); ?><br>
+      <label><input type="radio" name="<?php echo esc_attr($this->get_field_name('display')); ?>" value="popup" <?php checked(($instance['display'] ?? 'popup') !== 'embed'); ?>> <?php esc_html_e('Display by popup rules', 'popup-by-supsystic'); ?></label><br>
+      <label><input type="radio" name="<?php echo esc_attr($this->get_field_name('display')); ?>" value="embed" <?php checked(($instance['display'] ?? '') === 'embed'); ?>> <?php esc_html_e('Display as embedded element', 'popup-by-supsystic'); ?></label><br>
+      <span class="description"><?php esc_html_e('By popup rules: the popup shows as set in the popup itself (trigger, pages, frequency, devices). Embedded: the popup content is shown in the sidebar.', 'popup-by-supsystic'); ?></span>
     </p>
     <?php } ?>
     <?php } elseif ($manage) { ?>
-    <p><?php echo esc_html($type === 'popup' ? __('No popups yet.', 'ppsgen') : __('No forms yet.', 'ppsgen')); ?></p>
+    <p><?php echo esc_html($type === 'popup' ? __('No popups yet.', 'popup-by-supsystic') : __('No forms yet.', 'popup-by-supsystic')); ?></p>
     <?php } ?>
     <?php if ($manage) { ?>
     <p>
       <?php if ($id > 0 && $objects) { ?>
-      <a href="<?php echo esc_url($editUrl); ?>" target="_blank" rel="noopener"><?php echo esc_html($type === 'popup' ? __('Edit this popup in CES', 'ppsgen') : __('Edit this form in CES', 'ppsgen')); ?></a> ·
+      <a href="<?php echo esc_url($editUrl); ?>" target="_blank" rel="noopener"><?php echo esc_html($type === 'popup' ? __('Edit this popup in CES', 'popup-by-supsystic') : __('Edit this form in CES', 'popup-by-supsystic')); ?></a> ·
       <?php } ?>
-      <a href="<?php echo esc_url($createUrl); ?>" target="_blank" rel="noopener"><?php echo esc_html($type === 'popup' ? __('Create a popup in CES', 'ppsgen') : __('Create a form in CES', 'ppsgen')); ?></a>
+      <a href="<?php echo esc_url($createUrl); ?>" target="_blank" rel="noopener"><?php echo esc_html($type === 'popup' ? __('Create a popup in CES', 'popup-by-supsystic') : __('Create a form in CES', 'popup-by-supsystic')); ?></a>
     </p>
     <?php }
   }
@@ -123,9 +123,9 @@ class PpsgenFormWpWidget extends PpsgenObjectWpWidget
 
   public function __construct()
   {
-    parent::__construct(self::ID_BASE, __('CES Form by Supsystic', 'ppsgen'), [
+    parent::__construct(self::ID_BASE, __('CES Form by Supsystic', 'popup-by-supsystic'), [
       'classname' => 'ppsgen-ces-form-widget',
-      'description' => __('Shows a CES form: subscribe, contact, lead and other forms made in CES.', 'ppsgen'),
+      'description' => __('Shows a CES form: subscribe, contact, lead and other forms made in CES.', 'popup-by-supsystic'),
       'customize_selective_refresh' => true,
     ]);
   }
@@ -142,9 +142,9 @@ class PpsgenPopupWpWidget extends PpsgenObjectWpWidget
 
   public function __construct()
   {
-    parent::__construct(self::ID_BASE, __('CES Popup by Supsystic', 'ppsgen'), [
+    parent::__construct(self::ID_BASE, __('CES Popup by Supsystic', 'popup-by-supsystic'), [
       'classname' => 'ppsgen-ces-popup-widget',
-      'description' => __('Shows a CES popup on the pages with this widget: opened by its own trigger, or in the sidebar.', 'ppsgen'),
+      'description' => __('Shows a CES popup on the pages with this widget: opened by its own trigger, or in the sidebar.', 'popup-by-supsystic'),
       'customize_selective_refresh' => true,
     ]);
   }

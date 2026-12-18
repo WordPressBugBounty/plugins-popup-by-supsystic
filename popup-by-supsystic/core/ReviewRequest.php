@@ -41,7 +41,7 @@ class PpsgenReviewRequest
   const MAX_SNOOZES = 3;
 
   /** CES pages that show the card: Home and the lists, never an editor or a setup flow */
-  const TABS = ['dashboard', 'dashboard_overview', 'popup_list', 'form_list', 'contact_list', 'eca_newsletters', 'eca_chains', 'report_popups', 'report_forms', 'eca_step_events', 'eca_conversions'];
+  const TABS = ['dashboard', 'popup_list', 'form_list', 'contact_list', 'eca_newsletters', 'eca_chains', 'report_popups', 'report_forms', 'eca_step_events', 'eca_conversions'];
 
   /** @var array|null */
   private $state;
@@ -211,8 +211,8 @@ class PpsgenReviewRequest
     $links[] = sprintf(
       '<a href="%s" target="_blank" rel="noopener noreferrer" aria-label="%s">%s <span style="color:#ffb900;letter-spacing:1px;" aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</span></a>',
       esc_url(self::REVIEW_URL),
-      esc_attr__('Rate CES on WordPress.org', 'ppsgen'),
-      esc_html__('Rate us', 'ppsgen')
+      esc_attr__('Rate CES on WordPress.org', 'popup-by-supsystic'),
+      esc_html__('Rate us', 'popup-by-supsystic')
     );
     return $links;
   }
@@ -293,16 +293,16 @@ class PpsgenReviewRequest
     $newsletterIds = $eca && method_exists($eca, 'getNewsletterIds') ? array_map('intval', (array) $eca->getNewsletterIds()) : [];
 
     // An email campaign brought paid orders
-    $paid = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$p}eca_conversions WHERE status = 'paid'");
+    $paid = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$p}eca_conversions WHERE status IN ('paid', 'completed')");
     if ($paid > 0) {
       $moment = [
         'type' => 'conversion',
-        'eyebrow' => __('Sales from your emails', 'ppsgen'),
+        'eyebrow' => __('Sales from your emails', 'popup-by-supsystic'),
         /* translators: %d: number of paid orders */
-        'title' => sprintf(_n('Your emails brought %d paid order', 'Your emails brought %d paid orders', $paid, 'ppsgen'), $paid),
-        'text' => __('CES connects every sale to the email that brought the buyer back.', 'ppsgen'),
+        'title' => sprintf(_n('Your emails brought %d paid order', 'Your emails brought %d paid orders', $paid, 'popup-by-supsystic'), $paid),
+        'text' => __('CES connects every sale to the email that brought the buyer back.', 'popup-by-supsystic'),
         'link' => $admin('eca_conversions'),
-        'linkText' => __('See conversions', 'ppsgen'),
+        'linkText' => __('See conversions', 'popup-by-supsystic'),
       ];
     }
 
@@ -317,16 +317,16 @@ class PpsgenReviewRequest
       }
       if ($best) {
         $name = (string) $wpdb->get_var($wpdb->prepare("SELECT name FROM {$p}eca_chains WHERE id = %d", $best['id']));
-        $name = trim($name) !== '' ? trim($name) : __('Your newsletter', 'ppsgen');
+        $name = trim($name) !== '' ? trim($name) : __('Your newsletter', 'popup-by-supsystic');
         $recipients = (int) $best['recipients'];
         $moment = [
           'type' => 'newsletter',
-          'eyebrow' => __('Newsletter sent', 'ppsgen'),
+          'eyebrow' => __('Newsletter sent', 'popup-by-supsystic'),
           /* translators: 1: newsletter name, 2: number of contacts */
-          'title' => sprintf(_n('“%1$s” went out to %2$d contact', '“%1$s” went out to %2$d contacts', $recipients, 'ppsgen'), $name, $recipients),
-          'text' => __('Opens and clicks come in as your contacts read it.', 'ppsgen'),
+          'title' => sprintf(_n('“%1$s” went out to %2$d contact', '“%1$s” went out to %2$d contacts', $recipients, 'popup-by-supsystic'), $name, $recipients),
+          'text' => __('Opens and clicks come in as your contacts read it.', 'popup-by-supsystic'),
           'link' => $admin('eca_newsletters'),
-          'linkText' => __('See newsletters', 'ppsgen'),
+          'linkText' => __('See newsletters', 'popup-by-supsystic'),
         ];
       }
     }
@@ -340,16 +340,16 @@ class PpsgenReviewRequest
         ARRAY_A
       );
       if ($row && (int) $row['opened'] >= self::AUTOMATION_OPENS) {
-        $name = trim((string) $row['name']) !== '' ? trim((string) $row['name']) : __('Your automation', 'ppsgen');
+        $name = trim((string) $row['name']) !== '' ? trim((string) $row['name']) : __('Your automation', 'popup-by-supsystic');
         $moment = [
           'type' => 'automation',
-          'eyebrow' => __('Automation at work', 'ppsgen'),
+          'eyebrow' => __('Automation at work', 'popup-by-supsystic'),
           /* translators: %s: automation name */
-          'title' => sprintf(__('“%s” is working for you', 'ppsgen'), $name),
+          'title' => sprintf(__('“%s” is working for you', 'popup-by-supsystic'), $name),
           /* translators: %d: number of contacts */
-          'text' => sprintf(__('%d contacts have opened its emails, without you sending a thing.', 'ppsgen'), (int) $row['opened']),
+          'text' => sprintf(__('%d contacts have opened its emails, without you sending a thing.', 'popup-by-supsystic'), (int) $row['opened']),
           'link' => $admin('eca_chains'),
-          'linkText' => __('See automations', 'ppsgen'),
+          'linkText' => __('See automations', 'popup-by-supsystic'),
         ];
       }
     }
@@ -360,12 +360,12 @@ class PpsgenReviewRequest
       if ($submits >= self::SUBMITS_MILESTONE) {
         $moment = [
           'type' => 'submits',
-          'eyebrow' => __('Leads collected', 'ppsgen'),
+          'eyebrow' => __('Leads collected', 'popup-by-supsystic'),
           /* translators: %d: number of form submissions */
-          'title' => sprintf(__('Your forms have collected %d submissions', 'ppsgen'), $submits),
-          'text' => __('Every one is a contact in your CRM, ready for a follow-up.', 'ppsgen'),
+          'title' => sprintf(__('Your forms have collected %d submissions', 'popup-by-supsystic'), $submits),
+          'text' => __('Every one is a contact in your CRM, ready for a follow-up.', 'popup-by-supsystic'),
           'link' => $admin('report_forms'),
-          'linkText' => __('See form report', 'ppsgen'),
+          'linkText' => __('See form report', 'popup-by-supsystic'),
         ];
       }
     }
@@ -385,15 +385,15 @@ class PpsgenReviewRequest
         }
       }
       if ($top) {
-        $name = trim($top['name']) !== '' ? trim($top['name']) : __('Your popup', 'ppsgen');
+        $name = trim($top['name']) !== '' ? trim($top['name']) : __('Your popup', 'popup-by-supsystic');
         $moment = [
           'type' => 'popup',
-          'eyebrow' => __('Popup live', 'ppsgen'),
+          'eyebrow' => __('Popup live', 'popup-by-supsystic'),
           /* translators: 1: popup name, 2: number of views */
-          'title' => sprintf(__('“%1$s” has been seen %2$d times', 'ppsgen'), $name, $top['views']),
-          'text' => __('Visitors see your offer, and every signup lands in your CRM.', 'ppsgen'),
+          'title' => sprintf(__('“%1$s” has been seen %2$d times', 'popup-by-supsystic'), $name, $top['views']),
+          'text' => __('Visitors see your offer, and every signup lands in your CRM.', 'popup-by-supsystic'),
           'link' => $admin('report_popups'),
-          'linkText' => __('See popup report', 'ppsgen'),
+          'linkText' => __('See popup report', 'popup-by-supsystic'),
         ];
       }
     }
@@ -402,15 +402,15 @@ class PpsgenReviewRequest
     if (!$moment && $frame && $frame->getModule('dashboard') && method_exists($frame->getModule('dashboard'), 'getPlays')) {
       foreach ($frame->getModule('dashboard')->getPlays()->getPlays() as $play) {
         if (($play['status'] ?? '') === 'live') {
-          $name = trim((string) ($play['name'] ?? '')) !== '' ? trim((string) $play['name']) : __('Your play', 'ppsgen');
+          $name = trim((string) ($play['name'] ?? '')) !== '' ? trim((string) $play['name']) : __('Your play', 'popup-by-supsystic');
           $moment = [
             'type' => 'play',
-            'eyebrow' => __('Play live', 'ppsgen'),
+            'eyebrow' => __('Play live', 'popup-by-supsystic'),
             /* translators: %s: play name */
-            'title' => sprintf(__('“%s” is live on your site', 'ppsgen'), $name),
-            'text' => __('Its popup, form and follow-up emails now work together on their own.', 'ppsgen'),
+            'title' => sprintf(__('“%s” is live on your site', 'popup-by-supsystic'), $name),
+            'text' => __('Its popup, form and follow-up emails now work together on their own.', 'popup-by-supsystic'),
             'link' => $admin('plays'),
-            'linkText' => __('See plays', 'ppsgen'),
+            'linkText' => __('See plays', 'popup-by-supsystic'),
           ];
           break;
         }
@@ -423,7 +423,7 @@ class PpsgenReviewRequest
         if (is_array($reported) && !empty($reported['title'])) {
           $moment = [
             'type' => (string) $type,
-            'eyebrow' => !empty($reported['eyebrow']) ? (string) $reported['eyebrow'] : __('Nice work', 'ppsgen'),
+            'eyebrow' => !empty($reported['eyebrow']) ? (string) $reported['eyebrow'] : __('Nice work', 'popup-by-supsystic'),
             'title' => (string) $reported['title'],
             'text' => (string) ($reported['text'] ?? ''),
           ];
@@ -438,12 +438,12 @@ class PpsgenReviewRequest
       if ($contacts >= self::CONTACTS_MILESTONE) {
         $moment = [
           'type' => 'contacts',
-          'eyebrow' => __('Milestone', 'ppsgen'),
+          'eyebrow' => __('Milestone', 'popup-by-supsystic'),
           /* translators: %d: number of contacts */
-          'title' => sprintf(__('Your CRM holds %d contacts', 'ppsgen'), $contacts),
-          'text' => __('Nice work. Every one of them can get your next email.', 'ppsgen'),
+          'title' => sprintf(__('Your CRM holds %d contacts', 'popup-by-supsystic'), $contacts),
+          'text' => __('Nice work. Every one of them can get your next email.', 'popup-by-supsystic'),
           'link' => $admin('contact_list'),
-          'linkText' => __('See contacts', 'ppsgen'),
+          'linkText' => __('See contacts', 'popup-by-supsystic'),
         ];
       } else {
         $days = (int) floor((time() - $state['since']) / DAY_IN_SECONDS);
@@ -452,10 +452,10 @@ class PpsgenReviewRequest
           $weeks = (int) floor($days / 7);
           $moment = [
             'type' => 'time',
-            'eyebrow' => __('Thank you for using CES', 'ppsgen'),
+            'eyebrow' => __('Thank you for using CES', 'popup-by-supsystic'),
             /* translators: %d: number of weeks */
-            'title' => $weeks < 9 ? sprintf(__('CES has been working on your site for %d weeks', 'ppsgen'), $weeks) : __('CES has been working on your site for a while now', 'ppsgen'),
-            'text' => __('We hope it makes popups, forms and follow-ups a pleasure.', 'ppsgen'),
+            'title' => $weeks < 9 ? sprintf(__('CES has been working on your site for %d weeks', 'popup-by-supsystic'), $weeks) : __('CES has been working on your site for a while now', 'popup-by-supsystic'),
+            'text' => __('We hope it makes popups, forms and follow-ups a pleasure.', 'popup-by-supsystic'),
           ];
         }
       }

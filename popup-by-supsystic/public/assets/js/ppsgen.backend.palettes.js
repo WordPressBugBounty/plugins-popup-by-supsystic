@@ -166,6 +166,11 @@
       this.undo = null;
     }
 
+    // B219: the Design tab fields a palette gives in another editor (the popup's own form: kind "form")
+    designFor(kind, palette) {
+      return EDITORS[kind] && palette ? EDITORS[kind].design(palette) : {};
+    }
+
     init() {
       this.kind = Object.keys(EDITORS).find((kind) => EDITORS[kind].detect()) || null;
       const $tab = $('.ppsgenObjEditTab[data-tab="design"]').first();
@@ -203,8 +208,27 @@
         </span>
         <span class="ppsgenPaletteDots">${[p.surface, p.heading, p.accent, p.bg].map((c) => `<em style="background:${c}"></em>`).join('')}</span>
         <span class="ppsgenPaletteName">${$('<div>').text(t(`name_${p.id}`, p.name)).html()}${locked ? ' <span class="ppsgenPaletteLock dashicons dashicons-lock"></span>' : ''}</span>
-        ${p.pro ? '<span class="ppsgenPaletteBadge">PRO</span>' : ''}
+        ${locked ? '<span class="ppsgenPaletteBadge">PRO</span>' : ''}
       </button>`;
+    }
+
+    // The PRO window's preview of a locked palette: a small popup painted in it over a tinted page, and its colours
+    preview(p) {
+      const e = (s) => $('<div>').text(s).html();
+      const vars = `--pp-bg:${p.bg};--pp-overlay:${p.overlay};--pp-surface:${p.surface};--pp-border:${p.border};--pp-heading:${p.heading};--pp-text:${p.text};--pp-muted:${p.muted};--pp-accent:${p.accent};--pp-accent-text:${p.accentText};--pp-input:${p.input};--pp-shadow:${p.shadow}`;
+      return `<span class="cesPalPrevWrap">
+        <span class="cesPalPrev" style="${vars}">
+          <span class="cesPalPrevPage" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span class="cesPalPrevCard">
+            <span class="cesPalPrevX" aria-hidden="true">&times;</span>
+            <span class="cesPalPrevTitle">${e(t('prevTitle', 'Get 10% off'))}</span>
+            <span class="cesPalPrevText">${e(t('prevText', 'Join the list and get your code by email.'))}</span>
+            <span class="cesPalPrevInput">${e(t('prevInput', 'Your email'))}</span>
+            <span class="cesPalPrevBtn">${e(t('prevButton', 'Get my code'))}</span>
+          </span>
+        </span>
+        <span class="cesPalPrevDots" aria-hidden="true">${[p.surface, p.heading, p.text, p.accent, p.bg].map((c) => `<em style="background:${c}"></em>`).join('')}</span>
+      </span>`;
     }
 
     markup() {
@@ -240,12 +264,12 @@
       if (palette.pro && !l10n.pro) {
         // The PRO offer dialog, showing the palette that was clicked; the old status line if it isn't loaded
         if (window.ppsgenProOffer) {
-          const $mock = $(this.card(palette)).find('.ppsgenPaletteMock');
           window.ppsgenProOffer.open({
+            feature: 'palettes',
             eyebrow: t('offerEyebrow', 'This palette comes with PRO'),
             title: t('offerTitle', 'Every color style, one click away'),
             text: t('offerText', ''),
-            previewHtml: $mock.prop('outerHTML'),
+            previewHtml: this.preview(palette),
             caption: t(`name_${palette.id}`, palette.name),
             campaign: `palettes_pro_${this.kind}`,
           });
@@ -300,6 +324,8 @@
       }
       this.undo = { changes, elements, name: t(`name_${palette.id}`, palette.name) };
       this.afterChange();
+      // B219: the form of a popup made from scratch follows the popup's colours (ppsgen.backend.starter.js)
+      $(document).trigger('ppsgenPaletteApplied', [palette]);
       this.status(`${t('applied', 'Applied')}: <strong>${$('<div>').text(this.undo.name).html()}</strong> · <a href="#" class="ppsgenPalettesUndo">${t('undo', 'Undo')}</a>`);
     }
 
@@ -328,6 +354,7 @@
       }
       this.undo = null;
       this.afterChange();
+      $(document).trigger('ppsgenPaletteReverted');
       this.status(t('undone', 'Previous colors are back.'));
     }
 

@@ -59,7 +59,7 @@ class ContactTagSubmoduleViewPpsgen extends BaseViewPpsgen
       $options = array_merge((array) $options, (array) $tagOptions);
     }
     if (empty($options) && !empty($objId)) {
-      return esc_html__('Cant find Contact Tag with specific ID for editing', 'ppsgen');
+      return esc_html__('Cant find Contact Tag with specific ID for editing', 'popup-by-supsystic');
     }
     $options['obj_id'] = $objId;
     $this->assign('options', $options);
@@ -69,10 +69,12 @@ class ContactTagSubmoduleViewPpsgen extends BaseViewPpsgen
 
   public function renderContactEditOptions($options)
   {
-    $options['selected_contact_tags'] = $this->getModel()->getTagsByContactId($options['obj_id'], false, true);
-    $allContactTags = $this->getModel()->getAllContactTags(true);
+    // CES 2.3.0 (B204): only this contact's tags (id => slug); others are searched as you type
+    $contactTags = !empty($options['obj_id']) ? (array) $this->getModel()->getTagsByContactId($options['obj_id'], true) : [];
+    $options['selected_contact_tags'] = array_keys($contactTags);
     $this->assign('options', $options);
-    $this->assign('allContactTags', $allContactTags);
+    $this->assign('contactTags', $contactTags);
+    wp_enqueue_script('ppsgen-backend-tag-editor', PPSGEN_MODULES_URL . 'contact/assets/js/backend.tageditor.js', ['jquery'], PPSGEN_VERSION . '.' . (int) @filemtime(PPSGEN_PLUGIN_DIR . 'modules/contact/assets/js/backend.tageditor.js'), ['in_footer' => true]);
     $html = $this->renderTpl('edit_contact', 'contact', 'contact_tag');
     return $html;
   }

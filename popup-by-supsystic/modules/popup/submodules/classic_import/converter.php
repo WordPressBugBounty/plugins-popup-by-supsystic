@@ -163,6 +163,29 @@ class ClassicImportConverterPpsgen
     $this->pro[] = $what;
   }
 
+  /**
+   * The file of a plugin picture named by its Classic path ("assets/popup/img/…", "modules/sm/img/…"): as it is, or
+   * its copy in public/assets/classic/ (Classic's own folders are not shipped since CES 2.3.0); '' = none
+   */
+  public static function pluginFile(string $path): string
+  {
+    $dir = WP_PLUGIN_DIR . '/popup-by-supsystic/';
+    $path = ltrim((string) preg_replace('#^legacy/#', '', $path), '/');
+    if ($path === '' || strpos($path, '..') !== false) {
+      return '';
+    }
+    if (is_file($dir . $path)) {
+      return $dir . $path;
+    }
+    $map = [
+      '#^assets/popup/img/assets/#i' => 'public/assets/classic/img/assets/',
+      '#^modules/popup/img/assets/(close_btns|bullets|arrow)/#i' => 'public/assets/classic/img/$1/',
+      '#^modules/sm/img/#i' => 'public/assets/classic/img/sm/',
+    ];
+    $moved = (string) preg_replace(array_keys($map), array_values($map), $path);
+    return $moved !== $path && is_file($dir . $moved) ? $dir . $moved : '';
+  }
+
   protected function asset(string $url): string
   {
     $url = trim($url);
@@ -375,9 +398,8 @@ class ClassicImportConverterPpsgen
     if (strpos($plain, $base) !== 0 || strpos($plain, '..') !== false || !function_exists('imagecreatefromstring')) {
       return true;
     }
-    $path = substr($plain, strlen($base));
-    $file = is_file(WP_PLUGIN_DIR . '/popup-by-supsystic/' . $path) ? WP_PLUGIN_DIR . '/popup-by-supsystic/' . $path : WP_PLUGIN_DIR . '/popup-by-supsystic/legacy/' . $path;
-    $im = is_file($file) && filesize($file) < 4 * 1024 * 1024 ? @imagecreatefromstring((string) file_get_contents($file)) : false;
+    $file = self::pluginFile(substr($plain, strlen($base)));
+    $im = $file !== '' && filesize($file) < 4 * 1024 * 1024 ? @imagecreatefromstring((string) file_get_contents($file)) : false;
     if (!$im) {
       return true;
     }
@@ -408,12 +430,8 @@ class ClassicImportConverterPpsgen
     if (strpos($plain, $base) !== 0 || strpos($plain, '..') !== false || !function_exists('imagecreatefromstring')) {
       return '';
     }
-    $path = substr($plain, strlen($base));
-    $file = WP_PLUGIN_DIR . '/popup-by-supsystic/' . $path;
-    if (!is_file($file)) {
-      $file = WP_PLUGIN_DIR . '/popup-by-supsystic/legacy/' . $path;
-    }
-    $im = is_file($file) && filesize($file) < 4 * 1024 * 1024 ? @imagecreatefromstring((string) file_get_contents($file)) : false;
+    $file = self::pluginFile(substr($plain, strlen($base)));
+    $im = $file !== '' && filesize($file) < 4 * 1024 * 1024 ? @imagecreatefromstring((string) file_get_contents($file)) : false;
     if (!$im) {
       return '';
     }
@@ -494,8 +512,8 @@ class ClassicImportConverterPpsgen
     $base = (string) preg_replace('#^https?:#i', '', plugins_url('popup-by-supsystic/'));
     $plain = (string) preg_replace(['#^https?:#i', '/[?#].*$/'], '', trim($url));
     $path = strpos($plain, $base) === 0 ? substr($plain, strlen($base)) : '';
-    $file = $path !== '' && is_file(WP_PLUGIN_DIR . '/popup-by-supsystic/' . $path) ? WP_PLUGIN_DIR . '/popup-by-supsystic/' . $path : WP_PLUGIN_DIR . '/popup-by-supsystic/legacy/' . $path;
-    $size = $path !== '' && is_file($file) ? @getimagesize($file) : false;
+    $file = $path !== '' ? self::pluginFile($path) : '';
+    $size = $file !== '' ? @getimagesize($file) : false;
     $w = (int) $this->lay->valueOf($class, 'width');
     $h = (int) $this->lay->valueOf($class, 'height');
     return $size && (($w > 0 && $size[0] > $w) || ($h > 0 && $size[1] > $h)) ? 'cover' : 'none';
@@ -509,8 +527,7 @@ class ClassicImportConverterPpsgen
     if (strpos($plain, $base) !== 0) {
       return false;
     }
-    $path = substr($plain, strlen($base));
-    return !is_file(WP_PLUGIN_DIR . '/popup-by-supsystic/' . $path) && !is_file(WP_PLUGIN_DIR . '/popup-by-supsystic/legacy/' . $path);
+    return self::pluginFile(substr($plain, strlen($base))) === '';
   }
 
   protected function youtubeEmbed(string $url): string
@@ -534,22 +551,22 @@ class ClassicImportConverterPpsgen
     $showOn = (string) ($main['show_on'] ?? 'page_load');
     $s['show_on'] = in_array($showOn, $showOnKeys, true) ? $showOn : 'page_load';
     if ($s['show_on'] !== $showOn) {
-      $this->skip(sprintf(__('Trigger "%s" (the CES popup opens when the page loads)', 'ppsgen'), $showOn));
+      $this->skip(sprintf(__('Trigger "%s" (the CES popup opens when the page loads)', 'popup-by-supsystic'), $showOn));
     }
     foreach (['show_on_page_load_delay', 'show_on_click_on_el_delay', 'show_on_scroll_window_delay', 'show_on_scroll_window_perc_scroll', 'show_on_after_inactive_value', 'show_on_link_follow_delay', 'visit_page_cnt', 'show_to_first_time_visit_days', 'show_to_until_make_action_days', 'count_times_num', 'count_times_mes', 'close_on_after_time_value'] as $k) {
       if (isset($main[$k]) && !is_array($main[$k])) {
         $s[$k] = (string) $main[$k];
       }
     }
-    $this->moved(__('Trigger and delays', 'ppsgen'));
+    $this->moved(__('Trigger and delays', 'popup-by-supsystic'));
     // Closing
     $closeMap = ['overlay_click' => 'overlay_click', 'after_action' => 'pro_after_action', 'after_time' => 'pro_after_time'];
     $closeOn = (string) ($main['close_on'] ?? '');
     $s['close_on'] = $closeMap[$closeOn] ?? 'user_close';
     if ($closeOn === 'after_action') {
-      $this->proOnly(__('Closing after the form is sent', 'ppsgen'));
+      $this->proOnly(__('Closing after the form is sent', 'popup-by-supsystic'));
     } elseif ($closeOn === 'after_time') {
-      $this->proOnly(__('Closing after a time', 'ppsgen'));
+      $this->proOnly(__('Closing after a time', 'popup-by-supsystic'));
     }
     // Pages and categories
     $showPages = (string) ($main['show_pages'] ?? 'all');
@@ -570,7 +587,7 @@ class ClassicImportConverterPpsgen
     $s['show_pages_list'] = array_values(array_unique($pages));
     $s['show_categories_list'] = implode(',', array_unique($cats));
     if ($s['show_pages'] !== 'all') {
-      $this->moved(__('Pages and categories', 'ppsgen'));
+      $this->moved(__('Pages and categories', 'popup-by-supsystic'));
     }
     // Audience
     $showTo = (string) ($main['show_to'] ?? 'everyone');
@@ -578,10 +595,10 @@ class ClassicImportConverterPpsgen
       $s['show_to'] = $showTo;
     } elseif ($showTo === 'until_make_action') {
       $s['show_to'] = 'until_make_action';
-      $this->proOnly(__('Audience "until the visitor acts in the popup"', 'ppsgen'));
+      $this->proOnly(__('Audience "until the visitor acts in the popup"', 'popup-by-supsystic'));
     } else {
       $s['show_to'] = 'everyone';
-      $this->skip(sprintf(__('Audience "%s" (the CES popup shows to everyone)', 'ppsgen'), $showTo));
+      $this->skip(sprintf(__('Audience "%s" (the CES popup shows to everyone)', 'popup-by-supsystic'), $showTo));
     }
     // Show only / hide for: devices, post types, IPs, languages, search engines, user roles, URL patterns
     foreach (['devices', 'post_types', 'languages', 'user_roles'] as $what) {
@@ -605,10 +622,10 @@ class ClassicImportConverterPpsgen
       $s['hide_preg_url'] = (string) $main['hide_preg_url'];
       $s['hide_preg_url_action'] = !empty($main['hide_preg_url_show']) ? 'show' : 'hide';
     }
+    // Countries: Classic checked them for free, and CES does too since 2.3.0 (user, 2026-12-03)
     if (!empty($main['hide_for_countries'])) {
-      $s['pro_hide_for_countries'] = array_values((array) $main['hide_for_countries']);
-      $s['pro_hide_for_countries_action'] = !empty($main['hide_for_countries_show']) ? 'show' : 'hide';
-      $this->proOnly(__('Countries rule', 'ppsgen'));
+      $s['hide_for_countries'] = array_values((array) $main['hide_for_countries']);
+      $s['hide_for_countries_action'] = !empty($main['hide_for_countries_show']) ? 'show' : 'hide';
     }
     // Date, days and time windows: only those switched on in Classic (its values stay saved when switched off)
     $s['show_date'] = '0';
@@ -628,11 +645,15 @@ class ClassicImportConverterPpsgen
       [$s['show_time_from_hours'], $s['show_time_from_minutes']] = $from;
       [$s['show_time_to_hours'], $s['show_time_to_minutes']] = $to;
     }
-    $this->moved(__('Who sees it, where and when', 'ppsgen'));
+    $this->moved(__('Who sees it, where and when', 'popup-by-supsystic'));
     if (!empty($classic['show_in_admin_area'])) {
-      $this->skip(__('Showing in the WordPress admin area', 'ppsgen'));
+      $this->skip(__('Showing in the WordPress admin area', 'popup-by-supsystic'));
     }
     unset($s['created_at'], $s['updated_at']);
+    // Classic's "On exit" was the mouse leaving the page anywhere, computers only: keep it so (new CES popups get
+    // the phone and top-edge exit, PopupTargetingPpsgen::newPopupSettings)
+    $s['on_exit_mobile'] = '0';
+    $s['on_exit_top'] = '0';
     return $s;
   }
 
@@ -686,16 +707,16 @@ class ClassicImportConverterPpsgen
       $d['popup_bg_type'] = 'image';
       $d['popup_bg_image'] = $this->asset((string) $tpl['bg_img_' . $slot]);
       $d['popup_bg_size'] = 'cover';
-      $this->moved(__('Background image', 'ppsgen'));
+      $this->moved(__('Background image', 'popup-by-supsystic'));
     } elseif ($this->bgColor !== '') {
       $d['popup_bg_type'] = 'color';
       $d['popup_background'] = $this->bgColor;
-      $this->moved(__('Background colour', 'ppsgen'));
+      $this->moved(__('Background colour', 'popup-by-supsystic'));
     } elseif ($this->lay && strtolower($this->lay->valueOf('ppsInnerTblContent', 'background-color')) === 'transparent') {
       // A see-through popup over its overlay (Clear PopUp, Full Screen Transparent)
       $d['popup_bg_type'] = 'color';
       $d['popup_background'] = 'rgba(0,0,0,0)';
-      $this->moved(__('Transparent background', 'ppsgen'));
+      $this->moved(__('Transparent background', 'popup-by-supsystic'));
     }
     // The text colour the popup shell gives every part that has none of its own
     $shellColor = $this->lay ? $this->color($this->lay->shellValue('color')) : '';
@@ -710,7 +731,7 @@ class ClassicImportConverterPpsgen
       $d['popup_border_unit'] = 'px';
       $d['popup_border_style'] = 'solid';
       $d['popup_border_color'] = $frame;
-      $this->moved(__('Frame colour', 'ppsgen'));
+      $this->moved(__('Frame colour', 'popup-by-supsystic'));
     }
     // Animations (animate.css names in both)
     foreach (['anim_key' => 'popup_anim_show', 'anim_close_key' => 'popup_anim_hide'] as $from => $to) {
@@ -746,7 +767,7 @@ class ClassicImportConverterPpsgen
       $d['popup_close_position_right'] = (string) $right;
       $d['popup_close_border'] = $border === 'transparent' ? '0' : '1';
       $d['popup_close_border_color'] = $d['popup_close_border_color_hover'] = $border;
-      $this->moved(__('Close button look', 'ppsgen'));
+      $this->moved(__('Close button look', 'popup-by-supsystic'));
     }
     // Layout of the Classic type
     if ($type === 8) {
@@ -759,7 +780,7 @@ class ClassicImportConverterPpsgen
       $d['popup_max_width_select'] = 'manual';
       $d['popup_max_width'] = '100';
       $d['popup_max_width_unit'] = 'percent';
-      $this->moved(__('Full-screen size', 'ppsgen'));
+      $this->moved(__('Full-screen size', 'popup-by-supsystic'));
     } elseif ($type === 10) {
       $d['popup_contaner_position'] = ($tpl['layered_pos'] ?? 'top') === 'bottom' ? 'bottom-center' : 'top-center';
       $d['popup_width_select'] = 'manual';
@@ -774,7 +795,7 @@ class ClassicImportConverterPpsgen
       $d['popup_close_position_top'] = '8';
       $d['popup_close_position_right'] = '14';
       $d['show_overlay'] = '0';
-      $this->moved(__('Notification bar position', 'ppsgen'));
+      $this->moved(__('Notification bar position', 'popup-by-supsystic'));
     }
     if ($this->split && !$this->bar) {
       $d['popup_padding'] = ['top' => '0', 'right' => '0', 'bottom' => '0', 'left' => '0'];
@@ -786,11 +807,11 @@ class ClassicImportConverterPpsgen
       if (preg_match('/url\(\s*["\']?\[bg_img_(\d)\]["\']?\s*\)\s*([\w.%\s]*)$/', $frame, $m) && ($tpl['bg_type_' . $m[1]] ?? '') === 'img' && !empty($tpl['bg_img_' . $m[1]])) {
         $width = (int) $this->lay->valueOf($class, 'border-width') ?: 5;
         $this->css['frame'] = "/* Classic picture frame (border-image) */\n.ppsgenPopup-{{ID}}{border:{$width}px solid transparent;border-image:url(\"" . esc_url_raw($this->asset((string) $tpl['bg_img_' . $m[1]])) . '") ' . trim($m[2]) . ';}';
-        $this->moved(__('Picture frame', 'ppsgen'));
+        $this->moved(__('Picture frame', 'popup-by-supsystic'));
         break;
       }
     }
-    $this->moved(__('Size, overlay and animation', 'ppsgen'));
+    $this->moved(__('Size, overlay and animation', 'popup-by-supsystic'));
     return $d;
   }
 
@@ -888,7 +909,7 @@ class ClassicImportConverterPpsgen
       if (($role === 'part' || in_array($slot, $htmlSlots, true)) && $slot !== $this->popupSlot && !in_array($slot, $colSlots, true) && ($tpl['bg_type_' . $slot] ?? '') === 'img' && !empty($tpl['bg_img_' . $slot])) {
         if ($this->missingPluginFile((string) $tpl['bg_img_' . $slot])) {
           // Classic shows a broken picture here (Bright Girl: girl-2.png was never shipped)
-          $this->skip(sprintf(__('Picture %s: the file is missing in the plugin (Classic shows it broken too)', 'ppsgen'), basename((string) $tpl['bg_img_' . $slot])));
+          $this->skip(sprintf(__('Picture %s: the file is missing in the plugin (Classic shows it broken too)', 'popup-by-supsystic'), basename((string) $tpl['bg_img_' . $slot])));
           continue;
         }
         $pictures[$slot] = esc_url($this->asset((string) $tpl['bg_img_' . $slot]));
@@ -929,7 +950,7 @@ class ClassicImportConverterPpsgen
       $colKeys['main'] = $top['fkey'];
       $colBg['main'] = '';
       $defaultCol = 'main';
-      $this->moved(__('Texts side by side', 'ppsgen'));
+      $this->moved(__('Texts side by side', 'popup-by-supsystic'));
     } elseif ($this->split) {
       $colPicture = [];
       foreach ($cols as $i => $c) {
@@ -967,10 +988,10 @@ class ClassicImportConverterPpsgen
           $this->tag = 'cols';
           $fields[] = $this->element('textarea', $el['fkey'], ['html_textarea_content' => '<p style="margin:0;line-height:0;"><img src="' . $colPicture[$i] . '" alt="" style="display:block;width:100%;height:100%;min-height:220px;object-fit:cover;"></p>']);
           $this->tag = '';
-          $this->moved(__('Picture of the template', 'ppsgen'));
+          $this->moved(__('Picture of the template', 'popup-by-supsystic'));
         }
       }
-      $this->moved(__('Layout in columns', 'ppsgen'));
+      $this->moved(__('Layout in columns', 'popup-by-supsystic'));
     } else {
       $colKeys[0] = $top['fkey'];
       $colBg[0] = '';
@@ -1005,7 +1026,7 @@ class ClassicImportConverterPpsgen
         $el = $this->element('column', $key, ['background' => $bandBg[$b], 'padding_top' => '12', 'padding_bottom' => '12', 'padding_left' => '20', 'padding_right' => '20', 'margin_top' => '10']);
         $fields[] = $el;
         $bandKeys[$b] = $el['fkey'];
-        $this->moved(__('Coloured band of the template', 'ppsgen'));
+        $this->moved(__('Coloured band of the template', 'popup-by-supsystic'));
       }
       return $bandKeys[$b];
     };
@@ -1023,7 +1044,7 @@ class ClassicImportConverterPpsgen
     foreach ($pictures as $slot => $src) {
       $this->tag = 'img_' . $slot;
       $fields[] = $this->element('textarea', $at('img_' . $slot), ['html_textarea_content' => '<p style="text-align:center;margin:0;"><img src="' . $src . '" alt="" style="' . $imgStyle . $this->pictureBox($tpl, $slot) . '"></p>']);
-      $this->moved(__('Picture of the template', 'ppsgen'));
+      $this->moved(__('Picture of the template', 'popup-by-supsystic'));
     }
 
     // Title (on its own band colour when the template gives it one) and texts
@@ -1050,25 +1071,25 @@ class ClassicImportConverterPpsgen
         'padding_top' => $titleBg !== '' ? '12' : '',
         'padding_bottom' => $titleBg !== '' ? '12' : '',
       ]);
-      $this->moved(__('Title', 'ppsgen'));
+      $this->moved(__('Title', 'popup-by-supsystic'));
     }
     // Type-specific content, then texts
     $this->tag = 'media';
     if ($type === 3 && !empty($tpl['video_url'])) {
       // As in the CES video templates: a responsive 16:9 frame
       $fields[] = $this->element('iframe', $at('video'), ['iframe_url' => esc_url_raw($this->youtubeEmbed((string) $tpl['video_url'])), 'iframe_responsive' => '1']);
-      $this->moved(__('Video', 'ppsgen'));
+      $this->moved(__('Video', 'popup-by-supsystic'));
     } elseif ($type === 4 && !empty($tpl['iframe_url'])) {
       $fields[] = $this->element('iframe', $col, ['iframe_url' => esc_url_raw((string) $tpl['iframe_url']), 'height_select' => 'manual', 'height' => (string) ((int) ($tpl['height'] ?? 0) ?: 450), 'height_unit' => 'px']);
-      $this->moved(__('Iframe', 'ppsgen'));
+      $this->moved(__('Iframe', 'popup-by-supsystic'));
     } elseif ($type === 6 && !empty($tpl['pdf_url'])) {
       $fields[] = $this->element('iframe', $col, ['iframe_url' => esc_url_raw($this->asset((string) $tpl['pdf_url'])), 'height_select' => 'manual', 'height' => (string) ((int) ($tpl['height'] ?? 0) ?: 600), 'height_unit' => 'px']);
-      $this->moved(__('PDF', 'ppsgen'));
+      $this->moved(__('PDF', 'popup-by-supsystic'));
     } elseif ($type === 2 && !empty($tpl['fb_like_opts']['href'])) {
       // CES builds the Facebook page box itself from the page address (frontend initFacebookPage): the iframe
       // element takes the Facebook page URL, as Classic's fb_like_opts.href
       $fields[] = $this->element('iframe', $col, ['iframe_url' => esc_url_raw((string) $tpl['fb_like_opts']['href']), 'height_select' => 'manual', 'height' => '400', 'height_unit' => 'px']);
-      $this->moved(__('Facebook page box', 'ppsgen'));
+      $this->moved(__('Facebook page box', 'popup-by-supsystic'));
     }
     for ($i = 0; $i < 10; $i++) {
       if (empty($tpl['enb_txt_' . $i]) && !($type === 5 && $i === 0)) {
@@ -1091,7 +1112,7 @@ class ClassicImportConverterPpsgen
         'font_color' => $this->readable($this->tplColor($tpl, 'text_font_color_' . $i) ?: $this->cssColor($tpl, $this->lay->valueOf('ppsPopupTxt_' . $i, 'color'))
           ?: $this->cssColor($tpl, $this->lay->valueOf('ppsPopupTxt', 'color')) ?: $this->cssColor($tpl, $this->boxColor($layout, 'txt_' . $i)), $bgAt('txt_' . $i, 'label')),
       ] + $this->textStyle('ppsPopupTxt_' . $i, 'ppsPopupTxt'));
-      $this->moved($type === 5 ? __('HTML content', 'ppsgen') : sprintf(__('Text %d', 'ppsgen'), $i + 1));
+      $this->moved($type === 5 ? __('HTML content', 'popup-by-supsystic') : sprintf(__('Text %d', 'popup-by-supsystic'), $i + 1));
     }
     // "bullets" in Classic is the style of the template's lists, e.g. "lists_green": the lists themselves are in the texts
     $this->bullets($tpl);
@@ -1117,9 +1138,9 @@ class ClassicImportConverterPpsgen
       $cesForm = (int) ($this->env['cfFormMap'][$cfId] ?? 0);
       if ($cesForm) {
         $fields[] = $this->element('form', $at('form'), ['form_id' => (string) $cesForm]);
-        $this->moved(sprintf(__('Contact Form form (CES form #%d)', 'ppsgen'), $cesForm));
+        $this->moved(sprintf(__('Contact Form form (CES form #%d)', 'popup-by-supsystic'), $cesForm));
       } else {
-        $this->skip(__('Contact Form form: move it first in Forms › Move from Contact Form, then add it to this popup', 'ppsgen'));
+        $this->skip(__('Contact Form form: move it first in Forms › Move from Contact Form, then add it to this popup', 'popup-by-supsystic'));
       }
     }
 
@@ -1139,7 +1160,7 @@ class ClassicImportConverterPpsgen
       $closeButtons += $close ? 1 : 0;
       $this->tag = 'btn_' . $i;
       $fields[] = $this->element('button', $at('btn_' . $i, 'label'), ['col_pc' => $btnCols, 'col_tab' => $btnCols] + $this->buttonOverrides($tpl, wp_strip_all_tags((string) $tpl['btn_txt_' . $i]), esc_url_raw((string) ($tpl['btn_url_' . $i] ?? '')), $close, $i));
-      $this->moved($close ? __('Button that closes the popup', 'ppsgen') : __('Button', 'ppsgen'));
+      $this->moved($close ? __('Button that closes the popup', 'popup-by-supsystic') : __('Button', 'popup-by-supsystic'));
     }
 
     $this->tag = 'sm';
@@ -1154,7 +1175,7 @@ class ClassicImportConverterPpsgen
         'font_color' => $this->readable($this->tplColor($tpl, 'footer_font_color') ?: $this->cssColor($tpl, $this->lay->valueOf('ppsFootNote', 'color'))
           ?: $this->cssColor($tpl, $this->boxColor($layout, 'foot')), $bgAt('foot', 'form')),
       ]);
-      $this->moved(__('Foot note', 'ppsgen'));
+      $this->moved(__('Foot note', 'popup-by-supsystic'));
     }
 
     $this->tag = '';
@@ -1169,7 +1190,7 @@ class ClassicImportConverterPpsgen
     // A button that closes the popup is a CES PRO element action: in Free the × of CES stays, so the popup can always be closed
     if ($closeButtons && empty($this->env['isPro'])) {
       // The buttons keep their "close the popup" action; until CES PRO the × of CES stays, so the popup can be closed
-      $this->proOnly(__('Buttons that close the popup (the × closes it in CES Free)', 'ppsgen'));
+      $this->proOnly(__('Buttons that close the popup (the × closes it in CES Free)', 'popup-by-supsystic'));
     } elseif (($tpl['close_btn'] ?? '') === 'none') {
       $settings['hide_close_btn'] = '1';
     }
@@ -1182,19 +1203,19 @@ class ClassicImportConverterPpsgen
     // What a Classic popup has and CES does not take over
     $dest = (string) ($tpl['sub_dest'] ?? '');
     if ($formKind === 'subscribe' && $dest !== '' && $dest !== 'wordpress' && $dest !== 'supsystic') {
-      $this->skip(sprintf(__('Sending subscribers to %s: they go to your CES contacts instead', 'ppsgen'), ucfirst($dest)));
+      $this->skip(sprintf(__('Sending subscribers to %s: they go to your CES contacts instead', 'popup-by-supsystic'), ucfirst($dest)));
     }
     if (!empty($tpl['sub_create_wp_user'])) {
-      $this->skip(__('Creating WordPress users from subscribers', 'ppsgen'));
+      $this->skip(__('Creating WordPress users from subscribers', 'popup-by-supsystic'));
     }
     if ($type === 9 && !empty($tpl['enb_login']) && !empty($tpl['enb_reg'])) {
-      $this->skip(__('The registration tab: add a CES sign-up form to this popup if you need it', 'ppsgen'));
+      $this->skip(__('The registration tab: add a CES sign-up form to this popup if you need it', 'popup-by-supsystic'));
     }
     if (!empty($classic['ab_id'])) {
-      $this->skip(__('A/B test variant', 'ppsgen'));
+      $this->skip(__('A/B test variant', 'popup-by-supsystic'));
     }
     if (trim((string) ($classic['css'] ?? '')) !== '') {
-      $this->skip(__('The look of the Classic template (its CSS): rebuilt with CES elements, colours, fonts and backgrounds', 'ppsgen'));
+      $this->skip(__('The look of the Classic template (its CSS): rebuilt with CES elements, colours, fonts and backgrounds', 'popup-by-supsystic'));
     }
     return [
       'name' => (string) ($classic['label'] ?? ''),
@@ -1296,15 +1317,15 @@ class ClassicImportConverterPpsgen
       $map = $mod ? $mod->getModel()->getMapById($id) : null;
       $c = is_array($map) ? ($map['params']['map_center'] ?? []) : [];
       if (!is_numeric($c['coord_x'] ?? null) || !is_numeric($c['coord_y'] ?? null)) {
-        $this->skip(sprintf(__('Google Maps Easy map #%d: the plugin or the map is not there', 'ppsgen'), $id));
+        $this->skip(sprintf(__('Google Maps Easy map #%d: the plugin or the map is not there', 'popup-by-supsystic'), $id));
         return '';
       }
       $zoom = max(1, min(21, (int) ($map['params']['zoom'] ?? 13)));
       $height = (int) ($a['height'] ?? 0) ?: (int) ($map['html_options']['height'] ?? 300);
       $url = add_query_arg(['q' => $c['coord_x'] . ',' . $c['coord_y'], 'z' => $zoom, 'output' => 'embed'], 'https://maps.google.com/maps');
       $fields[] = $this->element('iframe', $parent, ['iframe_url' => esc_url_raw($url), 'iframe_responsive' => '0', 'height_select' => 'manual', 'height' => (string) max(200, min(500, $height)), 'height_unit' => 'px']);
-      $this->moved(__('Google Maps Easy map (as a Google map frame)', 'ppsgen'));
-      $this->skip(__('The markers of the Google Maps Easy map: the CES frame shows the map at its centre', 'ppsgen'));
+      $this->moved(__('Google Maps Easy map (as a Google map frame)', 'popup-by-supsystic'));
+      $this->skip(__('The markers of the Google Maps Easy map: the CES frame shows the map at its centre', 'popup-by-supsystic'));
       return '';
     }, $html);
   }
@@ -1361,7 +1382,7 @@ class ClassicImportConverterPpsgen
     foreach ($list as $net) {
       [$icon, $brand, $link] = $nets[$net];
       if ($icon === '' || $link === '') {
-        $this->skip(sprintf(__('%s share button (no matching CES icon link)', 'ppsgen'), ucfirst($net)));
+        $this->skip(sprintf(__('%s share button (no matching CES icon link)', 'popup-by-supsystic'), ucfirst($net)));
         continue;
       }
       if ($style === 'black') {
@@ -1399,7 +1420,7 @@ class ClassicImportConverterPpsgen
         $o += ['border' => (string) (int) $tpl['sm_border_width'], 'border_style' => (string) $tpl['sm_border_type'], 'border_color' => $this->color($tpl['sm_border_color'] ?? '') ?: '#ffffff'];
       }
       $fields[] = $this->element('icon', $row['fkey'], $o);
-      $this->moved(sprintf(__('%s share button', 'ppsgen'), ucfirst($net)));
+      $this->moved(sprintf(__('%s share button', 'popup-by-supsystic'), ucfirst($net)));
     }
     // CES icons have no alignment setting: the glyph is centred in its box like the Classic buttons
     $this->css['sm'] = "/* Classic social buttons: the icon centred in its box */\n.ppsgenPopup-{{ID}} .ppsgen-cpi-sm{display:flex;align-items:center;justify-content:center;line-height:1;}\n.ppsgenPopup-{{ID}} .ppsgen-cpi-sm a{display:flex;align-items:center;justify-content:center;width:100%;height:100%;text-decoration:none;}";
@@ -1426,10 +1447,10 @@ class ClassicImportConverterPpsgen
     if (!isset($all[$key]) || !$this->hasLists) {
       return;
     }
-    $url = $this->asset(plugins_url('popup-by-supsystic/legacy/modules/popup/img/assets/bullets/' . $all[$key][0]));
+    $url = $this->asset(plugins_url('popup-by-supsystic/public/assets/classic/img/bullets/' . $all[$key][0]));
     $rtl = is_rtl() ? 'padding-left:0;padding-right:30px;background-position:top right;' : '';
     $this->css['bullets'] = "/* Classic list style \"{$key}\": a picture marker on the list items */\n.ppsgenPopup-{{ID}} ul li{list-style:none;background-image:url(\"" . esc_url_raw($url) . "\");background-repeat:no-repeat;" . $all[$key][1] . $rtl . "}";
-    $this->moved(__('List style', 'ppsgen'));
+    $this->moved(__('List style', 'popup-by-supsystic'));
   }
 
   /* ------------------------------------------------------------------ forms */
@@ -1439,7 +1460,7 @@ class ClassicImportConverterPpsgen
   {
     $base = $this->proto['forms'][$kind] ?? [];
     if (empty($base['form'])) {
-      $this->skip(__('The form (its CES template is missing)', 'ppsgen'));
+      $this->skip(__('The form (its CES template is missing)', 'popup-by-supsystic'));
       return null;
     }
     $formSettings = json_decode((string) $base['form']['settings'], true) ?: [];
@@ -1497,7 +1518,7 @@ class ClassicImportConverterPpsgen
       }
     }
     if ($extra) {
-      $this->skip(sprintf(__('Extra form fields (%s): add them to the CES form', 'ppsgen'), implode(', ', $extra)));
+      $this->skip(sprintf(__('Extra form fields (%s): add them to the CES form', 'popup-by-supsystic'), implode(', ', $extra)));
     }
     $out = $this->lineFields($out);
     foreach ($out as $i => $s) {
@@ -1515,13 +1536,13 @@ class ClassicImportConverterPpsgen
       if (!empty($this->env['tagId'])) {
         $formSettings['specific_tags'] = [(string) (int) $this->env['tagId']];
       }
-      $this->moved(__('Subscribe form (new subscribers become CES contacts)', 'ppsgen'));
+      $this->moved(__('Subscribe form (new subscribers become CES contacts)', 'popup-by-supsystic'));
     } else {
       $redirect = (string) ($kind === 'login' ? ($tpl['login_redirect_url'] ?? '') : ($tpl['reg_redirect_url'] ?? ''));
       if ($redirect !== '') {
         $formSettings['redirect_link'] = esc_url_raw($redirect);
       }
-      $this->moved($kind === 'login' ? __('Login form', 'ppsgen') : __('Registration form', 'ppsgen'));
+      $this->moved($kind === 'login' ? __('Login form', 'popup-by-supsystic') : __('Registration form', 'popup-by-supsystic'));
     }
     return [
       'form' => [
@@ -1576,7 +1597,7 @@ class ClassicImportConverterPpsgen
     }
     $button['col_pc'] = $button['col_tab'] = (string) $sub;
     $button['col_mob'] = '12';
-    $this->moved(__('Form fields in one line', 'ppsgen'));
+    $this->moved(__('Form fields in one line', 'popup-by-supsystic'));
     return array_merge($inputs, [$button], $rest);
   }
 
@@ -1606,7 +1627,7 @@ class ClassicImportConverterPpsgen
     $design['submit_background_hover'] = $color;
     $lum = $this->luminance($color);
     $design['submit_font_color'] = $lum !== null && $lum > 0.6 ? '#222222' : '#ffffff';
-    $this->moved(__('Submit button colour', 'ppsgen'));
+    $this->moved(__('Submit button colour', 'popup-by-supsystic'));
     return (string) wp_json_encode($design, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
   }
 
@@ -1616,13 +1637,13 @@ class ClassicImportConverterPpsgen
     foreach ($this->proto['forms']['signup']['form_fields'] ?? [] as $field) {
       $s = json_decode((string) $field['settings'], true) ?: [];
       if (($s['field_slug'] ?? '') === 'first_name') {
-        $s['placeholder'] = __('Your name', 'ppsgen');
+        $s['placeholder'] = __('Your name', 'popup-by-supsystic');
         $s['required'] = '0';
         $s['col_pc'] = $s['col_tab'] = $s['col_mob'] = '12';
         return $s;
       }
     }
-    return ['field_type' => 'text', 'field_slug' => 'first_name', 'placeholder' => __('Your name', 'ppsgen'), 'hide_label' => '1'];
+    return ['field_type' => 'text', 'field_slug' => 'first_name', 'placeholder' => __('Your name', 'popup-by-supsystic'), 'hide_label' => '1'];
   }
 
   protected function formField(array $s, int $order): array

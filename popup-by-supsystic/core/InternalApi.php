@@ -121,7 +121,8 @@ final class InternalApiPpsgen
     foreach ($tagIds as $tagId) {
       $wpdb->delete("{$wpdb->prefix}ppsgen_contact_to_tags", ['contact_id' => (int) $contactId, 'tag_id' => (int) $tagId], ['%d', '%d']);
     }
-    do_action('ppsgen_contact_updated');
+    // The contact id: automations check their entry and exit tags for this contact
+    do_action('ppsgen_contact_updated', (int) $contactId);
     return true;
   }
 
@@ -174,7 +175,7 @@ final class InternalApiPpsgen
         $wpdb->insert("{$wpdb->prefix}ppsgen_contact_to_tags", ['contact_id' => $contactId, 'tag_id' => $tagId], ['%d', '%d']);
       }
     }
-    do_action('ppsgen_contact_updated');
+    do_action('ppsgen_contact_updated', (int) $contactId);
     return true;
   }
   private function normalizeTagSlug(string $slug): string

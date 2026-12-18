@@ -1,3 +1,62 @@
+// CES 2.3.0: the top bar stays one row on laptops. While it would wrap, the compact levels of backend.shell.css
+// (is-tight1..4) are added one by one; a wider window takes them off again. Phones (782 and less) wrap as before.
+(function () {
+  const fitTopBar = () => {
+    const bar = document.querySelector('.ppsgenTopBar');
+    if (!bar) {
+      return;
+    }
+    const levels = 4;
+    const wraps = () => {
+      const kids = Array.prototype.filter.call(bar.children, (el) => el.offsetWidth > 0);
+      if (kids.length < 2) {
+        return false;
+      }
+      const mid = (el) => {
+        const r = el.getBoundingClientRect();
+        return r.top + r.height / 2;
+      };
+      const first = mid(kids[0]);
+      return kids.some((el) => Math.abs(mid(el) - first) > 12);
+    };
+    let lastWidth = -1;
+    const fit = () => {
+      const width = bar.parentNode ? bar.parentNode.clientWidth : 0;
+      if (width === lastWidth) {
+        return;
+      }
+      lastWidth = width;
+      for (let i = 1; i <= levels; i++) {
+        bar.classList.remove('is-tight' + i);
+      }
+      if (window.innerWidth <= 782) {
+        return;
+      }
+      for (let i = 1; i <= levels && wraps(); i++) {
+        bar.classList.add('is-tight' + i);
+      }
+    };
+    fit();
+    if (window.ResizeObserver && bar.parentNode) {
+      new ResizeObserver(fit).observe(bar.parentNode);
+    } else {
+      window.addEventListener('resize', fit);
+    }
+    // web fonts change the widths once they arrive
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        lastWidth = -1;
+        fit();
+      });
+    }
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', fitTopBar);
+  } else {
+    fitTopBar();
+  }
+})();
+
 jQuery(document).ready(function () {
   const themeStorageKey = 'ppsgen_backend_theme';
   const darkThemeClass = 'ppsgen-theme-dark';
@@ -12,8 +71,8 @@ jQuery(document).ready(function () {
     $toggleBtn.attr('aria-pressed', isDark ? 'true' : 'false');
     $toggleBtn.each(function () {
       const $btn = jQuery(this);
-      const darkLabel = $btn.data('theme-label-dark') || 'Dark Theme';
-      const lightLabel = $btn.data('theme-label-light') || 'Light Theme';
+      const darkLabel = $btn.data('theme-label-dark') || ppsgenT('Dark Theme');
+      const lightLabel = $btn.data('theme-label-light') || ppsgenT('Light Theme');
       $btn.find('.ppsgenThemeToggleBtnText').text(isDark ? lightLabel : darkLabel);
       $btn.find('.dashicons').removeClass('dashicons-moon').addClass('dashicons-lightbulb');
     });
@@ -149,9 +208,10 @@ jQuery(document).ready(function () {
       .toggleClass('dashicons-arrow-down-alt2', isCollapsed);
   }
 
-  let isCollapsed = false;
+  let isCollapsed = true;
   try {
-    isCollapsed = window.localStorage.getItem(storageKey) === '1';
+    // CES 2.3.0: folded unless the user opened it (the server / cron numbers are for checking, not every visit)
+    isCollapsed = window.localStorage.getItem(storageKey) !== '0';
   } catch (e) {}
 
   applyCollapsedState(isCollapsed);
@@ -348,82 +408,6 @@ jQuery(document).ready(function () {
       .first()
       .trigger('click');
   }
-});
-
-jQuery(document).ready(function () {
-  jQuery(function ($) {
-    const notice = $('.ppsgenProOfferNotice');
-    if (!notice.length) {
-      return;
-    }
-
-    notice.on('click', '.ppsgenProOfferNoticeClose', function (e) {
-      e.preventDefault();
-      notice.fadeOut(200);
-    });
-
-    notice.on('click', '.ppsgenProOfferNoticeActionBtn', function (e) {
-      e.preventDefault();
-      const btn = $(this);
-      const action = String(btn.data('action') || '');
-      if (!action || btn.hasClass('ppsgenProOfferNoticeBtnLoading')) {
-        return;
-      }
-
-      let offerTab = null;
-      if (action === 'submit') {
-        const offerUrl = notice.data('offer-url') || 'https://supsystic.com/plugins/wordpress-popup-plugin/?utm_source=ces_plugin&utm_medium=feature&utm_campaign=dashboard_pro';
-        offerTab = window.open(offerUrl, '_blank', 'noopener,noreferrer');
-      }
-
-      btn.addClass('ppsgenProOfferNoticeBtnLoading');
-      notice.find('.ppsgenProOfferNoticeActionBtn').addClass('ppsgenProOfferNoticeBtnDisabled');
-
-      $.ajax({
-        url: typeof ajaxurl !== 'undefined' ? ajaxurl : ppsgenAjax.url,
-        type: 'POST',
-        dataType: 'json',
-        data: {
-          action: 'proOfferNoticeAction',
-          mod: 'dashboard',
-          plugin: 'ppsgen',
-          nonce_code: ppsgenAjax.nonce,
-          promo_action: action,
-        },
-      })
-        .done(function (response) {
-          if (response && response.success) {
-            if (action !== 'submit' && offerTab) {
-              offerTab.close();
-            }
-            notice.fadeOut(200);
-            $('body').ppsgenShowPopupNotice({
-              status: 'success',
-              msg: (response.data && response.data.message) || '',
-            });
-            return;
-          }
-
-          if (offerTab) {
-            offerTab.close();
-          }
-          $('body').ppsgenShowPopupNotice({
-            status: 'error',
-            msg: (response && response.data && response.data.message) || '',
-          });
-        })
-        .fail(function () {
-          if (offerTab) {
-            offerTab.close();
-          }
-          $('body').ppsgenShowPopupNotice({ status: 'error' });
-        })
-        .always(function () {
-          btn.removeClass('ppsgenProOfferNoticeBtnLoading');
-          notice.find('.ppsgenProOfferNoticeActionBtn').removeClass('ppsgenProOfferNoticeBtnDisabled');
-        });
-    });
-  });
 });
 
 jQuery(document).ready(function () {
@@ -992,8 +976,8 @@ jQuery(document).ready(function ($) {
         '<div class="ppsgenBgAssetOverlayBg"></div>' +
         '<div class="ppsgenBgAssetBox">' +
           '<div class="ppsgenBgAssetHeader">' +
-            '<input type="search" class="ppsgenBgAssetSearch" placeholder="Search images" />' +
-            '<button type="button" class="ppsgenBgAssetClose" aria-label="Close">&times;</button>' +
+            '<input type="search" class="ppsgenBgAssetSearch" placeholder="' + ppsgenT('Search images') + '" />' +
+            '<button type="button" class="ppsgenBgAssetClose" aria-label="' + ppsgenT('Close') + '">&times;</button>' +
           '</div>' +
           '<div class="ppsgenBgAssetGrid"></div>' +
         '</div>' +
@@ -1014,7 +998,7 @@ jQuery(document).ready(function ($) {
     });
 
     if (!filtered.length) {
-      $grid.append('<div class="ppsgenBgAssetEmpty">No images found.</div>');
+      $grid.append('<div class="ppsgenBgAssetEmpty">' + ppsgenT('No images found.') + '</div>');
       return;
     }
 
@@ -1036,7 +1020,7 @@ jQuery(document).ready(function ($) {
   function openBgAssetOverlay($picker) {
     const assets = getBgAssets();
     if (!assets.length) {
-      window.alert('No background images are available.');
+      window.alert(ppsgenT('No background images are available.'));
       return;
     }
     bgAssetTarget = $picker;
@@ -1062,14 +1046,14 @@ jQuery(document).ready(function ($) {
   $(document).on('click', '.ppsgenBgMediaBtn', function () {
     const $picker = $(this).closest('.ppsgenBgImagePicker');
     if (typeof wp === 'undefined' || !wp.media) {
-      window.alert('WordPress Media Library is not available on this page.');
+      window.alert(ppsgenT('WordPress Media Library is not available on this page.'));
       return;
     }
 
     bgMediaFrame = wp.media({
-      title: 'Select background image',
+      title: ppsgenT('Select background image'),
       button: {
-        text: 'Use image',
+        text: ppsgenT('Use image'),
       },
       multiple: false,
       library: {
@@ -1087,6 +1071,26 @@ jQuery(document).ready(function ($) {
 
   $(document).on('click', '.ppsgenBgAssetsBtn', function () {
     openBgAssetOverlay($(this).closest('.ppsgenBgImagePicker'));
+  });
+
+  // CES 2.3.0 picker: × clears the image, "Image URL" shows the path field, an empty tile opens the Media Library
+  $(document).on('click', '.cesImgPickRemove', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    setBgPickerValue($(this).closest('.ppsgenBgImagePicker'), '');
+  });
+  $(document).on('click', '.cesImgPickUrlToggle', function () {
+    const $picker = $(this).closest('.ppsgenBgImagePicker');
+    const $box = $picker.find('.cesImgPickUrl');
+    const open = $box.prop('hidden');
+    $box.prop('hidden', !open);
+    $(this).attr('aria-expanded', open ? 'true' : 'false');
+    if (open) $box.find('.ppsgenBgImageInput').trigger('focus');
+  });
+  $(document).on('click', '.cesImgPickTile', function (e) {
+    const $picker = $(this).closest('.ppsgenBgImagePicker');
+    if ($(e.target).closest('.cesImgPickRemove').length || $picker.hasClass('ppsgenBgImagePickerHasPreview')) return;
+    $picker.find('.ppsgenBgMediaBtn').trigger('click');
   });
 
   $(document).on('click', '.ppsgenBgAssetClose, .ppsgenBgAssetOverlayBg', function () {
@@ -1253,7 +1257,7 @@ jQuery(document).on('change', '.ppsgenUsageToggle', function () {
     .done(function (response) {
       if (response && response.success) {
         $label.toggleClass('ppsgenEditorLiveOn', enabled);
-        $label.find('.ppsgenEditorLiveText').text(enabled ? 'Sharing anonymous counts' : 'Not sharing');
+        $label.find('.ppsgenEditorLiveText').text(enabled ? ppsgenT('Sharing anonymous counts') : ppsgenT('Not sharing'));
       } else {
         $input.prop('checked', !enabled);
       }
@@ -1291,4 +1295,96 @@ jQuery(document).on('change', '.ppsgenMonthlyReportToggle', function () {
 jQuery(document).on('click', '.ppsgenMonthlyReportSample', function (e) {
   e.preventDefault();
   ppsgenMonthlyReport({ sample: 1 });
+});
+
+// CES 2.3.0 smart tags (popup builder › Title / Text): a chip puts its tag at the cursor
+jQuery(document).on('click', '.cesSmartChip', function (e) {
+  e.preventDefault();
+  const tag = this.getAttribute('data-tag') || '';
+  const target = (this.closest('.cesSmartChips') || {}).getAttribute ? this.closest('.cesSmartChips').getAttribute('data-for') : '';
+  const editor = target && window.tinymce ? window.tinymce.get(target) : null;
+  if (editor && !editor.isHidden()) {
+    editor.focus();
+    editor.insertContent(tag);
+    editor.fire('change');
+    return;
+  }
+  const row = this.closest('.ppsgenComponentOption');
+  const field = row ? row.querySelector('input[name="' + target + '"], textarea[name="' + target + '"], textarea#' + target) : null;
+  if (!field) return;
+  const start = typeof field.selectionStart === 'number' ? field.selectionStart : field.value.length;
+  const end = typeof field.selectionEnd === 'number' ? field.selectionEnd : start;
+  field.value = field.value.slice(0, start) + tag + field.value.slice(end);
+  field.focus();
+  try {
+    field.setSelectionRange(start + tag.length, start + tag.length);
+  } catch (err) {}
+  jQuery(field).trigger('input').trigger('change').trigger('keyup');
+});
+
+// CES 2.3.0 secret fields (webhook secret): the eye shows or hides the value
+jQuery(document).on('click', '.cesSecretEye', function (e) {
+  e.preventDefault();
+  const input = this.parentNode.querySelector('input');
+  if (!input) return;
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  this.setAttribute('aria-label', show ? this.getAttribute('data-hide') : this.getAttribute('data-show'));
+  this.setAttribute('aria-pressed', show ? 'true' : 'false');
+  const icon = this.querySelector('.dashicons');
+  if (icon) icon.className = 'dashicons ' + (show ? 'dashicons-hidden' : 'dashicons-visibility');
+});
+
+// CES PRO 2.3.0 popup › Options › Quiz results: "+ Add result" copies a card (empty), × removes one (the last one is
+// emptied instead)
+jQuery(document).on('click', '.cesQrAdd', function (e) {
+  e.preventDefault();
+  const list = this.parentNode.querySelector('.cesQrList');
+  const cards = list ? list.querySelectorAll('.cesQr') : [];
+  if (!cards.length) return;
+  let next = 0;
+  cards.forEach((c) => {
+    next = Math.max(next, parseInt(c.getAttribute('data-index'), 10) + 1 || 0);
+  });
+  const card = cards[cards.length - 1].cloneNode(true);
+  card.setAttribute('data-index', String(next));
+  card.querySelectorAll('input, select').forEach((el) => {
+    el.name = el.name.replace(/\[quiz_results\]\[\d+\]/, '[quiz_results][' + next + ']');
+    if (el.tagName === 'SELECT') el.selectedIndex = 0;
+    else el.value = '';
+  });
+  list.appendChild(card);
+  const first = card.querySelector('input');
+  if (first) first.focus();
+  jQuery(first).trigger('change');
+});
+jQuery(document).on('click', '.cesQrX', function (e) {
+  e.preventDefault();
+  const card = this.closest('.cesQr');
+  const list = card ? card.parentNode : null;
+  if (!card || !list) return;
+  if (list.querySelectorAll('.cesQr').length > 1) {
+    const any = card.querySelector('input');
+    card.remove();
+    jQuery(list.querySelector('input') || any).trigger('change');
+  } else {
+    card.querySelectorAll('input, select').forEach((el) => {
+      if (el.tagName === 'SELECT') el.selectedIndex = 0;
+      else el.value = '';
+    });
+    jQuery(card.querySelector('input')).trigger('change');
+  }
+});
+
+// Quiz results: the row shows up as soon as an answer gets Quiz points; the folded label counts the results
+jQuery(document).on('input change', 'input[name="quiz_score"]', function () {
+  if (String(this.value || '').trim() !== '') jQuery('.cesQuizResults.cesQuizOff').removeClass('cesQuizOff');
+});
+jQuery(document).on('input change click', '.cesQuizResults', function () {
+  const row = this;
+  setTimeout(() => {
+    const n = [...row.querySelectorAll('.cesQr')].filter((c) => [...c.querySelectorAll('.cesQrScore input')].some((i) => String(i.value || '').trim() !== '')).length;
+    const count = row.querySelector('.cesQuizCount');
+    if (count) count.textContent = n > 0 ? ' · ' + n : '';
+  }, 0);
 });

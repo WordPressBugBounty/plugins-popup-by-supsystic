@@ -177,7 +177,7 @@ class ContactTagSubmoduleModelPpsgen extends BaseModelPpsgen
         $res = $wpdb->update("{$wpdb->prefix}ppsgen_contact_tags", $contactTagData, ['id' => $obj_id]);
         if (!empty($res)) {
           $this->setStatus('success');
-          $this->setMessage(esc_html__('Contact Tag is updated.', 'ppsgen'));
+          $this->setMessage(esc_html__('Contact Tag is updated.', 'popup-by-supsystic'));
           return $res;
         }
       } else {
@@ -185,12 +185,12 @@ class ContactTagSubmoduleModelPpsgen extends BaseModelPpsgen
           $res = $wpdb->insert("{$wpdb->prefix}ppsgen_contact_tags", $contactTagData);
           if (!empty($res)) {
             $this->setStatus('success');
-            $this->setMessage(esc_html__('Contact Tag is added.', 'ppsgen'));
+            $this->setMessage(esc_html__('Contact Tag is added.', 'popup-by-supsystic'));
             return $wpdb->insert_id;
           }
         } else {
           $this->setStatus('error');
-          $this->setMessage(esc_html__('Error! Contact Tag Slug is duplicated.', 'ppsgen'));
+          $this->setMessage(esc_html__('Error! Contact Tag Slug is duplicated.', 'popup-by-supsystic'));
           return false;
         }
       }

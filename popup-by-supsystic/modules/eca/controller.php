@@ -6,43 +6,6 @@ if (!defined('ABSPATH')) {
 
 class EcaControllerPpsgen extends BaseControllerPpsgen
 {
-  protected function getChainLimitUpsellBannerHtml(): string
-  {
-    $url = 'https://supsystic.com/plugins/wordpress-popup-plugin/?utm_source=ces_plugin&utm_medium=feature&utm_campaign=email_campaigns_pro';
-    return '
-      <div class="ppsgenProOfferNotice ppsgenProOfferNoticeTab">
-        <div class="ppsgenProOfferNoticeHero">
-          <div class="ppsgenProOfferNoticeEyebrow">' . esc_html__('YOUR FREE AUTOMATION IS RUNNING', 'ppsgen') . '</div>
-          <div class="ppsgenProOfferNoticeBadges">
-            <span class="ppsgenProOfferNoticeBadge">CRM</span>
-            <span class="ppsgenProOfferNoticeBadge">EMAILS</span>
-            <span class="ppsgenProOfferNoticeBadge">FORMS</span>
-            <span class="ppsgenProOfferNoticeBadge">POPUPS</span>
-          </div>
-          <h3 class="ppsgenProOfferNoticeTitle">' . esc_html__('Run a second automation with PRO', 'ppsgen') . '</h3>
-          <p class="ppsgenProOfferNoticeText">' . esc_html__('Free runs 1 fully working automation at a time. Build as many as you like and switch between them, or run them side by side with PRO: a welcome series next to your enquiry follow-up, with advanced logic and premium templates.', 'ppsgen') . '</p>
-          <div class="ppsgenProOfferNoticeCouponLabel">' . esc_html__('YEARLY LICENCE · 1 SITE', 'ppsgen') . '</div>
-          <div class="ppsgenProOfferNoticeCoupon"><span><strong>$99</strong> / year</span></div>
-          <div class="ppsgenProOfferNoticeSubtext">' . esc_html__('$99 stays $99 when you renew · No contact-based pricing · 30-day money-back guarantee', 'ppsgen') . '</div>
-          <div class="ppsgenProOfferNoticeActions">
-            <a class="ppsgenProOfferNoticeBtn ppsgenProOfferNoticeBtnPrimary" href="' . esc_url($url) . '" target="_blank" rel="noopener noreferrer">
-              <span class="dashicons dashicons-cart"></span>
-              ' . esc_html__('Get PRO for $99 a year', 'ppsgen') . '
-            </a>
-          </div>
-        </div>
-        <div class="ppsgenProOfferNoticeFeatures">
-          <div class="ppsgenProOfferNoticeFeaturesTitle">' . esc_html__('Included in PRO', 'ppsgen') . '</div>
-          <ul class="ppsgenProOfferNoticeFeatureList">
-            <li>' . esc_html__('Unlimited automation campaigns and advanced loop logic', 'ppsgen') . '</li>
-            <li>' . esc_html__('Premium forms, popups and email templates', 'ppsgen') . '</li>
-            <li>' . esc_html__('Advanced CRM field types, WooCommerce and WordPress dynamic sources', 'ppsgen') . '</li>
-            <li>' . esc_html__('Email verification, GeoLite targeting and internal API support', 'ppsgen') . '</li>
-          </ul>
-        </div>
-      </div>';
-  }
-
   public function editTemplate()
   {
     check_ajax_referer('ppsgenAjaxNonce', 'nonce_code');
@@ -61,6 +24,9 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
       wp_send_json_error(['message' => $resModelMsg]);
     }
     if ($resModel == 'success') {
+      // version history (CES 2.3.0): what was just saved
+      require_once PPSGEN_PLUGIN_DIR . 'modules/dashboard/versions.php';
+      CesVersionsPpsgen::record('eca', (int) (!empty($obj_id) ? $obj_id : $res), is_array($data) ? $data : []);
       if (!empty($obj_id)) {
         wp_send_json_success(['message' => $resModelMsg]);
       } else {
@@ -81,7 +47,8 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     $this->getView()->setLoadForPreview(true);
     $res = $this->getView()->renderTemplateByData($data);
     if (!empty($res)) {
-      wp_send_json_success(['preview' => $res]);
+      require_once PPSGEN_PLUGIN_DIR . 'modules/dashboard/brandkit.php';
+      wp_send_json_success(['preview' => CesBrandKitPpsgen::fillEmailFooter((string) $res)]);
     }
     wp_send_json_error();
     wp_die();
@@ -99,7 +66,8 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     $this->getView()->setLoadForPreview(true);
     $res = $this->getView()->renderChainPreviewByData($data);
     if (!empty($res)) {
-      wp_send_json_success(['preview' => $res]);
+      require_once PPSGEN_PLUGIN_DIR . 'modules/dashboard/brandkit.php';
+      wp_send_json_success(['preview' => CesBrandKitPpsgen::fillEmailFooter((string) $res)]);
     }
     wp_send_json_error();
     wp_die();
@@ -118,7 +86,7 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     }
     $res = $this->getModel()->updateOptions($data, 'options');
     if (!empty($res)) {
-      wp_send_json_success(['message' => __('Data is updated!', 'ppsgen')]);
+      wp_send_json_success(['message' => __('Data is updated!', 'popup-by-supsystic')]);
     } else {
       wp_send_json_error();
     }
@@ -144,7 +112,7 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     }
     $res = $this->getModel()->updateOptions($data, 'options');
     if (!empty($res)) {
-      wp_send_json_success(['message' => __('Data is updated!', 'ppsgen')]);
+      wp_send_json_success(['message' => __('Data is updated!', 'popup-by-supsystic')]);
     } else {
       wp_send_json_error();
     }
@@ -167,7 +135,7 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     }
     $res = $this->getModel()->updateChainStepsOrder($steps, 'options');
     if (!empty($res)) {
-      wp_send_json_success(['message' => __('Data is updated!', 'ppsgen')]);
+      wp_send_json_success(['message' => __('Data is updated!', 'popup-by-supsystic')]);
     } else {
       wp_send_json_error();
     }
@@ -184,7 +152,7 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     if (!empty($obj)) {
       $res = $this->getModel()->deleteTemplate($obj);
       if (!empty($res)) {
-        wp_send_json_success(['message' => __('Template is Deleted', 'ppsgen')]);
+        wp_send_json_success(['message' => __('Template is Deleted', 'popup-by-supsystic')]);
       }
     }
     wp_send_json_error();
@@ -203,7 +171,7 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
         $res = $this->getModel()->deleteTemplate((int) $obj);
       }
       if (!empty($res)) {
-        wp_send_json_success(['message' => __('Template List is Deleted', 'ppsgen')]);
+        wp_send_json_success(['message' => __('Template List is Deleted', 'popup-by-supsystic')]);
       }
     }
     wp_send_json_error();
@@ -220,7 +188,7 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     if (!empty($obj)) {
       $res = $this->getModel()->deleteFlows($obj);
       if (!empty($res)) {
-        wp_send_json_success(['message' => __('Flow is Deleted', 'ppsgen')]);
+        wp_send_json_success(['message' => __('Flow is Deleted', 'popup-by-supsystic')]);
       }
     }
     wp_send_json_error();
@@ -239,7 +207,7 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
         $res = $this->getModel()->deleteFlows((int) $obj);
       }
       if (!empty($res)) {
-        wp_send_json_success(['message' => __('Flow List is Deleted', 'ppsgen')]);
+        wp_send_json_success(['message' => __('Flow List is Deleted', 'popup-by-supsystic')]);
       }
     }
     wp_send_json_error();
@@ -256,7 +224,7 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     if (!empty($obj)) {
       $res = $this->getModel()->deleteFlowLog($obj);
       if (!empty($res)) {
-        wp_send_json_success(['message' => __('Flow Log is Deleted', 'ppsgen')]);
+        wp_send_json_success(['message' => __('Flow Log is Deleted', 'popup-by-supsystic')]);
       }
     }
     wp_send_json_error();
@@ -271,7 +239,7 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     }
     $res = $this->getModel()->deleteFlowLogAll();
     if ($res === true) {
-      wp_send_json_success(['message' => __('Flows Logs is Deleted', 'ppsgen')]);
+      wp_send_json_success(['message' => __('Flows Logs is Deleted', 'popup-by-supsystic')]);
     }
     wp_send_json_error();
     wp_die();
@@ -289,7 +257,7 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
         $res = $this->getModel()->deleteStepsEvent((int) $obj);
       }
       if (!empty($res)) {
-        wp_send_json_success(['message' => __('Steps Event Log List is Deleted', 'ppsgen')]);
+        wp_send_json_success(['message' => __('Steps Event Log List is Deleted', 'popup-by-supsystic')]);
       }
     }
     wp_send_json_error();
@@ -306,7 +274,7 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     if (!empty($obj)) {
       $res = $this->getModel()->deleteStepsEvent($obj);
       if (!empty($res)) {
-        wp_send_json_success(['message' => __('Steps Event Log is Deleted', 'ppsgen')]);
+        wp_send_json_success(['message' => __('Steps Event Log is Deleted', 'popup-by-supsystic')]);
       }
     }
     wp_send_json_error();
@@ -326,7 +294,7 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
         $res = $this->getModel()->deleteConversion((int) $obj);
       }
       if (!empty($res)) {
-        wp_send_json_success(['message' => __('Conversion List is Deleted', 'ppsgen')]);
+        wp_send_json_success(['message' => __('Conversion List is Deleted', 'popup-by-supsystic')]);
       }
     }
     wp_send_json_error();
@@ -343,7 +311,7 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     if (!empty($obj)) {
       $res = $this->getModel()->deleteConversion($obj);
       if (!empty($res)) {
-        wp_send_json_success(['message' => __('Conversion is Deleted', 'ppsgen')]);
+        wp_send_json_success(['message' => __('Conversion is Deleted', 'popup-by-supsystic')]);
       }
     }
     wp_send_json_error();
@@ -362,7 +330,7 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
         $res = $this->getModel()->deleteFlowLog((int) $obj);
       }
       if (!empty($res)) {
-        wp_send_json_success(['message' => __('Flow Logs List is Deleted', 'ppsgen')]);
+        wp_send_json_success(['message' => __('Flow Logs List is Deleted', 'popup-by-supsystic')]);
       }
     }
     wp_send_json_error();
@@ -380,7 +348,7 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     if (!empty($step_id)) {
       $res = $this->getModel()->deleteStep($step_id);
       if (!empty($res)) {
-        wp_send_json_success(['message' => __('Step is Deleted', 'ppsgen')]);
+        wp_send_json_success(['message' => __('Step is Deleted', 'popup-by-supsystic')]);
       }
     }
     wp_send_json_error();
@@ -393,21 +361,18 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     if (!current_user_can('manage_options')) {
       wp_send_json_error();
     }
-    $canCreateChainStep = $this->getModel()->canCreateChainStep();
-    if (empty($canCreateChainStep)) {
-      wp_send_json_error(['message' => __('<b>FREE Plan limit reached 😔</b> <br> Your plan allows 4 Steps (Emails) in 1 Campaign (Sequence) only. <br> Upgrade your plan to create UNLIMITED email steps, sequences and unlock full access. 🚀', 'ppsgen')]);
-    }
     $chain_id = $this->getFrame()->core('request')->getVar('chain_id', 'post');
     ppsgen_reject_locked_pro_item('eca_chain', $chain_id);
     if ($this->getModel()->isNewsletter($chain_id) && !empty($this->getModel()->getChainStep($chain_id))) {
-      wp_send_json_error(['message' => __('A newsletter is a single email. Create an automation for a sequence of emails.', 'ppsgen')]);
+      wp_send_json_error(['message' => __('A newsletter is a single email. Create an automation for a sequence of emails.', 'popup-by-supsystic')]);
     }
-    $step_name = $this->getFrame()->core('request')->getVar('step_name', 'post');
-    $step_name = !empty($step_name) ? $step_name : __('Step Name', 'ppsgen');
+    // CES 2.3.0: no name prompt — a new step is "Email 3" (its type and number); renamed later in Step Name
+    $step_name = trim(sanitize_text_field((string) $this->getFrame()->core('request')->getVar('step_name', 'post')));
+    $step_name = $step_name !== '' ? $step_name : $this->getModel()->newChainStepName((int) $chain_id);
     if (!empty($chain_id)) {
       $res = $this->getModel()->addNewChainStep($chain_id, $step_name);
       if (!empty($res)) {
-        wp_send_json_success(['message' => __('Step is Created', 'ppsgen'), 'step_id' => $res]);
+        wp_send_json_success(['message' => __('Step is Created', 'popup-by-supsystic'), 'step_id' => $res, 'name' => $step_name]);
       }
     }
     wp_send_json_error();
@@ -443,14 +408,17 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     check_ajax_referer('ppsgenAjaxNonceUnsubscribe', 'nonce_code');
     $data = $this->getFrame()->core('request')->getVar('data', 'post');
     if (empty($data['hash']) || empty($data['unsubscribe'])) {
-      wp_send_json_error(['message' => __('Invalid request', 'ppsgen')]);
+      wp_send_json_error(['message' => __('Invalid request', 'popup-by-supsystic')]);
     }
     $decodedHash = $this->getModel()->parseUnsubscribeHash($data['hash']);
     if ($decodedHash === false) {
-      wp_send_json_error(['message' => __('Invalid Hash', 'ppsgen')]);
+      wp_send_json_error(['message' => __('Invalid Hash', 'popup-by-supsystic')]);
     }
-    $this->getModel()->unsubscribeContact($decodedHash['contact_id'], $decodedHash['chain_id'], $decodedHash['step_id'] ?? 0);
-    wp_send_json_success(['message' => __('You have been successfully unsubscribed!', 'ppsgen')]);
+    if (!$this->getModel()->unsubscribeContact($decodedHash['contact_id'], $decodedHash['chain_id'], $decodedHash['step_id'] ?? 0)) {
+      // Nothing to record (the flow was deleted): never say it worked when it did not
+      wp_send_json_error(['message' => __('This unsubscribe link is no longer valid.', 'popup-by-supsystic')]);
+    }
+    wp_send_json_success(['message' => __('You have been successfully unsubscribed!', 'popup-by-supsystic')]);
   }
 
   public function saveChainStepOptions()
@@ -463,6 +431,10 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     ppsgen_reject_locked_pro_item('eca_chain', $this->getModel()->getChainIdByStepId($step_id));
     $data = $this->getFrame()->core('helper')->prepareRequestPayloadData();
     $model = $this->getModel();
+    // CES 2.4.0: without PRO, the PRO-only step rules keep what is saved (the same check as the editor's)
+    if (isset($data['chain']['step_options']) && is_array($data['chain']['step_options'])) {
+      $data['chain']['step_options'] = $model->keepProOnlyValues('step', (int) $step_id, $data['chain']['step_options']);
+    }
     $res = $model->saveChainStepOptions($step_id, $data);
     $resModel = $model->getStatus();
     $resModelMsg = $model->getMessage();
@@ -474,6 +446,59 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     }
     wp_send_json_error();
     wp_die();
+  }
+
+  /** CES 2.3.0 automation list switch: the same Free rule as saving the automation with "active" on */
+  public function setChainActive()
+  {
+    check_ajax_referer('ppsgenAjaxNonce', 'nonce_code');
+    if (!current_user_can('manage_options')) {
+      wp_send_json_error();
+    }
+    $request = $this->getFrame()->core('request');
+    $chainId = (int) $request->getVar('obj', 'post');
+    $active = (int) $request->getVar('active', 'post') ? 1 : 0;
+    $model = $this->getModel();
+    if ($active) {
+      $conflict = $model->getAutomationConflict($chainId);
+      if (!empty($conflict)) {
+        if (function_exists('ppsgen_track_gateway')) {
+          ppsgen_track_gateway('second_automation');
+        }
+        wp_send_json_error(['message' => sprintf(ppsgen_automation_limit_text('conflict_save'), $conflict['name']), 'conflict' => $conflict]);
+      }
+    }
+    ppsgen_save_locked_pro_item_status('eca_chain', $chainId, (string) $active);
+    if (!$chainId || !$model->setChainActive($chainId, $active)) {
+      wp_send_json_error(['message' => __('The automation was not found.', 'popup-by-supsystic')]);
+    }
+    wp_send_json_success(['message' => $active ? __('Automation is running.', 'popup-by-supsystic') : __('Automation is off.', 'popup-by-supsystic')]);
+  }
+
+  // CES 2.3.0 Entry panel: "N contacts match now" for the saved rules or the unsaved values of the panel
+  // (preview=1 also returns the first 20 of them for "See who")
+  public function countEntryAudience()
+  {
+    check_ajax_referer('ppsgenAjaxNonce', 'nonce_code');
+    if (!current_user_can('manage_options')) {
+      wp_send_json_error();
+    }
+    $request = $this->getFrame()->core('request');
+    $chainId = (int) $request->getVar('chain_id', 'post');
+    if ($chainId <= 0) {
+      wp_send_json_error(['message' => __('The automation was not found.', 'popup-by-supsystic')]);
+    }
+    // The rules apply as the active model applies them (PRO adds "verified only", field conditions and exit rules)
+    $module = $this->getFrame()->getModule('ecaExt') ?: $this->getFrame()->getModule('eca');
+    $model = $module->getModel();
+    // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cleaned by normalizeEntrySettings()
+    $posted = isset($_POST['data']['chain']['options']) && is_array($_POST['data']['chain']['options']) ? wp_unslash($_POST['data']['chain']['options']) : null;
+    $counts = $model->countEntryAudience($chainId, $posted);
+    if (!empty($request->getVar('preview', 'post'))) {
+      $counts['people'] = $model->getEntryAudiencePreview($chainId, $posted, 20);
+    }
+    $counts['contacts_url'] = admin_url('admin.php?page=ppsgen&tab=contact_list&eca_entry=' . $chainId);
+    wp_send_json_success($counts);
   }
 
   public function saveChainOptions()
@@ -499,6 +524,10 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
       }
     }
     ppsgen_save_locked_pro_item_status('eca_chain', $chain_id, $data['chain']['options']['active'] ?? null);
+    // CES 2.4.0: without PRO, the PRO-only automation rules keep what is saved (the same check as the editor's)
+    if (isset($data['chain']['options']) && is_array($data['chain']['options'])) {
+      $data['chain']['options'] = $model->keepProOnlyValues('chain', (int) $chain_id, $data['chain']['options']);
+    }
     $res = $model->saveChainOptions($chain_id, $data);
     $resModel = $model->getStatus();
     $resModelMsg = $model->getMessage();
@@ -541,6 +570,26 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     wp_die();
   }
 
+  /** B217: the people of one email step by state (the step's Contacts tab) */
+  public function getChainStepContacts()
+  {
+    check_ajax_referer('ppsgenAjaxNonce', 'nonce_code');
+    if (!current_user_can('manage_options')) {
+      wp_send_json_error();
+    }
+    $request = $this->getFrame()->core('request');
+    $stepId = (int) $request->getVar('step_id', 'post');
+    $state = sanitize_key((string) $request->getVar('state', 'post'));
+    $search = sanitize_text_field((string) $request->getVar('search', 'post'));
+    $page = max(1, (int) $request->getVar('page', 'post'));
+    require_once PPSGEN_PLUGIN_DIR . 'modules/eca/stepcontacts.php';
+    $res = $stepId > 0 ? CesStepContactsPpsgen::get($stepId, $state, mb_substr($search, 0, 100), $page) : [];
+    if (!$res) {
+      wp_send_json_error();
+    }
+    wp_send_json_success($res);
+  }
+
   public function resetChainStepLogs()
   {
     check_ajax_referer('ppsgenAjaxNonce', 'nonce_code');
@@ -553,9 +602,9 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     }
     $res = $this->getModel()->resetChainStepLogs($step_id);
     if ($res !== false) {
-      wp_send_json_success(['message' => __('Step logs reset successfully.', 'ppsgen')]);
+      wp_send_json_success(['message' => __('Step logs reset successfully.', 'popup-by-supsystic')]);
     }
-    wp_send_json_error(['message' => __('Failed to reset step logs.', 'ppsgen')]);
+    wp_send_json_error(['message' => __('Failed to reset step logs.', 'popup-by-supsystic')]);
     wp_die();
   }
 
@@ -571,9 +620,9 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     }
     $res = $this->getModel()->resetChainStepEvents($step_id);
     if ($res !== false) {
-      wp_send_json_success(['message' => __('Step events reset successfully.', 'ppsgen')]);
+      wp_send_json_success(['message' => __('Step events reset successfully.', 'popup-by-supsystic')]);
     }
-    wp_send_json_error(['message' => __('Failed to reset step events.', 'ppsgen')]);
+    wp_send_json_error(['message' => __('Failed to reset step events.', 'popup-by-supsystic')]);
     wp_die();
   }
 
@@ -589,9 +638,9 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     }
     $res = $this->getModel()->resetChainLogs($chain_id);
     if ($res !== false) {
-      wp_send_json_success(['message' => __('Campaign logs reset successfully.', 'ppsgen')]);
+      wp_send_json_success(['message' => __('Campaign logs reset successfully.', 'popup-by-supsystic')]);
     }
-    wp_send_json_error(['message' => __('Failed to reset campaign logs.', 'ppsgen')]);
+    wp_send_json_error(['message' => __('Failed to reset campaign logs.', 'popup-by-supsystic')]);
     wp_die();
   }
 
@@ -607,9 +656,9 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     }
     $res = $this->getModel()->resetChainEvents($chain_id);
     if ($res !== false) {
-      wp_send_json_success(['message' => __('Campaign events reset successfully.', 'ppsgen')]);
+      wp_send_json_success(['message' => __('Campaign events reset successfully.', 'popup-by-supsystic')]);
     }
-    wp_send_json_error(['message' => __('Failed to reset campaign events.', 'ppsgen')]);
+    wp_send_json_error(['message' => __('Failed to reset campaign events.', 'popup-by-supsystic')]);
     wp_die();
   }
 
@@ -621,13 +670,13 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     }
     $flow_id = (int) $this->getFrame()->core('request')->getVar('flow_id', 'post');
     if (empty($flow_id)) {
-      wp_send_json_error(['message' => __('Invalid flow.', 'ppsgen')]);
+      wp_send_json_error(['message' => __('Invalid flow.', 'popup-by-supsystic')]);
     }
     $res = $this->getModel()->exitFlowById($flow_id);
     if ($res) {
-      wp_send_json_success(['message' => __('Contact flow exited successfully.', 'ppsgen')]);
+      wp_send_json_success(['message' => __('Contact flow exited successfully.', 'popup-by-supsystic')]);
     }
-    wp_send_json_error(['message' => __('Unable to exit this flow.', 'ppsgen')]);
+    wp_send_json_error(['message' => __('Unable to exit this flow.', 'popup-by-supsystic')]);
   }
 
   public function unsubscribeChainContactFlow()
@@ -638,13 +687,13 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     }
     $flow_id = (int) $this->getFrame()->core('request')->getVar('flow_id', 'post');
     if (empty($flow_id)) {
-      wp_send_json_error(['message' => __('Invalid flow.', 'ppsgen')]);
+      wp_send_json_error(['message' => __('Invalid flow.', 'popup-by-supsystic')]);
     }
     $res = $this->getModel()->unsubscribeFlowById($flow_id);
     if ($res) {
-      wp_send_json_success(['message' => __('Contact unsubscribed from flow successfully.', 'ppsgen')]);
+      wp_send_json_success(['message' => __('Contact unsubscribed from flow successfully.', 'popup-by-supsystic')]);
     }
-    wp_send_json_error(['message' => __('Unable to unsubscribe this flow.', 'ppsgen')]);
+    wp_send_json_error(['message' => __('Unable to unsubscribe this flow.', 'popup-by-supsystic')]);
   }
 
   public function deleteChainContactFlow()
@@ -655,13 +704,13 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     }
     $flow_id = (int) $this->getFrame()->core('request')->getVar('flow_id', 'post');
     if (empty($flow_id)) {
-      wp_send_json_error(['message' => __('Invalid flow.', 'ppsgen')]);
+      wp_send_json_error(['message' => __('Invalid flow.', 'popup-by-supsystic')]);
     }
     $res = $this->getModel()->deleteFlowByIdWithLog($flow_id);
     if ($res) {
-      wp_send_json_success(['message' => __('Contact flow deleted successfully.', 'ppsgen')]);
+      wp_send_json_success(['message' => __('Contact flow deleted successfully.', 'popup-by-supsystic')]);
     }
-    wp_send_json_error(['message' => __('Unable to delete this flow.', 'ppsgen')]);
+    wp_send_json_error(['message' => __('Unable to delete this flow.', 'popup-by-supsystic')]);
   }
 
   public function createChain()
@@ -670,18 +719,13 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     if (!current_user_can('manage_options')) {
       wp_send_json_error();
     }
-    $canCreateChain = $this->getModel()->canCreateChain();
-    if (empty($canCreateChain)) {
-      wp_send_json_error([
-        'message' => __('Free runs 1 automation at a time. PRO runs as many as you need.', 'ppsgen'),
-        'banner_html' => $this->getChainLimitUpsellBannerHtml(),
-      ]);
-    }
-    $chain_name = $this->getFrame()->core('request')->getVar('chain_name', 'post');
+    // CES 2.3.0: no name prompt — "Automation — <today>" (renamed later in the editor); a taken name gets " (2)"
+    $chain_name = trim(sanitize_text_field((string) $this->getFrame()->core('request')->getVar('chain_name', 'post')));
+    $chain_name = $this->getModel()->uniqueChainName($chain_name !== '' ? $chain_name : ppsgen_dated_name(__('Automation — %s', 'popup-by-supsystic')));
     if (!empty($chain_name)) {
       $res = $this->getModel()->createChain($chain_name);
       if (!empty($res)) {
-        wp_send_json_success(['message' => __('Campaign is Created', 'ppsgen'), 'obj_id' => $res]);
+        wp_send_json_success(['message' => __('Campaign is Created', 'popup-by-supsystic'), 'obj_id' => $res]);
       }
     }
     wp_send_json_error();
@@ -699,7 +743,7 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
         $res = $this->getModel()->deleteChain((int) $obj);
       }
       if (!empty($res)) {
-        wp_send_json_success(['message' => __('Campaign List is Deleted', 'ppsgen')]);
+        wp_send_json_success(['message' => __('Campaign List is Deleted', 'popup-by-supsystic')]);
       }
     }
     wp_send_json_error();
@@ -715,7 +759,7 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     if (!empty($obj)) {
       $res = $this->getModel()->deleteChain($obj);
       if (!empty($res)) {
-      wp_send_json_success(['message' => __('Campaign is Deleted', 'ppsgen')]);
+      wp_send_json_success(['message' => __('Campaign is Deleted', 'popup-by-supsystic')]);
       }
     }
     wp_send_json_error();
@@ -834,7 +878,7 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
       wp_send_json_error();
     }
     if (empty($this->getFrame()->getModule('dashboard')->getModel()->getBounceMailConfigs())) {
-      wp_send_json_error(['message' => __('Bounce email processing requires a mail config that can read the mailbox. PHP mail() does not support bounce tracking.', 'ppsgen')]);
+      wp_send_json_error(['message' => __('Bounce email processing requires a mail config that can read the mailbox. PHP mail() does not support bounce tracking.', 'popup-by-supsystic')]);
     }
     $res = $this->getModel()->deleteUndeliveredEmails();
     if (!empty($res['error'])) {
@@ -877,7 +921,7 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     }
     $chainId = (int) $this->getFrame()->core('request')->getVar('chain_id', 'post');
     if ($chainId <= 0 || !$this->getModel()->isNewsletter($chainId)) {
-      wp_send_json_error(['message' => __('Newsletter not found.', 'ppsgen')]);
+      wp_send_json_error(['message' => __('Newsletter not found.', 'popup-by-supsystic')]);
     }
     // A frozen PRO newsletter can still be sent, scheduled and tested; only changing it needs a renewal
     return $chainId;
@@ -888,7 +932,7 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     if (!empty($result['ok'])) {
       wp_send_json_success(['message' => $result['message'] ?? '']);
     }
-    wp_send_json_error(['message' => $result['message'] ?? __('An error occurred.', 'ppsgen')]);
+    wp_send_json_error(['message' => $result['message'] ?? __('An error occurred.', 'popup-by-supsystic')]);
   }
 
   // Newsletters never count toward the Free automation limit
@@ -898,12 +942,14 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     if (!current_user_can('manage_options')) {
       wp_send_json_error();
     }
-    $name = sanitize_text_field((string) $this->getFrame()->core('request')->getVar('chain_name', 'post'));
+    // CES 2.3.0: no name prompt — "Newsletter — <today>" (renamed later in the editor); a taken name gets " (2)"
+    $name = trim(sanitize_text_field((string) $this->getFrame()->core('request')->getVar('chain_name', 'post')));
+    $name = $this->getModel()->uniqueChainName($name !== '' ? $name : ppsgen_dated_name(__('Newsletter — %s', 'popup-by-supsystic')));
     $chainId = $this->getModel()->createNewsletter($name);
     if (empty($chainId)) {
-      wp_send_json_error(['message' => __('The newsletter could not be created.', 'ppsgen')]);
+      wp_send_json_error(['message' => __('The newsletter could not be created.', 'popup-by-supsystic')]);
     }
-    wp_send_json_success(['message' => __('Newsletter is created', 'ppsgen'), 'obj_id' => $chainId]);
+    wp_send_json_success(['message' => __('Newsletter is created', 'popup-by-supsystic'), 'obj_id' => $chainId]);
   }
 
   public function sendNewsletterNow()
@@ -919,7 +965,7 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     // datetime-local value in the site's timezone
     $date = \DateTimeImmutable::createFromFormat('Y-m-d\TH:i', $sendAt, wp_timezone());
     if (!$date) {
-      wp_send_json_error(['message' => __('Pick a date and time.', 'ppsgen')]);
+      wp_send_json_error(['message' => __('Pick a date and time.', 'popup-by-supsystic')]);
     }
     $timestamp = strtotime($date->format('Y-m-d H:i:s'));
     $this->sendNewsletterResult($this->getModel()->scheduleNewsletter($chainId, (int) $timestamp));
@@ -941,7 +987,7 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
     $dashboardModel = $this->getFrame()->getModule('dashboard')->getModel();
     $frozen = function_exists('ppsgen_is_pro_license_frozen') && ppsgen_is_pro_license_frozen();
     if (!$dashboardModel->isProAddonActive() || $frozen) {
-      wp_send_json_error(['message' => __('Tagging people who click is a PRO feature.', 'ppsgen')]);
+      wp_send_json_error(['message' => __('Tagging people who click is a PRO feature.', 'popup-by-supsystic')]);
     }
     $this->sendNewsletterResult($this->getModel()->setNewsletterClickTag($chainId, (string) $this->getFrame()->core('request')->getVar('tag', 'post')));
   }

@@ -6,8 +6,19 @@ if (!defined('ABSPATH')) {
 
 class EcaModelPpsgen extends BaseModelPpsgen
 {
+  /** An email the mail server refuses this many times is dropped (logged in the automation log) */
+  const QUEUE_MAX_ATTEMPTS = 20;
+
   private $redirectUrl = null;
   private $ecaFlowCronLockValue = '';
+  /** CES 2.3.0: true while a purchase event (commerce.php) lets a contact into an automation that starts on it */
+  public $eventEntry = false;
+
+  /** An automation that starts on a purchase event is entered only by that event, never by the tag / list rules alone */
+  public function startsOnEvent($settings, string $logic): bool
+  {
+    return $logic === 'entry' && empty($this->eventEntry) && is_array($settings) && !empty($settings['entry_event']);
+  }
 
   public function updateOptions($data, $group = '')
   {
@@ -139,7 +150,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
         `step_id` BIGINT(20) UNSIGNED NOT NULL,
         `flow_id` BIGINT(20) UNSIGNED NOT NULL,
         `run_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        `status` ENUM('success', 'skipped', 'error', 'entry', 'exit', 'condition_false', 'unsubscribed') NOT NULL DEFAULT 'success',
+        `status` ENUM('success', 'skipped', 'error', 'entry', 'exit', 'condition_false', 'unsubscribed', 'success_finished', 'waiting') NOT NULL DEFAULT 'success',
         `message` TEXT NULL,
         PRIMARY KEY (`id`),
         KEY `contact_id` (`contact_id`),
@@ -277,6 +288,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
   {
     $migrated = parent::maybeMigrate();
     $migratedSuspiciousColumn = $this->maybeMigrateStepEventsSuspiciousColumn();
+    $migratedSuspiciousColumn = $this->maybeMigrateFlowLogsStatus() || $migratedSuspiciousColumn;
     $migratedConversionsTable = false;
     if (!$this->getFrame()->core('installer')->exist('ppsgen_eca_conversions')) {
       $this->installTables();
@@ -287,6 +299,29 @@ class EcaModelPpsgen extends BaseModelPpsgen
       return true;
     }
     return $migrated || $migratedSuspiciousColumn || $migratedConversionsTable;
+  }
+
+  /**
+   * CES 2.3.0: the flow log status knows 'success_finished' (written since 2.x, kept empty by the column until now)
+   * and 'waiting' (a step waiting for a date field). Once per site; the empty rows become 'success_finished'.
+   */
+  protected function maybeMigrateFlowLogsStatus(): bool
+  {
+    global $wpdb;
+    if (get_option('ppsgen_eca_flow_logs_status') === '2' || !$this->getFrame()->core('installer')->exist('ppsgen_eca_flow_logs')) {
+      return false;
+    }
+    $tableName = $wpdb->prefix . 'ppsgen_eca_flow_logs';
+    $type = (string) $wpdb->get_var($wpdb->prepare("SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = 'status'", $tableName));
+    if ($type !== '' && strpos($type, "'waiting'") === false) {
+      $altered = $wpdb->query("ALTER TABLE {$tableName} MODIFY `status` ENUM('success', 'skipped', 'error', 'entry', 'exit', 'condition_false', 'unsubscribed', 'success_finished', 'waiting') NOT NULL DEFAULT 'success'");
+      if ($altered === false) {
+        return false;
+      }
+      $wpdb->query("UPDATE {$tableName} SET `status` = 'success_finished' WHERE `status` = ''");
+    }
+    update_option('ppsgen_eca_flow_logs_status', '2', true);
+    return true;
   }
 
   protected function maybeMigrateStepEventsSuspiciousColumn(): bool
@@ -519,6 +554,29 @@ class EcaModelPpsgen extends BaseModelPpsgen
     ];
   }
 
+  /**
+   * CES 2.3.0 Stats cards: how many people an automation or newsletter reached and how many of them opened / clicked
+   * (distinct contacts; opens and clicks flagged as suspicious, e.g. by mail scanners, are left out).
+   */
+  public function getChainEngagement(int $chainId): array
+  {
+    global $wpdb;
+    $out = ['reached' => 0, 'opened' => 0, 'clicked' => 0];
+    if ($chainId <= 0) {
+      return $out;
+    }
+    $out['reached'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(DISTINCT contact_id) FROM {$wpdb->prefix}ppsgen_eca_flow_logs WHERE chain_id = %d AND status = 'success'", $chainId));
+    $row = $wpdb->get_row($wpdb->prepare(
+      "SELECT COUNT(DISTINCT CASE WHEN event_type = 'open' AND is_suspicious = 0 THEN contact_id END) AS opened,
+              COUNT(DISTINCT CASE WHEN event_type = 'click' AND is_suspicious = 0 THEN contact_id END) AS clicked
+      FROM {$wpdb->prefix}ppsgen_eca_step_events WHERE chain_id = %d",
+      $chainId
+    ), ARRAY_A);
+    $out['opened'] = (int) ($row['opened'] ?? 0);
+    $out['clicked'] = (int) ($row['clicked'] ?? 0);
+    return $out;
+  }
+
   public function getChainStats($chainId): array
   {
     global $wpdb;
@@ -562,10 +620,17 @@ class EcaModelPpsgen extends BaseModelPpsgen
       'suspicious_event_click' => (int) ($eventStats['suspicious_event_click'] ?? 0),
       'live_event_click' => (int) ($eventStats['live_event_click'] ?? 0),
     ];
+    // B220 list counters: people who got an email, and of them who opened / clicked (suspicious left out)
+    $eng = $this->getChainEngagement($chainId);
+    $stats['reached'] = (int) $eng['reached'];
+    $stats['opened_live'] = (int) $eng['opened'];
+    $stats['clicked_live'] = (int) $eng['clicked'];
 
     return array_merge($stats, $this->getPaidConversionStats('chain_id', $chainId));
   }
 
+  // Money taken: paid and completed (a WooCommerce order moves from paid to completed and stays revenue); refunded,
+  // cancelled, failed and pending do not count (CES 2.3.0: completed rows saved before count too)
   protected function getPaidConversionStats(string $scopeColumn, int $scopeId): array
   {
     global $wpdb;
@@ -589,7 +654,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
         COUNT(DISTINCT CASE WHEN contact_id > 0 THEN contact_id ELSE NULL END) AS contacts,
         COUNT(DISTINCT NULLIF(conversion_email, '')) AS emails
       FROM {$wpdb->prefix}ppsgen_eca_conversions
-      WHERE {$scopeColumn} = %d AND status = 'paid'",
+      WHERE {$scopeColumn} = %d AND status IN ('paid', 'completed')",
       $scopeId,
     ), ARRAY_A);
     if (empty($totalRow) || empty($totalRow['total'])) {
@@ -599,7 +664,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
     $valueRows = $wpdb->get_results($wpdb->prepare(
       "SELECT currency, COALESCE(SUM(value), 0) AS total_value
       FROM {$wpdb->prefix}ppsgen_eca_conversions
-      WHERE {$scopeColumn} = %d AND status = 'paid'
+      WHERE {$scopeColumn} = %d AND status IN ('paid', 'completed')
       GROUP BY currency
       ORDER BY currency ASC",
       $scopeId,
@@ -1230,6 +1295,9 @@ class EcaModelPpsgen extends BaseModelPpsgen
       'filters' => [],
     ];
     $args = wp_parse_args($args, $defaults);
+    // CES 2.3.0 (B207): which sales the list shows: brought by CES (default), "Email Recent Send" or all orders
+    $view = in_array((string) ($args['filters']['view'] ?? ''), ['ces', 'recent', 'all'], true) ? (string) $args['filters']['view'] : 'ces';
+    $args['filters']['view'] = $view;
     [$whereSql, $params] = $this->buildConversionsWhereSql($args['filters']);
     $allowedOrderFields = $defaults['columns'];
     $orderBy = in_array($args['order_by'], $allowedOrderFields, true) ? $args['order_by'] : 'converted_at';
@@ -1253,12 +1321,26 @@ class EcaModelPpsgen extends BaseModelPpsgen
     $countSql = "SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_eca_conversions WHERE $whereSql";
     $total = !empty($params) ? $wpdb->get_var($wpdb->prepare($countSql, ...$params)) : $wpdb->get_var($countSql);
 
+    // B205: money taken only: refunded, cancelled, failed (and pending) orders are listed but not counted
+    $money = "status IN ('paid', 'completed')";
     $totalsSql = "
       SELECT COUNT(*) AS conversions_total, COALESCE(SUM(value), 0) AS value_total
       FROM {$wpdb->prefix}ppsgen_eca_conversions
-      WHERE $whereSql
+      WHERE $whereSql AND $money
     ";
     $totals = !empty($params) ? $wpdb->get_row($wpdb->prepare($totalsSql, ...$params), ARRAY_A) : $wpdb->get_row($totalsSql, ARRAY_A);
+    // B207: "Revenue from CES: X of Y": the same filters without the view
+    $baseFilters = $args['filters'];
+    $baseFilters['view'] = 'all';
+    [$baseWhere, $baseParams] = $this->buildConversionsWhereSql($baseFilters);
+    $ces = $this->conversionBroughtByCesSql();
+    $shareSql = "
+      SELECT COALESCE(SUM(value), 0) AS all_value, COALESCE(SUM(CASE WHEN $ces THEN value ELSE 0 END), 0) AS ces_value,
+        COUNT(DISTINCT NULLIF(currency, '')) AS currencies, MAX(currency) AS currency
+      FROM {$wpdb->prefix}ppsgen_eca_conversions
+      WHERE $baseWhere AND $money
+    ";
+    $share = !empty($baseParams) ? $wpdb->get_row($wpdb->prepare($shareSql, ...$baseParams), ARRAY_A) : $wpdb->get_row($shareSql, ARRAY_A);
     // phpcs:enable
 
     return [
@@ -1267,8 +1349,32 @@ class EcaModelPpsgen extends BaseModelPpsgen
       'summary' => [
         'conversions_total' => (int) ($totals['conversions_total'] ?? 0),
         'value_total' => (float) ($totals['value_total'] ?? 0),
+        'view' => $view,
+        'ces_value' => (float) ($share['ces_value'] ?? 0),
+        'all_value' => (float) ($share['all_value'] ?? 0),
+        // one currency: shown with the sums; several: plain sums
+        'currency' => (int) ($share['currencies'] ?? 0) === 1 ? strtoupper((string) ($share['currency'] ?? '')) : '',
       ],
     ];
+  }
+
+  /**
+   * CES 2.3.0 (B207): a sale CES brought: the buyer clicked an email (the browser token, or the last click within the
+   * attribution window; a click flagged as suspicious does not count), was credited by hand to an email, or sent a
+   * form or popup in the 30 days before the order. Worked out from the stored rows: nothing is written.
+   */
+  public function conversionBroughtByCesSql(): string
+  {
+    global $wpdb;
+    $t = $wpdb->prefix . 'ppsgen_eca_conversions';
+    $byEmail = "{$t}.attribution_method IN ('browser_token', 'email_last_click', 'manual')";
+    $subs = $wpdb->prefix . 'ppsgen_form_submits';
+    $byForm = '0';
+    if ($this->getFrame()->core('installer')->exist('ppsgen_form_submits') && $wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM {$subs} LIKE %s", 'contact_id'))) {
+      $days = class_exists('CesRevenuePpsgen') ? (int) CesRevenuePpsgen::WINDOW_DAYS : 30;
+      $byForm = "({$t}.contact_id > 0 AND EXISTS (SELECT 1 FROM {$subs} s WHERE s.contact_id = {$t}.contact_id AND s.created_date <= {$t}.converted_at AND s.created_date >= DATE_SUB({$t}.converted_at, INTERVAL {$days} DAY)))";
+    }
+    return "({$byEmail} OR {$byForm})";
   }
 
   protected function buildConversionsWhereSql(array $filters): array
@@ -1326,6 +1432,14 @@ class EcaModelPpsgen extends BaseModelPpsgen
       $whereParts[] = 'converted_at <= %s';
       $params[] = $filters['converted_to'] . ' 23:59:59';
     }
+    // B207: the view (no view = every row, as before)
+    $view = (string) ($filters['view'] ?? 'all');
+    if ($view === 'ces') {
+      $whereParts[] = $this->conversionBroughtByCesSql();
+    } elseif ($view === 'recent') {
+      // got an email shortly before buying but did not click it (or only a scanner did): CES possibly helped
+      $whereParts[] = "attribution_method IN ('email_recent_send', 'email_last_click_suspicious') AND NOT " . $this->conversionBroughtByCesSql();
+    }
     return [implode(' AND ', $whereParts), $params];
   }
 
@@ -1381,20 +1495,20 @@ class EcaModelPpsgen extends BaseModelPpsgen
     $chain_id = (int) $chain_id;
     if (empty($chain_id)) {
       $this->setStatus('error');
-      $this->setMessage(__('Campaign ID is invalid.', 'ppsgen'));
+      $this->setMessage(__('Campaign ID is invalid.', 'popup-by-supsystic'));
       return false;
     }
 
     $chain = $this->getChainById($chain_id);
     if (empty($chain)) {
       $this->setStatus('error');
-      $this->setMessage(__('Campaign was not found.', 'ppsgen'));
+      $this->setMessage(__('Campaign was not found.', 'popup-by-supsystic'));
       return false;
     }
 
     $now = current_time('mysql');
     $chain_data = [
-      'name' => (!empty($chain['name']) ? $chain['name'] : __('Campaign', 'ppsgen')) . ' Copy',
+      'name' => (!empty($chain['name']) ? $chain['name'] : __('Campaign', 'popup-by-supsystic')) . ' Copy',
       'template_id' => $chain['template_id'] ?? 1,
       'settings' => $chain['settings'] ?? null,
       'active' => $chain['active'] ?? 0,
@@ -1415,7 +1529,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
     $new_chain_id = (int) $wpdb->insert_id;
     if (empty($inserted) || empty($new_chain_id)) {
       $this->setStatus('error');
-      $this->setMessage(__('Error! Campaign is not duplicated.', 'ppsgen'));
+      $this->setMessage(__('Error! Campaign is not duplicated.', 'popup-by-supsystic'));
       return false;
     }
 
@@ -1427,7 +1541,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
         $step_data = [
           'chain_id' => $new_chain_id,
           'step_order' => $step['step_order'] ?? 0,
-          'name' => $step['name'] ?? __('Step', 'ppsgen'),
+          'name' => $step['name'] ?? __('Step', 'popup-by-supsystic'),
           'settings' => $step['settings'] ?? null,
           'html' => $step['html'] ?? null,
           'active' => $step['active'] ?? 0,
@@ -1482,7 +1596,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
       $this->markNewsletter((int) $new_chain_id);
     }
     $this->setStatus('success');
-    $this->setMessage(__('Campaign is duplicated.', 'ppsgen'));
+    $this->setMessage(__('Campaign is duplicated.', 'popup-by-supsystic'));
     return $new_chain_id;
   }
 
@@ -1646,7 +1760,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
         continue;
       }
       $campaignName = trim((string) ($row['name'] ?? ''));
-      $options[$campaignId] = $campaignName !== '' ? $campaignName : sprintf(__('Campaign #%d', 'ppsgen'), $campaignId);
+      $options[$campaignId] = $campaignName !== '' ? $campaignName : sprintf(__('Campaign #%d', 'popup-by-supsystic'), $campaignId);
     }
     return $options;
   }
@@ -1782,6 +1896,10 @@ class EcaModelPpsgen extends BaseModelPpsgen
     $stats['click_live_total'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_eca_step_events WHERE step_id = %d AND event_type = 'click' AND is_suspicious = 0", $step_id));
     $stats['click_unique'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(DISTINCT contact_id) FROM {$wpdb->prefix}ppsgen_eca_step_events WHERE step_id = %d AND event_type = 'click'", $step_id));
     $stats['engaged_contacts'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(DISTINCT contact_id) FROM {$wpdb->prefix}ppsgen_eca_step_events WHERE step_id = %d", $step_id));
+    // B220 step card: distinct people who opened / clicked, suspicious opens and clicks (mail scanners) left out
+    $live = $wpdb->get_row($wpdb->prepare("SELECT COUNT(DISTINCT CASE WHEN event_type = 'open' AND is_suspicious = 0 THEN contact_id END) AS o, COUNT(DISTINCT CASE WHEN event_type = 'click' AND is_suspicious = 0 THEN contact_id END) AS c FROM {$wpdb->prefix}ppsgen_eca_step_events WHERE step_id = %d", $step_id), ARRAY_A);
+    $stats['open_unique_live'] = (int) ($live['o'] ?? 0);
+    $stats['click_unique_live'] = (int) ($live['c'] ?? 0);
 
     return array_merge($stats, $this->getPaidConversionStats('step_id', $step_id));
   }
@@ -1851,15 +1969,18 @@ class EcaModelPpsgen extends BaseModelPpsgen
 
       if (!empty($obj_id)) {
         $res = $wpdb->update("{$wpdb->prefix}ppsgen_eca_templates", $cdata, ['id' => $obj_id]);
-        if (!empty($res)) {
+        // 0 rows = nothing changed (the same data saved again within the same second): saved, not an error; only
+        // false is a database error
+        if ($res !== false) {
+          $res = $res ?: true;
           $this->saveTemplateFields($obj_id, $cdataFields);
           $this->updateStepHtmlByTemplate($obj_id);
           $this->setStatus('success');
-          $this->setMessage(__('Template is updated.', 'ppsgen'));
+          $this->setMessage(__('Template is updated.', 'popup-by-supsystic'));
           return $res;
         } else {
           $this->setStatus('error');
-          $this->setMessage(__('Error! Template is not updated.', 'ppsgen'));
+          $this->setMessage(__('Error! Template is not updated.', 'popup-by-supsystic'));
           return false;
         }
       } else {
@@ -1868,11 +1989,11 @@ class EcaModelPpsgen extends BaseModelPpsgen
         if (!empty($template_id)) {
           $this->saveTemplateFields($template_id, $cdataFields);
           $this->setStatus('success');
-          $this->setMessage(__('Template is added.', 'ppsgen'));
+          $this->setMessage(__('Template is added.', 'popup-by-supsystic'));
           return $template_id;
         } else {
           $this->setStatus('error');
-          $this->setMessage(__('Error! Template is not added.', 'ppsgen'));
+          $this->setMessage(__('Error! Template is not added.', 'popup-by-supsystic'));
           return false;
         }
       }
@@ -1968,6 +2089,60 @@ class EcaModelPpsgen extends BaseModelPpsgen
     return $wpdb->update("{$wpdb->prefix}ppsgen_eca_chains", $postData, ['id' => $chain_id]);
   }
 
+  /** CES 2.3.0 automation list: switch one automation on or off (only "active", the rest of its settings stay) */
+  public function setChainActive(int $chainId, int $active): bool
+  {
+    global $wpdb;
+    $row = $wpdb->get_row($wpdb->prepare("SELECT settings FROM {$wpdb->prefix}ppsgen_eca_chains WHERE id = %d", $chainId), ARRAY_A);
+    if (empty($row)) {
+      return false;
+    }
+    $settings = $this->_prepareValueFromStore((string) ($row['settings'] ?? ''));
+    $settings = is_array($settings) ? $settings : [];
+    $now = current_time('mysql');
+    $settings['active'] = (string) $active;
+    $settings['updated_at'] = $now;
+    $wpdb->update("{$wpdb->prefix}ppsgen_eca_flow", ['active' => $active], ['chain_id' => $chainId]);
+    return false !== $wpdb->update("{$wpdb->prefix}ppsgen_eca_chains", ['active' => $active, 'settings' => $this->_prepareValueToStore($settings, 'json'), 'updated_at' => $now], ['id' => $chainId]);
+  }
+
+  /**
+   * CES 2.4.0: the PRO-only rules of an automation without CES PRO (licence not active) keep what is saved — the
+   * editor shows them and blocks changing them in the browser; this is the same check on the server, so a crafted save
+   * cannot add them. Values saved before (with PRO, or by a Play's stop tag) stay exactly as they are.
+   * $scope: 'step' (step options) or 'chain' (automation options); returns the options to save.
+   */
+  public function keepProOnlyValues(string $scope, int $id, array $options): array
+  {
+    if (function_exists('ppsgen_is_pro_license_active') && ppsgen_is_pro_license_active()) {
+      return $options;
+    }
+    global $wpdb;
+    if ($scope === 'step') {
+      $keys = ['tag_not', 'tag_not_condition', 'add_tag_view', 'delete_tag_view', 'add_tag_click', 'delete_tag_click', 'add_tag_unsubscribe', 'is_loop', 'webhook_url', 'webhook_secret'];
+      $raw = $wpdb->get_var($wpdb->prepare("SELECT settings FROM {$wpdb->prefix}ppsgen_eca_chain_step WHERE id = %d", $id));
+    } else {
+      $keys = ['is_verified', 'entry_field', 'entry_field_condition', 'exit_tag_yes', 'exit_tag_yes_condition', 'exit_tag_not', 'exit_tag_not_condition', 'exit_field', 'exit_field_condition', 'add_tag_unsubscribe'];
+      $raw = $wpdb->get_var($wpdb->prepare("SELECT settings FROM {$wpdb->prefix}ppsgen_eca_chains WHERE id = %d", $id));
+    }
+    $stored = $raw ? $this->_prepareValueFromStore((string) $raw, 'json') : [];
+    $stored = is_array($stored) ? $stored : [];
+    foreach ($keys as $k) {
+      if (array_key_exists($k, $stored)) {
+        $options[$k] = $stored[$k];
+      } else {
+        unset($options[$k]);
+      }
+    }
+    if ($scope === 'step' && ($options['step_action'] ?? 'email') === 'webhook' && ($stored['step_action'] ?? 'email') !== 'webhook') {
+      $options['step_action'] = (string) ($stored['step_action'] ?? 'email');
+    }
+    if ($scope === 'chain' && strpos((string) ($options['entry_event'] ?? ''), 'woox_') === 0 && (string) ($stored['entry_event'] ?? '') !== (string) $options['entry_event']) {
+      $options['entry_event'] = (string) ($stored['entry_event'] ?? '');
+    }
+    return $options;
+  }
+
   public function saveChainStepOptions($step_id, $data)
   {
     global $wpdb;
@@ -1989,12 +2164,22 @@ class EcaModelPpsgen extends BaseModelPpsgen
 
   protected function normalizeStepScheduleOptions(array $settings): array
   {
-    $allowedUnits = ['minutes', 'hours', 'days', 'specific_day_of_month', 'specific_date'];
+    $allowedUnits = ['minutes', 'hours', 'days', 'specific_day_of_month', 'specific_date', 'date_field'];
     $unit = sanitize_key((string) ($settings['delay_unit'] ?? 'days'));
     $settings['delay_unit'] = in_array($unit, $allowedUnits, true) ? $unit : 'days';
     $settings['delay_time'] = max(0, (int) ($settings['delay_time'] ?? 1));
     $settings['delay_day_of_month'] = min(31, max(1, (int) ($settings['delay_day_of_month'] ?? 1)));
     $settings['delay_specific_date'] = $this->normalizeStepSpecificDate($settings['delay_specific_date'] ?? '');
+    // CES 2.3.0 "From a date field" (new keys: steps saved before keep their unit and wait as before)
+    $settings['delay_field'] = sanitize_key((string) ($settings['delay_field'] ?? ''));
+    $settings['delay_field_time'] = sanitize_key((string) ($settings['delay_field_time'] ?? ''));
+    $settings['delay_field_amount'] = max(0, (int) ($settings['delay_field_amount'] ?? 1));
+    $settings['delay_field_unit'] = in_array($settings['delay_field_unit'] ?? '', ['minutes', 'hours', 'days'], true) ? $settings['delay_field_unit'] : 'days';
+    $settings['delay_field_dir'] = ($settings['delay_field_dir'] ?? '') === 'after' ? 'after' : 'before';
+    $sendTime = (string) ($settings['delay_field_send_time'] ?? '');
+    $settings['delay_field_send_time'] = preg_match('/^([01]?\d|2[0-3]):([0-5]\d)$/', $sendTime, $m) ? sprintf('%02d:%02d', (int) $m[1], (int) $m[2]) : '09:00';
+    $settings['delay_field_past'] = ($settings['delay_field_past'] ?? '') === 'now' ? 'now' : 'skip';
+    $settings['delay_field_yearly'] = !empty($settings['delay_field_yearly']) && (string) $settings['delay_field_yearly'] !== '0' ? '1' : '0';
     return $settings;
   }
 
@@ -2223,6 +2408,39 @@ class EcaModelPpsgen extends BaseModelPpsgen
     }
   }
 
+  // CES 2.3.0: a name no automation or newsletter has yet ("Automation — December 16, 2026 (2)")
+  public function uniqueChainName(string $name): string
+  {
+    global $wpdb;
+    $name = trim($name);
+    $taken = (array) $wpdb->get_col($wpdb->prepare("SELECT name FROM {$wpdb->prefix}ppsgen_eca_chains WHERE name LIKE %s", $wpdb->esc_like($name) . '%'));
+    return ppsgen_unique_name($name, $taken);
+  }
+
+  // CES 2.3.0: a new step's name by its type and number: "Email 1", "Email 2" … (a new step sends an email; a
+  // webhook step is "Webhook", backend.chain.step.edit.js). The number follows the emails already in the
+  // automation and never repeats an "Email N" that is there; a taken name gets " (2)".
+  public function newChainStepName(int $chainId): string
+  {
+    $label = __('Email %d', 'popup-by-supsystic');
+    $pattern = strpos($label, '%d') !== false ? '/^' . str_replace('%d', '(\d+)', preg_quote($label, '/')) . '$/iu' : '';
+    $names = [];
+    $emails = 0;
+    $top = 0;
+    foreach ($chainId > 0 ? (array) $this->getChainStep($chainId) : [] as $step) {
+      $name = trim((string) ($step['name'] ?? ''));
+      $names[] = $name;
+      $settings = $this->_prepareValueFromStore((string) ($step['settings'] ?? ''));
+      if (!is_array($settings) || ($settings['step_action'] ?? 'email') !== 'webhook') {
+        $emails++;
+      }
+      if ($pattern !== '' && preg_match($pattern, $name, $m)) {
+        $top = max($top, (int) $m[1]);
+      }
+    }
+    return ppsgen_unique_name(sprintf($label, max($emails, $top) + 1), $names);
+  }
+
   public function createChain($chain_name = 'New automation')
   {
     global $wpdb;
@@ -2242,6 +2460,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
   public function triggerChangeContactFlow($contact_id): void
   {
     $this->checkContactFlowCondition($contact_id, 'entry');
+    $this->recomputeDateFieldWaits((int) $contact_id);
   }
 
   public function checkContactFlowCondition($contact_id, $logic = 'entry', $chain_id = 0)
@@ -2262,6 +2481,9 @@ class EcaModelPpsgen extends BaseModelPpsgen
         $canEnter = true;
         $chain_id = $chain['id'];
         $settings = $this->_prepareValueFromStore($chain['settings'], 'json');
+        if ($this->startsOnEvent($settings, (string) $logic)) {
+          continue;
+        }
         if (!empty($settings)) {
           $key = $logic . '_tag_yes';
           $tags = $this->normalizeConditionIds($settings[$key] ?? []);
@@ -2287,7 +2509,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
         if ($canEnter && $logic === 'entry' && !$this->contactPassesEntryList((int) $contact_id, is_array($settings) ? $settings : [])) {
           $canEnter = false;
         }
-        if ($canEnter && $logic === 'entry' && $this->isNewsletter($chain_id) && $this->contactHasUnsubscribed((int) $contact_id)) {
+        if ($canEnter && $logic === 'entry' && $this->isNewsletter($chain_id) && ($this->contactHasUnsubscribed((int) $contact_id) || $this->contactHasNoEmail((int) $contact_id))) {
           $canEnter = false;
         }
         if ($canEnter) {
@@ -2371,7 +2593,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
       'chain_id' => (int) $flow['chain_id'],
       'step_id' => (int) ($flow['current_step_id'] ?? 0),
       'status' => 'exit',
-        'message' => __('Flow manually exited from Campaign Contacts tab', 'ppsgen'),
+        'message' => __('Flow manually exited from Campaign Contacts tab', 'popup-by-supsystic'),
       'run_at' => $date,
     ]);
     return true;
@@ -2402,7 +2624,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
       'chain_id' => (int) $flow['chain_id'],
       'step_id' => (int) ($flow['current_step_id'] ?? 0),
       'status' => 'unsubscribed',
-        'message' => __('Contact manually unsubscribed from Campaign Contacts tab', 'ppsgen'),
+        'message' => __('Contact manually unsubscribed from Campaign Contacts tab', 'popup-by-supsystic'),
       'run_at' => $date,
     ]);
     $this->applyUnsubscribeContactTags((int) $flow['contact_id'], (int) $flow['chain_id'], (int) ($flow['current_step_id'] ?? 0));
@@ -2779,6 +3001,10 @@ class EcaModelPpsgen extends BaseModelPpsgen
           $this->updateNextStep($flow, $chain, $step, $steps[$chainId]);
           continue;
         }
+        // Cd: outside the test part of a newsletter subject test → wait for the winning subject
+        if ($this->holdForSubjectWinner($flow, $step)) {
+          continue;
+        }
         $ok = $this->evaluateStepConditions((int) $flow['contact_id'], $step);
         if ($ok) {
           if ($this->executeStep($flow, $chain, $step)) {
@@ -2856,14 +3082,34 @@ class EcaModelPpsgen extends BaseModelPpsgen
     global $wpdb;
     $now = current_time('mysql');
     $contactId = (int) $flow['contact_id'];
+    // CES 2.3.0 (PRO): a webhook step sends the contact and the automation to a URL instead of an email
+    $stepSettings = is_array($step['settings'] ?? null) ? $step['settings'] : (array) json_decode((string) ($step['settings'] ?? ''), true);
+    if (($stepSettings['step_action'] ?? 'email') === 'webhook') {
+      return $this->executeWebhookStep($flow, $chain, $step, $stepSettings);
+    }
     $contactModule = $this->getFrame()->getModule('contact');
     $contactFieldModule = $contactModule->getSubmod('contact_field');
     $contactFieldModel = $contactFieldModule->getModel();
     $contactFieldEmailId = $contactFieldModel->getContactFieldIdBySlug('email');
-    $contactEmail = $contactFieldModel->getContactFieldsValuesByContactId($contactId, $contactFieldEmailId);
+    $contactEmail = (string) $contactFieldModel->getContactFieldsValuesByContactId($contactId, $contactFieldEmailId);
+    // CES 2.3.0: a contact without an email (e.g. a Callback with a phone only) is never emailed: the email is
+    // skipped and the flow carries on (no send attempt, no retry)
+    if (trim($contactEmail) === '') {
+      $wpdb->insert("{$wpdb->prefix}ppsgen_eca_flow_logs", ['flow_id' => (int) $flow['id'], 'contact_id' => (int) $contactId, 'chain_id' => (int) $flow['chain_id'], 'step_id' => (int) $step['id'], 'status' => 'skipped', 'message' => 'Skipped: no email', 'run_at' => $now]);
+      return true;
+    }
+    // An address that is not valid never becomes valid by waiting: skipped, the flow carries on (it used to retry
+    // every 5 minutes for ever)
     if (!is_email($contactEmail)) {
-      $wpdb->insert("{$wpdb->prefix}ppsgen_eca_flow_logs", ['flow_id' => (int) $flow['id'], 'contact_id' => (int) $contactId, 'chain_id' => (int) $flow['chain_id'], 'step_id' => (int) $step['id'], 'status' => 'error', 'message' => 'Contact does not have a valid email address.', 'run_at' => $now]);
-      return false;
+      $wpdb->insert("{$wpdb->prefix}ppsgen_eca_flow_logs", ['flow_id' => (int) $flow['id'], 'contact_id' => (int) $contactId, 'chain_id' => (int) $flow['chain_id'], 'step_id' => (int) $step['id'], 'status' => 'skipped', 'message' => 'Skipped: not a valid email address', 'run_at' => $now]);
+      return true;
+    }
+    // B223: a bounced address (a bounce tag or a delivery-failure mark) gets no newsletter or automation email: the
+    // email is skipped and the flow carries on, until "Mark email as deliverable" on the contact
+    require_once PPSGEN_PLUGIN_DIR . 'modules/contact/bounce.php';
+    if (CesBouncePpsgen::isBounced($contactId)) {
+      $wpdb->insert("{$wpdb->prefix}ppsgen_eca_flow_logs", ['flow_id' => (int) $flow['id'], 'contact_id' => (int) $contactId, 'chain_id' => (int) $flow['chain_id'], 'step_id' => (int) $step['id'], 'status' => 'skipped', 'message' => 'Skipped: email bounced', 'run_at' => $now]);
+      return true;
     }
     // Free emails the first 500 contacts only: anyone beyond that skips this email (the flow carries on)
     if (function_exists('ppsgen_is_contact_reachable') && !ppsgen_is_contact_reachable($contactId)) {
@@ -2881,6 +3127,40 @@ class EcaModelPpsgen extends BaseModelPpsgen
       return false;
     }
     $wpdb->insert("{$wpdb->prefix}ppsgen_eca_flow_logs", ['flow_id' => (int) $flow['id'], 'contact_id' => (int) $contactId, 'chain_id' => (int) $flow['chain_id'], 'step_id' => (int) $step['id'], 'status' => 'success', 'message' => '', 'run_at' => $now]);
+    return true;
+  }
+
+  /** A webhook step: the contact (fields, tags) and the automation as JSON; tried twice, then logged and carried on */
+  protected function executeWebhookStep($flow, $chain, $step, array $settings): bool
+  {
+    global $wpdb;
+    $contactId = (int) $flow['contact_id'];
+    $p = $wpdb->prefix;
+    $fields = [];
+    foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT f.slug, v.value FROM {$p}ppsgen_contact_field_values v JOIN {$p}ppsgen_contact_fields f ON f.id = v.field_id WHERE v.contact_id = %d", $contactId), ARRAY_A) as $row) {
+      if ($row['slug'] === 'password') {
+        continue;
+      }
+      $value = (string) $row['value'];
+      $list = $value !== '' && $value[0] === '[' ? json_decode($value, true) : null;
+      $fields[$row['slug']] = is_array($list) ? $list : $value;
+    }
+    $tags = array_map('strval', (array) $wpdb->get_col($wpdb->prepare("SELECT t.slug FROM {$p}ppsgen_contact_to_tags ct JOIN {$p}ppsgen_contact_tags t ON t.id = ct.tag_id WHERE ct.contact_id = %d", $contactId)));
+    $payload = [
+      'event' => 'automation_step',
+      'automation' => ['id' => (int) $flow['chain_id'], 'name' => (string) ($chain['name'] ?? '')],
+      'step' => ['id' => (int) $step['id'], 'name' => (string) ($step['name'] ?? '')],
+      'contact' => ['id' => $contactId, 'email' => (string) ($fields['email'] ?? ''), 'fields' => $fields, 'tags' => $tags],
+      'site' => home_url('/'),
+      'sent_at' => gmdate('c'),
+    ];
+    $r = ppsgen_send_webhook((string) ($settings['webhook_url'] ?? ''), (string) ($settings['webhook_secret'] ?? ''), $payload);
+    if (empty($r['ok']) && (int) $r['code'] !== 0 && (int) $r['code'] < 500) {
+      // a 4xx answer will not change by trying again
+    } elseif (empty($r['ok'])) {
+      $r = ppsgen_send_webhook((string) ($settings['webhook_url'] ?? ''), (string) ($settings['webhook_secret'] ?? ''), $payload);
+    }
+    $wpdb->insert("{$p}ppsgen_eca_flow_logs", ['flow_id' => (int) $flow['id'], 'contact_id' => $contactId, 'chain_id' => (int) $flow['chain_id'], 'step_id' => (int) $step['id'], 'status' => !empty($r['ok']) ? 'success' : 'error', 'message' => !empty($r['ok']) ? sprintf('Webhook sent (HTTP %d)', (int) $r['code']) : 'Webhook not delivered: ' . (string) $r['error'], 'run_at' => current_time('mysql')]);
     return true;
   }
 
@@ -2933,7 +3213,10 @@ class EcaModelPpsgen extends BaseModelPpsgen
     } else {
       $currentStepId = (int) $step['id'];
       $currentIndex = array_search($currentStepId, $stepIds, true);
-      if ($currentIndex !== false) {
+      if ($this->isYearlyDateStep($step)) {
+        // "Every year on this date": the step waits for next year's date
+        $nextStepId = $currentStepId;
+      } elseif ($currentIndex !== false) {
         $nextStepId = $stepIds[$currentIndex + 1] ?? null;
       }
     }
@@ -2942,9 +3225,228 @@ class EcaModelPpsgen extends BaseModelPpsgen
       $wpdb->insert("{$wpdb->prefix}ppsgen_eca_flow_logs", ['flow_id' => (int) $flow['id'], 'contact_id' => (int) $flow['contact_id'], 'chain_id' => (int) $flow['chain_id'], 'step_id' => (int) $step['id'], 'status' => 'success_finished', 'message' => '', 'run_at' => $now]);
       return;
     }
-    $nextStep = $steps[$nextStepId];
-    $nextRunAt = $this->calculateNextRunTs($nextStep, $chain);
-    $wpdb->update("{$wpdb->prefix}ppsgen_eca_flow", ['current_step_id' => (int) $nextStepId, 'next_run_at' => $nextRunAt, 'updated_at' => $now], ['id' => (int) $flow['id']]);
+    $this->enterStep($flow, $chain, (int) $nextStepId, $steps, !empty($step) && (int) $step['id'] === (int) $nextStepId);
+  }
+
+  //=====================================
+  //  CES 2.3.0 Delay "From a date field": N minutes / hours / days before or after a date in a contact field
+  //=====================================
+
+  public function isYearlyDateStep($step): bool
+  {
+    $s = is_array($step) && is_array($step['settings_array'] ?? null) ? $step['settings_array'] : [];
+    return ($s['delay_unit'] ?? '') === 'date_field' && !empty($s['delay_field_yearly']) && (string) $s['delay_field_yearly'] === '1';
+  }
+
+  /**
+   * The flow moves to a step and waits for its moment. A "From a date field" step whose date is empty or wrong, or
+   * already passed (when set to skip), is skipped and written to the flow log; the flow goes on to the next step.
+   * $again = the same yearly step after it ran: next year's date.
+   */
+  protected function enterStep(array $flow, array $chain, int $stepId, array $steps, bool $again = false, int $depth = 0): void
+  {
+    global $wpdb;
+    $now = current_time('mysql');
+    $step = $steps[$stepId];
+    $settings = $this->normalizeStepScheduleOptions(is_array($step['settings_array'] ?? null) ? $step['settings_array'] : []);
+    if ($settings['delay_unit'] !== 'date_field') {
+      $nextRunAt = $this->calculateNextRunTs($step, $chain);
+      $wpdb->update("{$wpdb->prefix}ppsgen_eca_flow", ['current_step_id' => $stepId, 'next_run_at' => $nextRunAt, 'updated_at' => $now], ['id' => (int) $flow['id']]);
+      return;
+    }
+    $moment = $this->dateFieldMoment((int) $flow['contact_id'], $settings, $again);
+    if ($moment['at'] === null) {
+      $wpdb->insert("{$wpdb->prefix}ppsgen_eca_flow_logs", ['flow_id' => (int) $flow['id'], 'contact_id' => (int) $flow['contact_id'], 'chain_id' => (int) $flow['chain_id'], 'step_id' => $stepId, 'status' => 'skipped', 'message' => $moment['why'], 'run_at' => $now]);
+      // the next step (a yearly step that cannot be dated ends the flow: it has no next date)
+      $stepIds = array_keys($steps);
+      $index = array_search($stepId, $stepIds, true);
+      $nextId = $index !== false ? ($stepIds[$index + 1] ?? null) : null;
+      if ($nextId === null || $depth > 20) {
+        $wpdb->update("{$wpdb->prefix}ppsgen_eca_flow", ['status' => 'finished', 'next_run_at' => null, 'updated_at' => $now], ['id' => (int) $flow['id']]);
+        return;
+      }
+      $this->enterStep($flow, $chain, (int) $nextId, $steps, false, $depth + 1);
+      return;
+    }
+    $wpdb->update("{$wpdb->prefix}ppsgen_eca_flow", ['current_step_id' => $stepId, 'next_run_at' => $moment['at']->format('Y-m-d H:i:s'), 'updated_at' => $now], ['id' => (int) $flow['id']]);
+    // the flow log shows when it will run ("Waiting until 2026-12-11 14:00"); a moved date adds a new line
+    $wpdb->insert("{$wpdb->prefix}ppsgen_eca_flow_logs", ['flow_id' => (int) $flow['id'], 'contact_id' => (int) $flow['contact_id'], 'chain_id' => (int) $flow['chain_id'], 'step_id' => $stepId, 'status' => 'waiting', 'message' => $moment['at']->format('Y-m-d H:i'), 'run_at' => $now]);
+  }
+
+  /**
+   * ['at' => DateTimeImmutable (site time zone) or null, 'why' => why the step is skipped]. The date comes from the
+   * field (a date, or a date and time), the time from the date itself, a second field ("10:30", "2:30 pm") or the
+   * set send time. Yearly: this year's month and day (next year's once passed, or after it ran: $next).
+   */
+  public function dateFieldMoment(int $contactId, array $settings, bool $next = false): array
+  {
+    $s = $this->normalizeStepScheduleOptions($settings);
+    $tz = wp_timezone();
+    $now = new \DateTimeImmutable('now', $tz);
+    $raw = $this->contactFieldText($contactId, $s['delay_field']);
+    $date = $this->parseContactDate($raw);
+    if ($date === null) {
+      return ['at' => null, 'why' => sprintf('Skipped: the date field "%s" is empty or not a date.', $s['delay_field'])];
+    }
+    [$y, $mo, $d, $time] = $date;
+    if ($time === '' && $s['delay_field_time'] !== '') {
+      $time = $this->parseContactTime($this->contactFieldText($contactId, $s['delay_field_time']));
+    }
+    if ($time === '') {
+      $time = $s['delay_field_send_time'];
+    }
+    [$h, $mi] = array_map('intval', explode(':', $time));
+    $offset = ($s['delay_field_dir'] === 'before' ? '-' : '+') . (int) $s['delay_field_amount'] . ' ' . $s['delay_field_unit'];
+    $moment = static function (int $year) use ($tz, $mo, $d, $h, $mi, $offset) {
+      $day = min($d, (int) (new \DateTimeImmutable(sprintf('%04d-%02d-01', $year, $mo), $tz))->format('t'));
+      return (new \DateTimeImmutable(sprintf('%04d-%02d-%02d %02d:%02d:00', $year, $mo, $day, $h, $mi), $tz))->modify($offset);
+    };
+    if ($s['delay_field_yearly'] === '1') {
+      $year = (int) $now->format('Y') - 1;
+      $at = $moment($year);
+      for ($i = 0; $i < 4 && ($at <= $now || ($next && $at <= $now->modify('+1 minute'))); $i++) {
+        $at = $moment(++$year);
+      }
+      return ['at' => $at, 'why' => ''];
+    }
+    $at = $moment($y);
+    if ($at < $now) {
+      if ($s['delay_field_past'] === 'now') {
+        return ['at' => $now, 'why' => ''];
+      }
+      return ['at' => null, 'why' => sprintf('Skipped: %s has already passed.', $at->format('Y-m-d H:i'))];
+    }
+    return ['at' => $at, 'why' => ''];
+  }
+
+  // The text of a contact field (select values are kept as ["10:30"]: the first one)
+  protected function contactFieldText(int $contactId, string $slug): string
+  {
+    if ($slug === '' || $contactId <= 0) {
+      return '';
+    }
+    $model = $this->getFrame()->getModule('contact')->getSubmod('contact_field')->getModel();
+    $fieldId = $model->getContactFieldIdBySlug($slug);
+    if (empty($fieldId)) {
+      return '';
+    }
+    $value = $model->getContactFieldsValuesByContactId($contactId, $fieldId);
+    if (is_array($value)) {
+      $value = reset($value);
+    }
+    $value = trim((string) $value);
+    if ($value !== '' && $value[0] === '[') {
+      $list = json_decode($value, true);
+      $value = is_array($list) && $list ? trim((string) reset($list)) : '';
+    }
+    return $value;
+  }
+
+  // [year, month, day, "HH:MM" or ''] or null: "2026-12-24", "2026-12-24 15:30", "2026-12-24T15:30", "24.12.2026"
+  protected function parseContactDate(string $value): ?array
+  {
+    if ($value === '') {
+      return null;
+    }
+    if (preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/', $value, $m) || preg_match('/^(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})(?: (\d{1,2}):(\d{2}))?/', $value, $m2)) {
+      if (empty($m)) {
+        $m = [$m2[0], $m2[3], $m2[2], $m2[1], $m2[4] ?? '', $m2[5] ?? ''];
+      }
+      [$y, $mo, $d] = [(int) $m[1], (int) $m[2], (int) $m[3]];
+      if (!checkdate($mo, $d, $y)) {
+        return null;
+      }
+      $time = isset($m[4]) && $m[4] !== '' ? sprintf('%02d:%02d', min(23, (int) $m[4]), min(59, (int) $m[5])) : '';
+      return [$y, $mo, $d, $time];
+    }
+    return null;
+  }
+
+  // "HH:MM" from "10:30", "9:00", "2:30 pm", "14.30" or ''
+  protected function parseContactTime(string $value): string
+  {
+    if (!preg_match('/(\d{1,2})[:.](\d{2})\s*([ap]\.?m\.?)?/i', $value, $m)) {
+      return '';
+    }
+    $h = (int) $m[1];
+    $mi = min(59, (int) $m[2]);
+    if (!empty($m[3])) {
+      $pm = stripos($m[3], 'p') === 0;
+      $h = $h % 12 + ($pm ? 12 : 0);
+    }
+    return $h > 23 ? '' : sprintf('%02d:%02d', $h, $mi);
+  }
+
+  /**
+   * A date field of the contact changed (a confirmed re-booking): an automation they had finished, with a step that
+   * waits for that field, starts again for them (the new date gets its own reminder). Exited or unsubscribed flows
+   * stay as they are, and the contact must still have the automation's entry tags.
+   */
+  public function restartDateFieldFlows(int $contactId, array $changedSlugs): void
+  {
+    global $wpdb;
+    $changedSlugs = array_values(array_filter(array_map('sanitize_key', $changedSlugs)));
+    if ($contactId <= 0 || empty($changedSlugs)) {
+      return;
+    }
+    $flows = $wpdb->get_results($wpdb->prepare("SELECT f.id, f.chain_id, c.settings FROM {$wpdb->prefix}ppsgen_eca_flow f INNER JOIN {$wpdb->prefix}ppsgen_eca_chains c ON c.id = f.chain_id AND c.active = 1 WHERE f.contact_id = %d AND f.status = 'finished'", $contactId), ARRAY_A);
+    $contactModel = $this->getFrame()->getModule('contact')->getModel();
+    $now = current_time('mysql');
+    foreach ((array) $flows as $flow) {
+      $chainId = (int) $flow['chain_id'];
+      $rows = $wpdb->get_col($wpdb->prepare("SELECT settings FROM {$wpdb->prefix}ppsgen_eca_chain_step WHERE chain_id = %d AND active = 1", $chainId));
+      $usesField = false;
+      foreach ((array) $rows as $raw) {
+        $st = $this->_prepareValueFromStore($raw, 'json');
+        if (is_array($st) && ($st['delay_unit'] ?? '') === 'date_field' && (in_array((string) ($st['delay_field'] ?? ''), $changedSlugs, true) || in_array((string) ($st['delay_field_time'] ?? ''), $changedSlugs, true))) {
+          $usesField = true;
+          break;
+        }
+      }
+      if (!$usesField) {
+        continue;
+      }
+      $settings = $this->_prepareValueFromStore($flow['settings'], 'json');
+      $tags = $this->normalizeConditionIds(is_array($settings) ? ($settings['entry_tag_yes'] ?? []) : []);
+      if (!empty($tags) && !$contactModel->contactHasTags($contactId, $tags, !empty($settings['entry_tag_yes_condition']) ? $settings['entry_tag_yes_condition'] : 'or')) {
+        continue;
+      }
+      $wpdb->update("{$wpdb->prefix}ppsgen_eca_flow", ['status' => 'active', 'cron_status' => 'waiting', 'current_step_id' => 0, 'next_run_at' => $now, 'updated_at' => $now], ['id' => (int) $flow['id']]);
+      $wpdb->insert("{$wpdb->prefix}ppsgen_eca_flow_logs", ['flow_id' => (int) $flow['id'], 'contact_id' => $contactId, 'chain_id' => $chainId, 'step_id' => 0, 'status' => 'entry', 'message' => 'Again: the date changed.', 'run_at' => $now]);
+    }
+  }
+
+  /**
+   * A contact changed (a rebooking): flows of this contact waiting at a "From a date field" step get the new moment
+   * (or skip the step when the date is gone or now in the past).
+   */
+  public function recomputeDateFieldWaits(int $contactId): void
+  {
+    global $wpdb;
+    $flows = $wpdb->get_results($wpdb->prepare("SELECT id, contact_id, chain_id, current_step_id, next_run_at FROM {$wpdb->prefix}ppsgen_eca_flow WHERE contact_id = %d AND status = 'active' AND cron_status = 'waiting' AND current_step_id > 0", $contactId), ARRAY_A);
+    foreach ((array) $flows as $flow) {
+      $chainId = (int) $flow['chain_id'];
+      $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}ppsgen_eca_chain_step WHERE chain_id = %d AND active = 1 ORDER BY step_order ASC", $chainId), ARRAY_A);
+      $steps = [];
+      foreach ((array) $rows as $row) {
+        $row['settings_array'] = $this->_prepareValueFromStore($row['settings'], 'json');
+        $steps[(int) $row['id']] = $row;
+      }
+      $stepId = (int) $flow['current_step_id'];
+      if (empty($steps[$stepId]) || ($steps[$stepId]['settings_array']['delay_unit'] ?? '') !== 'date_field') {
+        continue;
+      }
+      $chain = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}ppsgen_eca_chains WHERE id = %d", $chainId), ARRAY_A);
+      if (!$chain) {
+        continue;
+      }
+      $chain['settings_array'] = $this->_prepareValueFromStore($chain['settings'], 'json');
+      $moment = $this->dateFieldMoment((int) $flow['contact_id'], $steps[$stepId]['settings_array']);
+      if ($moment['at'] !== null && $moment['at']->format('Y-m-d H:i:s') === (string) $flow['next_run_at']) {
+        continue;
+      }
+      $this->enterStep($flow, $chain, $stepId, $steps);
+    }
   }
 
   protected function calculateNextRunTs(array $nextStep, array $chain): string
@@ -3204,10 +3706,11 @@ class EcaModelPpsgen extends BaseModelPpsgen
   public function flowStatus($status = '')
   {
     $statuses = [
-      'active' => __('Flow (Campaign) in Processing', 'ppsgen'),
-      'exited' => __('Contact is Exit from Flow (Campaign)', 'ppsgen'),
-      'finished' => __('Flow (Campaign) Successfully Finished', 'ppsgen'),
-      'unsubscribed' => __('Contact Unsubscribed From Campaign (Email Sequence)', 'ppsgen'),
+      // Labels only (CES 2.3.0 wording); the stored values stay the same, so old rows read the new way too
+      'active' => __('In the flow', 'popup-by-supsystic'),
+      'exited' => __('Left the flow', 'popup-by-supsystic'),
+      'finished' => __('Finished the flow', 'popup-by-supsystic'),
+      'unsubscribed' => __('Unsubscribed from the flow', 'popup-by-supsystic'),
     ];
     if ($status) {
       return !empty($statuses[$status]) ? $statuses[$status] : '';
@@ -3218,14 +3721,16 @@ class EcaModelPpsgen extends BaseModelPpsgen
   public function flowLogStatus($status = '')
   {
     $statuses = [
-      'success' => __('Step is Successfully', 'ppsgen'),
-      'skipped' => __('Step is Skipped', 'ppsgen'),
-      'exit' => __('Exit from Flow (Campaign)', 'ppsgen'),
-      'entry' => __('Entry in Flow (Campaign)', 'ppsgen'),
-      'condition_false' => __('False on Step Conditions Checks', 'ppsgen'),
-      'success_finished' => __('Flow (Campaign) Successfully Finished', 'ppsgen'),
-      'error' => __('Error', 'ppsgen'),
-      'unsubscribed' => __('Contact Unsubscribed From Campaign (Email Sequence)', 'ppsgen'),
+      // Labels only (CES 2.3.0 wording); the stored values stay the same, so old rows read the new way too
+      'success' => __('Step completed', 'popup-by-supsystic'),
+      'skipped' => __('Step skipped', 'popup-by-supsystic'),
+      'exit' => __('Left the flow', 'popup-by-supsystic'),
+      'entry' => __('Entered the flow', 'popup-by-supsystic'),
+      'condition_false' => __('Step conditions not met', 'popup-by-supsystic'),
+      'success_finished' => __('Finished the flow', 'popup-by-supsystic'),
+      'error' => __('Error', 'popup-by-supsystic'),
+      'unsubscribed' => __('Unsubscribed from the flow', 'popup-by-supsystic'),
+      'waiting' => __('Waiting until', 'popup-by-supsystic'),
     ];
     if ($status) {
       return !empty($statuses[$status]) ? $statuses[$status] : '';
@@ -3236,8 +3741,8 @@ class EcaModelPpsgen extends BaseModelPpsgen
   public function eventTypeStatus($status = '')
   {
     $statuses = [
-      'open' => __('Email is Opened', 'ppsgen'),
-      'click' => __('Link in Email is Clicked', 'ppsgen'),
+      'open' => __('Email opened', 'popup-by-supsystic'),
+      'click' => __('Link clicked', 'popup-by-supsystic'),
     ];
     if ($status) {
       return !empty($statuses[$status]) ? $statuses[$status] : '';
@@ -3248,12 +3753,12 @@ class EcaModelPpsgen extends BaseModelPpsgen
   public function conversionStatus($status = '')
   {
     $statuses = [
-      'completed' => __('Completed', 'ppsgen'),
-      'paid' => __('Paid', 'ppsgen'),
-      'pending' => __('Pending', 'ppsgen'),
-      'refunded' => __('Refunded', 'ppsgen'),
-      'cancelled' => __('Cancelled', 'ppsgen'),
-      'failed' => __('Failed', 'ppsgen'),
+      'completed' => __('Completed', 'popup-by-supsystic'),
+      'paid' => __('Paid', 'popup-by-supsystic'),
+      'pending' => __('Pending', 'popup-by-supsystic'),
+      'refunded' => __('Refunded', 'popup-by-supsystic'),
+      'cancelled' => __('Cancelled', 'popup-by-supsystic'),
+      'failed' => __('Failed', 'popup-by-supsystic'),
     ];
     if ($status) {
       return !empty($statuses[$status]) ? $statuses[$status] : $status;
@@ -3264,12 +3769,12 @@ class EcaModelPpsgen extends BaseModelPpsgen
   public function attributionMethodStatus($status = '')
   {
     $statuses = [
-      'browser_token' => __('Browser Token', 'ppsgen'),
-      'email_last_click' => __('Email Last Click', 'ppsgen'),
-      'email_last_click_suspicious' => __('Email Last Click (Suspicious)', 'ppsgen'),
-      'email_recent_send' => __('Email Recent Send', 'ppsgen'),
-      'manual' => __('Manual', 'ppsgen'),
-      'none' => __('None', 'ppsgen'),
+      'browser_token' => __('Browser Token', 'popup-by-supsystic'),
+      'email_last_click' => __('Email Last Click', 'popup-by-supsystic'),
+      'email_last_click_suspicious' => __('Email Last Click (Suspicious)', 'popup-by-supsystic'),
+      'email_recent_send' => __('Email Recent Send', 'popup-by-supsystic'),
+      'manual' => __('Manual', 'popup-by-supsystic'),
+      'none' => __('None', 'popup-by-supsystic'),
     ];
     if ($status) {
       return !empty($statuses[$status]) ? $statuses[$status] : $status;
@@ -3723,7 +4228,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
     $tableName = $wpdb->prefix . 'ppsgen_eca_step_events';
     if (!$this->getFrame()->core('installer')->exist('ppsgen_eca_step_events')) {
       $this->setStatus('error');
-      $this->setMessage(__('Email campaign events table was not found.', 'ppsgen'));
+      $this->setMessage(__('Email campaign events table was not found.', 'popup-by-supsystic'));
       return [];
     }
     $rows = $wpdb->get_results(
@@ -3740,7 +4245,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
     );
     if (empty($rows)) {
       $this->setStatus('success');
-      $this->setMessage(__('Manual suspicious activity scan completed. No suspicious events were found.', 'ppsgen'));
+      $this->setMessage(__('Manual suspicious activity scan completed. No suspicious events were found.', 'popup-by-supsystic'));
       return [
         'suspicious_events' => 0,
         'newly_marked_events' => 0,
@@ -3762,7 +4267,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
     $this->setMessage(
       sprintf(
         /* translators: 1: total suspicious events, 2: newly marked events, 3: affected contacts, 4: contacts that received tags */
-        __('Manual suspicious activity scan completed. Suspicious events: %1$d. Newly marked: %2$d. Affected contacts: %3$d. Tagged contacts: %4$d.', 'ppsgen'),
+        __('Manual suspicious activity scan completed. Suspicious events: %1$d. Newly marked: %2$d. Affected contacts: %3$d. Tagged contacts: %4$d.', 'popup-by-supsystic'),
         (int) $result['suspicious_events'],
         (int) $result['newly_marked_events'],
         (int) $result['affected_contacts'],
@@ -3841,12 +4346,16 @@ class EcaModelPpsgen extends BaseModelPpsgen
     $lockExpiredAt = $siteNow->modify('-10 minutes')->format('Y-m-d H:i:s');
     $wpdb->query($wpdb->prepare("UPDATE {$table} SET locked_at = NULL, lock_token = NULL WHERE locked_at IS NOT NULL AND locked_at < %s", $lockExpiredAt));
     $lockToken = wp_generate_uuid4();
-    $locked = $wpdb->query($wpdb->prepare("UPDATE {$table} SET locked_at = %s, lock_token = %s WHERE locked_at IS NULL ORDER BY id ASC LIMIT %d ", $now, $lockToken, $batchSize));
+    // Emails that waited while Campaigns was turned off stay until the owner sends or deletes them (CES 2.3.0)
+    $hold = class_exists('CesModulesOnPpsgen') ? CesModulesOnPpsgen::heldId() : 0;
+    $holdSql = $hold > 0 ? $wpdb->prepare(' AND id > %d', $hold) : '';
+    // Fresh emails first: one the mail server keeps refusing goes to the back and never holds up the rest (CES 2.3.0)
+    $locked = $wpdb->query($wpdb->prepare("UPDATE {$table} SET locked_at = %s, lock_token = %s WHERE locked_at IS NULL" . $holdSql . " ORDER BY attempts ASC, id ASC LIMIT %d ", $now, $lockToken, $batchSize));
     if (!$locked) {
       return;
     }
     // ====== FETCH MY JOBS ======
-    $items = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$table} WHERE lock_token = %s ORDER BY id ASC", $lockToken));
+    $items = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$table} WHERE lock_token = %s ORDER BY attempts ASC, id ASC", $lockToken));
     if (!$items) {
       return;
     }
@@ -3862,6 +4371,11 @@ class EcaModelPpsgen extends BaseModelPpsgen
           }
         }
         break;
+      }
+      // never a send attempt without an address
+      if (!is_email((string) $item->email)) {
+        $wpdb->delete($table, ['id' => (int) $item->id, 'lock_token' => $lockToken], ['%d', '%s']);
+        continue;
       }
       $emailData = $this->buildEmailByStep($item->step_id, $item->email, $item->contact_id, $item->flow_id, $item->chain_id, $contactFieldMap);
       if (empty($emailData)) {
@@ -3888,6 +4402,10 @@ class EcaModelPpsgen extends BaseModelPpsgen
         if ($itemIndex < count($items) - 1) {
           sleep($delay);
         }
+      } elseif ((int) ($item->attempts ?? 0) + 1 >= self::QUEUE_MAX_ATTEMPTS) {
+        // Refused again and again: the email is dropped and the automation log says so
+        $wpdb->delete($table, ['id' => (int) $item->id, 'lock_token' => $lockToken], ['%d', '%s']);
+        $wpdb->insert("{$wpdb->prefix}ppsgen_eca_flow_logs", ['flow_id' => (int) $item->flow_id, 'contact_id' => (int) $item->contact_id, 'chain_id' => (int) $item->chain_id, 'step_id' => (int) $item->step_id, 'status' => 'error', 'message' => sprintf('Not sent: the mail server refused it %d times.', self::QUEUE_MAX_ATTEMPTS), 'run_at' => current_time('mysql')]);
       } else {
         $wpdb->query($wpdb->prepare("UPDATE {$table} SET attempts = attempts + 1, locked_at = NULL, lock_token = NULL WHERE id = %d AND lock_token = %s", $item->id, $lockToken));
       }
@@ -4006,7 +4524,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
   {
     $provider = $this->getAutoProcessingMailProvider($mailConfig);
     if (!$provider || !method_exists($provider, 'listAutoProcessingMessages')) {
-      return ['error' => __('Mail provider does not support automatic mailbox processing.', 'ppsgen')];
+      return ['error' => __('Mail provider does not support automatic mailbox processing.', 'popup-by-supsystic')];
     }
     $mailSettings = is_array($mailConfig['settings'] ?? null) ? $mailConfig['settings'] : [];
     $configId = (int) ($mailConfig['id'] ?? 0);
@@ -4017,7 +4535,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
       'max_messages' => $maxMessagesPerRun,
     ]);
     if (!is_array($providerResult) || !empty($providerResult['error'])) {
-      return ['error' => (string) ($providerResult['error'] ?? __('Unable to read provider mailbox.', 'ppsgen'))];
+      return ['error' => (string) ($providerResult['error'] ?? __('Unable to read provider mailbox.', 'popup-by-supsystic'))];
     }
     $messages = !empty($providerResult['messages']) && is_array($providerResult['messages']) ? $providerResult['messages'] : [];
     $stats = [
@@ -4063,7 +4581,9 @@ class EcaModelPpsgen extends BaseModelPpsgen
         if (empty($bounceContactTagIds)) {
           $bounceContactTagIds = $this->resolveBounceContactTagIds($mailSettings);
         }
-        foreach ($this->extractBounceRecipientsFromProviderMessage($message, $deliveryStatusBody) as $email) {
+        // B223: only a permanent failure marks the address (a delay, a full mailbox or a rate limit does not)
+        $permanent = $this->bounceIsPermanent($deliveryStatusBody, (string) ($message['subject'] ?? ''));
+        foreach ($permanent ? $this->extractBounceRecipientsFromProviderMessage($message, $deliveryStatusBody) : [] as $email) {
           $contactId = (int) $contactsModel->getContactIdByEmail($email);
           if ($contactId <= 0) {
             continue;
@@ -4072,6 +4592,8 @@ class EcaModelPpsgen extends BaseModelPpsgen
           if (!empty($addedTagIds)) {
             $stats['tagged']++;
           }
+          require_once PPSGEN_PLUGIN_DIR . 'modules/contact/bounce.php';
+          CesBouncePpsgen::mark($contactId, (string) ($message['subject'] ?? 'bounce'));
         }
         if (!empty($mailSettings['auto_bounce_move_to_trash']) && !empty($message['provider_message_id'])) {
           $messagesToTrash[] = (string) $message['provider_message_id'];
@@ -4134,6 +4656,23 @@ class EcaModelPpsgen extends BaseModelPpsgen
       ]);
     }
     return $stats;
+  }
+
+  /**
+   * B223: a delivery failure that will not go away by itself: DSN status 5.x.x / "Action: failed", or a bounce
+   * without a DSN status. A 4.x.x status, "Action: delayed" or a delay notice is temporary (full mailbox, rate limit,
+   * time-out): the address stays as it is.
+   */
+  protected function bounceIsPermanent(string $dsn, string $subject = ''): bool
+  {
+    $hard = preg_match('/Status:\s*5\.\d+\.\d+/i', $dsn) || preg_match('/Action:\s*failed/i', $dsn);
+    if ($hard) {
+      return true;
+    }
+    if (preg_match('/Status:\s*4\.\d+\.\d+/i', $dsn) || preg_match('/Action:\s*delayed/i', $dsn)) {
+      return false;
+    }
+    return !preg_match('/\b(delay|delayed|retrying|will retry|temporar)/i', $subject);
   }
 
   protected function providerMessageIsBounce(array $message, string $deliveryStatusBody): bool
@@ -4646,8 +5185,12 @@ class EcaModelPpsgen extends BaseModelPpsgen
   public function unsubscribeContact($contact_id, $chain_id, $step_id = 0)
   {
     global $wpdb;
-    $flow = $wpdb->get_row($wpdb->prepare("SELECT id, current_step_id FROM {$wpdb->prefix}ppsgen_eca_flow WHERE chain_id = %d AND contact_id = %d AND status = 'active'", $chain_id, $contact_id), ARRAY_A);
+    // The link is in an email the contact got: it works while the flow runs and after it finished or was left
+    $flow = $wpdb->get_row($wpdb->prepare("SELECT id, current_step_id, status FROM {$wpdb->prefix}ppsgen_eca_flow WHERE chain_id = %d AND contact_id = %d ORDER BY id DESC LIMIT 1", $chain_id, $contact_id), ARRAY_A);
     $flow_id = !empty($flow['id']) ? (int) $flow['id'] : 0;
+    if (!empty($flow_id) && ($flow['status'] ?? '') === 'unsubscribed') {
+      return true;
+    }
     if (!empty($flow_id)) {
       $now = current_time('mysql');
       $step_id = !empty($step_id) ? (int) $step_id : (int) ($flow['current_step_id'] ?? 0);
@@ -4662,7 +5205,8 @@ class EcaModelPpsgen extends BaseModelPpsgen
   public function canUnsubscribeContact($contact_id, $chain_id)
   {
     global $wpdb;
-    return $flow_id = $wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}ppsgen_eca_flow WHERE chain_id = %d AND contact_id = %d AND status = 'active'", $chain_id, $contact_id));
+    // Any flow of this contact in this automation (also finished, left or already unsubscribed): the page opens
+    return $flow_id = $wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}ppsgen_eca_flow WHERE chain_id = %d AND contact_id = %d LIMIT 1", $chain_id, $contact_id));
   }
 
   public function parseUnsubscribeHash(string $hash)
@@ -4755,7 +5299,8 @@ class EcaModelPpsgen extends BaseModelPpsgen
   protected function pickRandomEmailSubject($subject): string
   {
     $subject = is_scalar($subject) ? (string) $subject : '';
-    $variants = preg_split('/[\r\n,]+/', $subject);
+    // one subject per line; a comma is part of the subject (B216; older one-line comma lists: InstallerPpsgen::maybeSplitLegacyCommaSubjects)
+    $variants = preg_split('/[\r\n]+/', $subject);
     if (!is_array($variants)) {
       $variants = [$subject];
     }
@@ -4772,6 +5317,225 @@ class EcaModelPpsgen extends BaseModelPpsgen
     return $variants[wp_rand(0, count($variants) - 1)];
   }
 
+  /** {{contact.slug|fallback}} in a subject: the contact's value as plain text (a list answer as "a, b"), else the fallback */
+  public function fillSubjectMergeTags(string $subject, int $contactId, array $contactFieldMap): string
+  {
+    if ($subject === '' || strpos($subject, '{{') === false) {
+      return $subject;
+    }
+    global $wpdb;
+    $filled = preg_replace_callback('/\{\{\s*contact\.([a-zA-Z0-9_]+)(?:\|([^}]+))?\s*\}\}/', function ($m) use ($wpdb, $contactId, $contactFieldMap) {
+      $value = '';
+      $fieldId = (int) ($contactFieldMap[$m[1]] ?? 0);
+      if ($contactId > 0 && $fieldId > 0) {
+        $value = (string) $wpdb->get_var($wpdb->prepare("SELECT value FROM {$wpdb->prefix}ppsgen_contact_field_values WHERE contact_id = %d AND field_id = %d", $contactId, $fieldId));
+        if ($value !== '' && $value[0] === '[') {
+          $list = json_decode($value, true);
+          if (is_array($list)) {
+            $value = implode(', ', array_map('strval', array_filter($list, 'is_scalar')));
+          }
+        }
+      }
+      $value = $value !== '' ? $value : trim((string) ($m[2] ?? ''));
+      return trim((string) preg_replace('/\s+/', ' ', wp_strip_all_tags($value)));
+    }, $subject);
+    return is_string($filled) ? $filled : $subject;
+  }
+
+  // the subject variants of a step, as the sender reads them: one per line, a comma is part of the subject (B216)
+  public function getEmailSubjectVariants($subject): array
+  {
+    $subject = is_scalar($subject) ? (string) $subject : '';
+    $variants = preg_split('/[\r\n]+/', $subject);
+    $variants = is_array($variants) ? $variants : [$subject];
+    return array_values(array_filter(array_map(static function ($variant) {
+      $variant = trim(wp_strip_all_tags((string) $variant));
+      return preg_replace('/\s+/', ' ', str_replace(["\r", "\n"], ' ', $variant));
+    }, $variants), static function ($variant) {
+      return $variant !== '';
+    }));
+  }
+
+  // which variant a contact gets: the same one every time (Cd subject test: opens can be told apart per subject)
+  public function subjectIndexFor(int $chainId, int $contactId, int $count): int
+  {
+    return $count > 1 ? (int) (abs(crc32($chainId . ':' . $contactId)) % $count) : 0;
+  }
+
+  /**
+   * Cd subject test of a newsletter with "send the winner to the rest" (step settings subject_winner / subject_test_pct /
+   * subject_test_hours, PRO, off by default): the subjects go to a test part of the list, the others wait and get the
+   * subject with the best open rate once the test time is over. Empty array = the plan is off for this step.
+   */
+  public function subjectWinnerPlan(int $chainId, $stepSettings): array
+  {
+    $s = is_array($stepSettings) ? $stepSettings : [];
+    if (empty($s['subject_winner']) || (string) $s['subject_winner'] !== '1') {
+      return [];
+    }
+    $variants = $this->getEmailSubjectVariants($s['email_subject'] ?? '');
+    if (count($variants) < 2 || !$this->isNewsletter($chainId)) {
+      return [];
+    }
+    if (!class_exists('CesAbPpsgen') && is_file(PPSGEN_PLUGIN_DIR . 'modules/popup/ab.php')) {
+      require_once PPSGEN_PLUGIN_DIR . 'modules/popup/ab.php';
+    }
+    if (!class_exists('CesAbPpsgen') || !CesAbPpsgen::available()) {
+      return [];
+    }
+    $pct = (int) ($s['subject_test_pct'] ?? 20);
+    $hours = (int) ($s['subject_test_hours'] ?? 4);
+    return [
+      'variants' => $variants,
+      'pct' => in_array($pct, self::SUBJECT_TEST_PCTS, true) ? $pct : 20,
+      'hours' => in_array($hours, self::SUBJECT_TEST_HOURS, true) ? $hours : 4,
+    ];
+  }
+
+  const SUBJECT_TEST_PCTS = [10, 20, 30, 50];
+  const SUBJECT_TEST_HOURS = [1, 2, 4, 8, 24];
+
+  // the test part of the list: the same contacts every time (a hash of its own, so the subjects split evenly inside it)
+  public function inSubjectTestGroup(int $chainId, int $contactId, int $pct): bool
+  {
+    return (int) (abs(crc32('test:' . $chainId . ':' . $contactId)) % 100) < $pct;
+  }
+
+  // when the winner is picked: the newsletter's send time + the test hours (0 = not sent yet)
+  public function subjectWinnerDecideAt(int $chainId, int $hours): int
+  {
+    $sentAt = (int) $this->getOption('sent_at', 'newsletter', $chainId, 'eca');
+    return $sentAt > 0 ? $sentAt + $hours * HOUR_IN_SECONDS : 0;
+  }
+
+  /**
+   * The winning subject of a newsletter step: -1 while the test runs; picked once when its time is over (best unique open
+   * rate in the test part, then clicks, then the first subject) and kept.
+   */
+  public function getSubjectWinner(int $chainId, int $stepId, array $plan): int
+  {
+    $key = 'subject_winner_' . $stepId;
+    $saved = $this->getOption($key, 'newsletter', $chainId, 'eca');
+    if (is_array($saved) && isset($saved['i'])) {
+      return (int) $saved['i'];
+    }
+    $decideAt = $this->subjectWinnerDecideAt($chainId, (int) $plan['hours']);
+    if ($decideAt <= 0 || current_time('timestamp') < $decideAt) {
+      return -1;
+    }
+    $rows = $this->subjectTestRows($chainId, $stepId, $plan['variants'], $plan);
+    $best = 0;
+    foreach ($rows as $i => $r) {
+      $rate = $r['sent'] ? $r['opened'] / $r['sent'] : 0;
+      $bestRate = $rows[$best]['sent'] ? $rows[$best]['opened'] / $rows[$best]['sent'] : 0;
+      if ($rate > $bestRate || ($rate === $bestRate && $r['clicked'] > $rows[$best]['clicked'])) {
+        $best = $i;
+      }
+    }
+    $this->updateOption($key, 'newsletter', ['i' => $best, 'at' => current_time('timestamp')], $chainId, 'eca', 'json');
+    return $best;
+  }
+
+  // the subject index a contact gets from the winner plan: the winner for the rest once picked, -1 = the usual split
+  public function subjectWinnerFor(int $chainId, int $stepId, $stepSettings, int $contactId): int
+  {
+    $plan = $this->subjectWinnerPlan($chainId, $stepSettings);
+    if (!$plan || $this->inSubjectTestGroup($chainId, $contactId, $plan['pct'])) {
+      return -1;
+    }
+    return $this->getSubjectWinner($chainId, $stepId, $plan);
+  }
+
+  /**
+   * Flow cron: a contact outside the test part of a running winner test waits until the winner is picked (its next run is
+   * moved to that time). true = held, nothing sent now.
+   */
+  protected function holdForSubjectWinner(array $flow, array $step): bool
+  {
+    $chainId = (int) $flow['chain_id'];
+    $settings = $step['settings_array'] ?? [];
+    $plan = $this->subjectWinnerPlan($chainId, $settings);
+    if (!$plan || $this->inSubjectTestGroup($chainId, (int) $flow['contact_id'], $plan['pct'])) {
+      return false;
+    }
+    if ($this->getSubjectWinner($chainId, (int) $step['id'], $plan) >= 0) {
+      return false;
+    }
+    $decideAt = $this->subjectWinnerDecideAt($chainId, $plan['hours']);
+    if ($decideAt <= 0) {
+      return false;
+    }
+    global $wpdb;
+    $wpdb->update("{$wpdb->prefix}ppsgen_eca_flow", ['next_run_at' => wp_date('Y-m-d H:i:s', $decideAt + 60, new \DateTimeZone('UTC')), 'updated_at' => current_time('mysql')], ['id' => (int) $flow['id']]);
+    return true;
+  }
+
+  // per subject: sent / opened / clicked (unique contacts, suspicious opens out); with a winner plan only the test part
+  protected function subjectTestRows(int $chainId, int $stepId, array $variants, array $plan = []): array
+  {
+    global $wpdb;
+    $rows = array_fill(0, count($variants), ['sent' => 0, 'opened' => 0, 'clicked' => 0]);
+    $inTest = function (int $cid) use ($chainId, $plan): bool {
+      return !$plan || $this->inSubjectTestGroup($chainId, $cid, (int) $plan['pct']);
+    };
+    $sent = (array) $wpdb->get_col($wpdb->prepare("SELECT DISTINCT contact_id FROM {$wpdb->prefix}ppsgen_eca_flow_logs WHERE chain_id = %d AND step_id = %d AND status = 'success'", $chainId, $stepId));
+    foreach ($sent as $cid) {
+      if ($inTest((int) $cid)) {
+        $rows[$this->subjectIndexFor($chainId, (int) $cid, count($variants))]['sent']++;
+      }
+    }
+    $events = (array) $wpdb->get_results($wpdb->prepare("SELECT event_type, contact_id FROM {$wpdb->prefix}ppsgen_eca_step_events WHERE chain_id = %d AND step_id = %d AND is_suspicious = 0 AND event_type IN ('open', 'click') GROUP BY event_type, contact_id", $chainId, $stepId), ARRAY_A);
+    foreach ($events as $e) {
+      if ($inTest((int) $e['contact_id'])) {
+        $rows[$this->subjectIndexFor($chainId, (int) $e['contact_id'], count($variants))][$e['event_type'] === 'open' ? 'opened' : 'clicked']++;
+      }
+    }
+    return $rows;
+  }
+
+  /**
+   * Cd subject test of a newsletter / automation step with several subjects: per subject, how many got it, opened
+   * and clicked (unique contacts, suspicious opens left out).
+   */
+  public function getSubjectTest(int $chainId): array
+  {
+    global $wpdb;
+    $out = [];
+    foreach ((array) $this->getChainStep($chainId) as $step) {
+      $settings = $this->_prepareValueFromStore((string) ($step['settings'] ?? ''), 'json');
+      $variants = $this->getEmailSubjectVariants(is_array($settings) ? ($settings['email_subject'] ?? '') : '');
+      if (count($variants) < 2) {
+        continue;
+      }
+      $stepId = (int) $step['id'];
+      $plan = $this->subjectWinnerPlan($chainId, $settings);
+      $rows = $this->subjectTestRows($chainId, $stepId, $variants, $plan);
+      foreach ($variants as $i => $v) {
+        $rows[$i]['subject'] = $v;
+      }
+      $test = ['step' => (string) ($step['name'] ?? ''), 'rows' => $rows];
+      if ($plan) {
+        // the rest of the list: who got the winner, and when it is / was picked
+        $saved = $this->getOption('subject_winner_' . $stepId, 'newsletter', $chainId, 'eca');
+        $test['plan'] = [
+          'pct' => $plan['pct'],
+          'hours' => $plan['hours'],
+          'decide_at' => $this->subjectWinnerDecideAt($chainId, $plan['hours']),
+          'winner' => is_array($saved) && isset($saved['i']) ? (int) $saved['i'] : -1,
+          'picked_at' => is_array($saved) ? (int) ($saved['at'] ?? 0) : 0,
+        ];
+        $rest = 0;
+        $sent = (array) $wpdb->get_col($wpdb->prepare("SELECT DISTINCT contact_id FROM {$wpdb->prefix}ppsgen_eca_flow_logs WHERE chain_id = %d AND step_id = %d AND status = 'success'", $chainId, $stepId));
+        foreach ($sent as $cid) {
+          $rest += $this->inSubjectTestGroup($chainId, (int) $cid, $plan['pct']) ? 0 : 1;
+        }
+        $test['plan']['rest_sent'] = $rest;
+      }
+      $out[] = $test;
+    }
+    return $out;
+  }
+
   protected function buildEmailByStep(int $stepId, string $email, int $contactId, int $flowId, int $chainId, array $contactFieldMap)
   {
     global $wpdb;
@@ -4780,7 +5544,14 @@ class EcaModelPpsgen extends BaseModelPpsgen
       return false;
     }
     $settings = $this->_prepareValueFromStore($stepData['settings'], 'json');
-    $emailSubject = $this->pickRandomEmailSubject($settings['email_subject'] ?? '');
+    // several subjects: each contact always gets the same one, so the subject test can count opens per subject
+    $subjectVariants = $this->getEmailSubjectVariants($settings['email_subject'] ?? '');
+    $emailSubject = $subjectVariants ? $subjectVariants[$this->subjectIndexFor($chainId, $contactId, count($subjectVariants))] : '';
+    // a newsletter that sends the winner to the rest: outside the test part, the winning subject
+    $winner = count($subjectVariants) > 1 ? $this->subjectWinnerFor($chainId, $stepId, $settings, $contactId) : -1;
+    if ($winner >= 0 && isset($subjectVariants[$winner])) {
+      $emailSubject = $subjectVariants[$winner];
+    }
     $html = $stepData['html'];
     $chainRow = $this->getChainById($chainId);
     $chainSettings = !empty($chainRow['settings']) ? $this->_prepareValueFromStore($chainRow['settings'], 'json') : [];
@@ -4839,16 +5610,36 @@ class EcaModelPpsgen extends BaseModelPpsgen
         $query = $wpdb->prepare("SELECT field_id, value FROM {$wpdb->prefix}ppsgen_contact_field_values WHERE contact_id = %d AND field_id IN ($placeholders)", array_merge([$contactId], $fieldIds));
         $rows = $wpdb->get_results($query, OBJECT_K);
       }
-      foreach ($placeholdersMap as $slug => $items) {
+      // A merge tag inside a link address: the filled-in address is checked as a URL (a value never becomes a script link)
+      $valueFor = function ($slug, $default) use ($slugToFieldId, $rows) {
         $fieldId = $slugToFieldId[$slug] ?? null;
         $dbValue = $fieldId && isset($rows[$fieldId]) ? (string) $rows[$fieldId]->value : '';
+        // a select / checkbox answer is kept as ["10:30"]: the answers, not the brackets (CES 2.3.0)
+        if ($dbValue !== '' && $dbValue[0] === '[') {
+          $list = json_decode($dbValue, true);
+          if (is_array($list)) {
+            $dbValue = implode(', ', array_map('strval', array_filter($list, 'is_scalar')));
+          }
+        }
+        return $dbValue !== '' ? $dbValue : trim((string) $default);
+      };
+      $html = preg_replace_callback('/(\shref=)(["\'])([^"\']*\{\{\s*contact\.[^"\']*)\2/i', function ($m) use ($valueFor) {
+        $url = preg_replace_callback('/\{\{\s*contact\.([a-zA-Z0-9_]+)(?:\|([^}]+))?\s*\}\}/', function ($t) use ($valueFor) {
+          return $valueFor($t[1], $t[2] ?? '');
+        }, html_entity_decode($m[3], ENT_QUOTES));
+        return $m[1] . $m[2] . esc_url($url) . $m[2];
+      }, $html);
+      foreach ($placeholdersMap as $slug => $items) {
         foreach ($items as $item) {
-          $value = $dbValue !== '' ? $dbValue : $item['default'];
-          $html = str_replace($item['search'], esc_html($value), $html);
+          $html = str_replace($item['search'], esc_html($valueFor($slug, $item['default'])), $html);
         }
       }
     }
     //Replace for {{contact.*}} field values END
+    // CES 2.3.0: {{cart.*}} (abandoned cart), {{coupon.code}} and other tags filled by the shop features
+    $html = (string) apply_filters('ppsgen_eca_email_html', (string) $html, (int) $contactId, (int) $chainId, (int) $stepId);
+    // {{contact.*}} in the subject too ("Your appointment on {{contact.form_preferred_date}}")
+    $emailSubject = $this->fillSubjectMergeTags((string) $emailSubject, $contactId, $contactFieldMap);
     // Newsletters: preview text, reply-to and UTM tags (before click tracking, so tracked links keep the UTM tags)
     $extraHeaders = [];
     $html = $this->applyNewsletterExtras($chainId, (string) $html, $extraHeaders);
@@ -4880,8 +5671,16 @@ class EcaModelPpsgen extends BaseModelPpsgen
             return str_replace($originalUrl, esc_url($absoluteUrl), $m[0]);
           }
           $hash = $this->buildEcaActionHash($contactId, $flowId, $chainId, $stepId, 'click', $absoluteUrl);
-          $delimiter = str_contains($absoluteUrl, '?') ? '&' : '?';
-          $trackedUrl = $absoluteUrl . $delimiter . rawurlencode($actionQueryArg) . '=' . rawurlencode($hash);
+          // The tracking argument goes before a #anchor: after it the browser never sends it and the anchor breaks
+          $fragment = '';
+          $hashPos = strpos($absoluteUrl, '#');
+          $baseUrl = $absoluteUrl;
+          if ($hashPos !== false) {
+            $fragment = substr($absoluteUrl, $hashPos);
+            $baseUrl = substr($absoluteUrl, 0, $hashPos);
+          }
+          $delimiter = str_contains($baseUrl, '?') ? '&' : '?';
+          $trackedUrl = $baseUrl . $delimiter . rawurlencode($actionQueryArg) . '=' . rawurlencode($hash) . $fragment;
           return str_replace($originalUrl, esc_url($trackedUrl), $m[0]);
         },
         $html,
@@ -4932,7 +5731,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
     $dashboardModel = $this->getFrame()->getModule('dashboard')->getModel();
     $mailConfigs = $dashboardModel->getBounceMailConfigs();
     if (empty($mailConfigs)) {
-      return ['error' => __('SMTP/IMAP is disabled. Bounce processing is unavailable when using PHP mail().', 'ppsgen')];
+      return ['error' => __('SMTP/IMAP is disabled. Bounce processing is unavailable when using PHP mail().', 'popup-by-supsystic')];
     }
     $stats = [
       'total_found' => 0,
@@ -4975,7 +5774,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
     $moveToTrash = !empty($mailSettings['auto_bounce_move_to_trash']);
     $maxMessagesPerRun = max(1, (int) ($mailSettings['auto_bounce_max_messages_per_run'] ?? 50));
     if (!$host || !$user || !$pass || !$port) {
-      return ['error' => __('SMTP/IMAP settings are incomplete. Cannot connect to mailbox.', 'ppsgen')];
+      return ['error' => __('SMTP/IMAP settings are incomplete. Cannot connect to mailbox.', 'popup-by-supsystic')];
     }
     $mailbox = sprintf('{%s:%d/imap/%s}INBOX', $host, $port, $secure);
     imap_timeout(IMAP_OPENTIMEOUT, 30);
@@ -5004,7 +5803,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
     $contactTagIds = $this->resolveBounceContactTagIds($mailSettings);
     if (empty($contactTagIds)) {
       imap_close($imap);
-      return ['error' => __('Bounce error tags could not be created.', 'ppsgen')];
+      return ['error' => __('Bounce error tags could not be created.', 'popup-by-supsystic')];
     }
     $toMove = [];
     foreach ($emails as $emailNumber) {
@@ -5032,6 +5831,10 @@ class EcaModelPpsgen extends BaseModelPpsgen
       }
       $stats['bounced']++;
       preg_match_all('/Final-Recipient:\s*rfc822;\s*([^\s]+)/i', $dsnBody, $matches);
+      // B223: only a permanent failure marks the address (a delay, a full mailbox or a rate limit does not)
+      if (!$this->bounceIsPermanent($dsnBody)) {
+        $matches[1] = [];
+      }
       if (!empty($matches[1])) {
         foreach (array_unique($matches[1]) as $email) {
           $email = sanitize_email((string) $email);
@@ -5046,6 +5849,8 @@ class EcaModelPpsgen extends BaseModelPpsgen
             if (!empty($addedTagIds)) {
               $stats['tagged']++;
             }
+            require_once PPSGEN_PLUGIN_DIR . 'modules/contact/bounce.php';
+            CesBouncePpsgen::mark((int) $contactId, 'bounce');
           }
         }
       $toMove[] = $emailNumber;
@@ -5177,6 +5982,32 @@ class EcaModelPpsgen extends BaseModelPpsgen
     return $contact->getModel()->contactMatchesSavedList($contactId, $listId);
   }
 
+  // CES 2.3.0: newsletters leave out contacts without an email (they are not counted and never queued)
+  public function contactHasNoEmail(int $contactId): bool
+  {
+    global $wpdb;
+    $fieldId = $this->getEmailFieldId();
+    if ($fieldId <= 0) {
+      return false;
+    }
+    return !(bool) $wpdb->get_var($wpdb->prepare(
+      "SELECT 1 FROM {$wpdb->prefix}ppsgen_contact_field_values WHERE contact_id = %d AND field_id = %d AND value LIKE %s LIMIT 1",
+      $contactId,
+      $fieldId,
+      '%@%'
+    ));
+  }
+
+  protected function getEmailFieldId(): int
+  {
+    static $id = null;
+    if ($id === null) {
+      global $wpdb;
+      $id = (int) $wpdb->get_var("SELECT id FROM {$wpdb->prefix}ppsgen_contact_fields WHERE slug = 'email'");
+    }
+    return $id;
+  }
+
   // Newsletters never go to people who unsubscribed from any campaign before
   public function contactHasUnsubscribed(int $contactId): bool
   {
@@ -5226,12 +6057,12 @@ class EcaModelPpsgen extends BaseModelPpsgen
 
   public function createNewsletter(string $name)
   {
-    $chainId = $this->createChain($name !== '' ? $name : __('New newsletter', 'ppsgen'));
+    $chainId = $this->createChain($name !== '' ? $name : __('New newsletter', 'popup-by-supsystic'));
     if (empty($chainId)) {
       return false;
     }
     $this->markNewsletter((int) $chainId);
-    $this->addNewChainStep((int) $chainId, __('Newsletter email', 'ppsgen'));
+    $this->addNewChainStep((int) $chainId, __('Newsletter email', 'popup-by-supsystic'));
     return (int) $chainId;
   }
 
@@ -5254,12 +6085,12 @@ class EcaModelPpsgen extends BaseModelPpsgen
   public function setNewsletterExtras(int $chainId, string $previewText, string $replyTo, bool $utm): array
   {
     if ((int) $this->getOption('sent_at', 'newsletter', $chainId, 'eca') > 0) {
-      return ['ok' => false, 'message' => __('This newsletter has already been sent.', 'ppsgen')];
+      return ['ok' => false, 'message' => __('This newsletter has already been sent.', 'popup-by-supsystic')];
     }
     $previewText = trim(mb_substr(sanitize_text_field($previewText), 0, 150));
     $replyTo = trim($replyTo);
     if ($replyTo !== '' && !is_email($replyTo)) {
-      return ['ok' => false, 'message' => __('The reply-to address is not a valid email address.', 'ppsgen')];
+      return ['ok' => false, 'message' => __('The reply-to address is not a valid email address.', 'popup-by-supsystic')];
     }
     foreach (['preview_text' => $previewText, 'reply_to' => sanitize_email($replyTo), 'utm' => $utm ? '1' : ''] as $name => $value) {
       if ($value === '') {
@@ -5268,7 +6099,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
         $this->updateOption($name, 'newsletter', $value, $chainId, 'eca', 'json');
       }
     }
-    return ['ok' => true, 'message' => __('Saved.', 'ppsgen')];
+    return ['ok' => true, 'message' => __('Saved.', 'popup-by-supsystic')];
   }
 
   // Adds the preview text (hidden preheader), the Reply-To header and UTM tags on links to this site
@@ -5322,6 +6153,315 @@ class EcaModelPpsgen extends BaseModelPpsgen
     $this->newsletterIds = null;
   }
 
+  //=====================================
+  //  CES 2.3.0: who an automation's entry rules match now
+  //=====================================
+
+  // The entry / exit settings to count with: the saved ones or the unsaved values of the Entry panel, cleaned
+  public function normalizeEntrySettings(array $input): array
+  {
+    $out = [];
+    foreach (['entry_tag_yes', 'entry_tag_not', 'exit_tag_yes', 'exit_tag_not'] as $key) {
+      $out[$key] = $this->normalizeConditionIds($input[$key] ?? []);
+      $out[$key . '_condition'] = ($input[$key . '_condition'] ?? 'or') === 'and' ? 'and' : 'or';
+    }
+    $out['entry_list_id'] = sanitize_key((string) ($input['entry_list_id'] ?? ''));
+    $out['is_verified'] = !empty($input['is_verified']) ? 1 : 0;
+    // an automation that starts on an event (a purchase, a left cart…): the rules above only narrow who enters
+    $out['entry_event'] = sanitize_key((string) ($input['entry_event'] ?? ''));
+    foreach (['entry', 'exit'] as $logic) {
+      $rules = [];
+      foreach ((array) ($input[$logic . '_field'] ?? []) as $rule) {
+        if (!is_array($rule) || empty($rule['slug'])) {
+          continue;
+        }
+        $value = $rule['value'] ?? '';
+        $rules[] = [
+          'slug' => sanitize_key((string) $rule['slug']),
+          'operator' => sanitize_key((string) ($rule['operator'] ?? 'equals')),
+          'value' => is_array($value) ? array_map('sanitize_text_field', array_map('strval', $value)) : sanitize_text_field((string) $value),
+        ];
+      }
+      $out[$logic . '_field'] = $rules;
+      $out[$logic . '_field_condition'] = ($input[$logic . '_field_condition'] ?? 'or') === 'and' ? 'and' : 'or';
+    }
+    return $out;
+  }
+
+  protected function getSavedEntrySettings(int $chainId): array
+  {
+    $chain = $this->getChainById($chainId);
+    $settings = !empty($chain['settings']) ? $this->_prepareValueFromStore($chain['settings'], 'json') : [];
+    return $this->normalizeEntrySettings(is_array($settings) ? $settings : []);
+  }
+
+  // "Has these tags" / "has none of these" rules of the entry or the exit, as SQL on contacts c
+  protected function getTagRulesSql(array $settings, string $logic): array
+  {
+    global $wpdb;
+    $tagsTable = $wpdb->prefix . 'ppsgen_contact_to_tags';
+    $where = [];
+    $params = [];
+    foreach ([$logic . '_tag_yes' => true, $logic . '_tag_not' => false] as $key => $mustHave) {
+      $tags = $this->normalizeConditionIds($settings[$key] ?? []);
+      if (empty($tags)) {
+        continue;
+      }
+      $placeholders = implode(',', array_fill(0, count($tags), '%d'));
+      $all = ($settings[$key . '_condition'] ?? 'or') === 'and';
+      if ($mustHave) {
+        $where[] = $all
+          ? "(SELECT COUNT(DISTINCT t.tag_id) FROM {$tagsTable} t WHERE t.contact_id = c.id AND t.tag_id IN ($placeholders)) = " . count($tags)
+          : "EXISTS (SELECT 1 FROM {$tagsTable} t WHERE t.contact_id = c.id AND t.tag_id IN ($placeholders))";
+      } else {
+        // contactHasNotTags: "or" = has none of them, "and" = does not have all of them
+        $where[] = $all
+          ? "(SELECT COUNT(DISTINCT t.tag_id) FROM {$tagsTable} t WHERE t.contact_id = c.id AND t.tag_id IN ($placeholders)) < " . count($tags)
+          : "NOT EXISTS (SELECT 1 FROM {$tagsTable} t WHERE t.contact_id = c.id AND t.tag_id IN ($placeholders))";
+      }
+      $params = array_merge($params, $tags);
+    }
+    return [$where, $params];
+  }
+
+  // The entry rules as SQL on contacts c: tags and the "Contact is on list" rule (what Free applies)
+  public function getEntryMatchSql(array $settings): array
+  {
+    [$where, $params] = $this->getTagRulesSql($settings, 'entry');
+    array_unshift($where, 'c.deleted_at IS NULL');
+    $listId = (string) ($settings['entry_list_id'] ?? '');
+    if ($listId !== '') {
+      $contactModel = $this->getFrame()->getModule('contact') ? $this->getFrame()->getModule('contact')->getModel() : null;
+      // A deleted list lets nobody in (contactPassesEntryList)
+      $ids = $contactModel && !empty($contactModel->getSavedContactList($listId)) ? $contactModel->getContactIdsBySavedList($listId) : [];
+      $where[] = $ids ? 'c.id IN (' . implode(',', array_map('intval', $ids)) . ')' : '1=0';
+    }
+    [$extraWhere, $extraParams] = $this->getEntryExtraSql($settings);
+    return [implode(' AND ', array_merge($where, $extraWhere)), array_merge($params, $extraParams)];
+  }
+
+  // Rules only PRO applies at entry ("verified only", contact field conditions); none on Free
+  protected function getEntryExtraSql(array $settings): array
+  {
+    return [[], []];
+  }
+
+  // Contacts the exit rules would take out again right after they enter ('' = no exit rules apply); PRO only
+  protected function getExitMatchSql(array $settings): array
+  {
+    return ['', []];
+  }
+
+  /**
+   * Contact field conditions as SQL on contacts c, the way evaluateContactFieldConditions() checks one contact:
+   * values compared lower-case and trimmed, option fields (select / radio / checkbox) by their option labels.
+   */
+  protected function getFieldRulesSql(array $rules, string $condition): array
+  {
+    global $wpdb;
+    $values = $wpdb->prefix . 'ppsgen_contact_field_values';
+    $fieldModule = $this->getFrame()->getModule('contact') ? $this->getFrame()->getModule('contact')->getSubmod('contact_field') : null;
+    if (!$fieldModule) {
+      return ['', []];
+    }
+    $parts = [];
+    $params = [];
+    foreach ($rules as $rule) {
+      $field = $fieldModule->getModel()->getContactFieldBySlug((string) ($rule['slug'] ?? ''));
+      if (empty($field)) {
+        continue;
+      }
+      $fieldId = (int) $field['id'];
+      $operator = (string) ($rule['operator'] ?? 'equals');
+      $expected = array_map(static function ($v) {
+        return mb_strtolower(trim((string) $v));
+      }, is_array($rule['value'] ?? null) ? $rule['value'] : [(string) ($rule['value'] ?? '')]);
+      $has = "SELECT 1 FROM {$values} fv WHERE fv.contact_id = c.id AND fv.field_id = %d AND TRIM(fv.value) <> ''";
+      if (in_array($field['field_type'], ['checkbox', 'radio', 'select'], true)) {
+        // The option values whose label passes the test; the contact matches when it has one of them
+        $options = $this->_prepareValueFromStore((string) ($field['options'] ?? ''));
+        $optionValues = [];
+        $passing = [];
+        foreach (is_array($options) ? $options : [] as $option) {
+          foreach (isset($option['value']) ? [$option] : (is_array($option) ? $option : []) as $o) {
+            if (!is_array($o) || !isset($o['value'])) {
+              continue;
+            }
+            $label = mb_strtolower(trim((string) ($o['label'] ?? '')));
+            $optionValues[] = (string) $o['value'];
+            $test = in_array($operator, ['not_equals', 'not_contains'], true) ? str_replace('not_', '', $operator) : $operator;
+            if ($test === 'equals' ? in_array($label, $expected, true) : $this->evaluateFieldCondition([$label], $expected, $test)) {
+              $passing[] = (string) $o['value'];
+            }
+          }
+        }
+        $anyOf = function (array $list) use ($has, $fieldId, &$params, $wpdb) {
+          if (empty($list)) {
+            return '0';
+          }
+          $or = [];
+          $params[] = $fieldId;
+          foreach ($list as $v) {
+            $or[] = 'fv.value = %s OR fv.value LIKE %s';
+            $params[] = $v;
+            $params[] = '%' . $wpdb->esc_like('"' . $v . '"') . '%';
+          }
+          return "EXISTS ({$has} AND (" . implode(' OR ', $or) . '))';
+        };
+        if ($operator === 'empty') {
+          $parts[] = 'NOT ' . $anyOf($optionValues);
+        } elseif ($operator === 'not_empty') {
+          $parts[] = $anyOf($optionValues);
+        } elseif (in_array($operator, ['not_equals', 'not_contains'], true)) {
+          $parts[] = 'NOT ' . $anyOf($passing);
+        } else {
+          $parts[] = $anyOf($passing);
+        }
+        continue;
+      }
+      switch ($operator) {
+        case 'equals':
+        case 'not_equals':
+          $sql = "EXISTS ({$has} AND LOWER(TRIM(fv.value)) IN (" . implode(',', array_fill(0, count($expected), '%s')) . '))';
+          $params = array_merge($params, [$fieldId], $expected);
+          $parts[] = $operator === 'equals' ? $sql : "NOT {$sql}";
+          break;
+        case 'contains':
+        case 'not_contains':
+        case 'starts_with':
+        case 'ends_with':
+          $likes = [];
+          $params[] = $fieldId;
+          foreach ($expected as $v) {
+            $likes[] = 'LOWER(fv.value) LIKE %s';
+            $v = $wpdb->esc_like($v);
+            $params[] = $operator === 'starts_with' ? $v . '%' : ($operator === 'ends_with' ? '%' . $v : '%' . $v . '%');
+          }
+          $sql = "EXISTS ({$has} AND (" . implode(' OR ', $likes) . '))';
+          $parts[] = $operator === 'not_contains' ? "NOT {$sql}" : $sql;
+          break;
+        case 'empty':
+        case 'not_empty':
+          $params[] = $fieldId;
+          $parts[] = ($operator === 'empty' ? 'NOT ' : '') . "EXISTS ({$has})";
+          break;
+        case 'greater':
+        case 'greater_equal':
+        case 'less':
+        case 'less_equal':
+          $sign = ['greater' => '>', 'greater_equal' => '>=', 'less' => '<', 'less_equal' => '<='][$operator];
+          $parts[] = "COALESCE((SELECT CAST(TRIM(fv.value) AS DECIMAL(20,6)) FROM {$values} fv WHERE fv.contact_id = c.id AND fv.field_id = %d AND TRIM(fv.value) <> '' ORDER BY fv.value LIMIT 1), 0) {$sign} %f";
+          $params[] = $fieldId;
+          $params[] = (float) ($expected[0] ?? 0);
+          break;
+        default:
+          $parts[] = '0';
+      }
+    }
+    if (empty($parts)) {
+      return ['', []];
+    }
+    return ['(' . implode($condition === 'and' ? ' AND ' : ' OR ', $parts) . ')', $params];
+  }
+
+  // The contacts that would start the automation now: match the entry rules, are not in it yet and would not
+  // leave it again at once (exit rules)
+  public function getEntryMatchIdsSql(int $chainId, ?array $settings = null): array
+  {
+    global $wpdb;
+    $settings = $settings === null ? $this->getSavedEntrySettings($chainId) : $this->normalizeEntrySettings($settings);
+    [$entryWhere, $entryParams] = $this->getEntryMatchSql($settings);
+    [$exitWhere, $exitParams] = $this->getExitMatchSql($settings);
+    $sql = "SELECT c.id FROM {$wpdb->prefix}ppsgen_contacts c WHERE {$entryWhere}"
+      . " AND NOT EXISTS (SELECT 1 FROM {$wpdb->prefix}ppsgen_eca_flow f WHERE f.contact_id = c.id AND f.chain_id = %d)"
+      . ($exitWhere !== '' ? " AND NOT {$exitWhere}" : '');
+    return [$sql, array_merge($entryParams, [$chainId], $exitParams)];
+  }
+
+  /**
+   * How many contacts the entry rules match now, in one COUNT query: new (they would start), already in it,
+   * unsubscribed from it, taken out again by the exit rules, and (Free) beyond the reachable contacts.
+   */
+  public function countEntryAudience(int $chainId, ?array $settings = null): array
+  {
+    global $wpdb;
+    $settings = $settings === null ? $this->getSavedEntrySettings($chainId) : $this->normalizeEntrySettings($settings);
+    [$entryWhere, $entryParams] = $this->getEntryMatchSql($settings);
+    [$exitWhere, $exitParams] = $this->getExitMatchSql($settings);
+    $flows = $wpdb->prefix . 'ppsgen_eca_flow';
+    $limited = function_exists('ppsgen_contact_limit_applies') && ppsgen_contact_limit_applies() && defined('PPSGEN_FREE_REACHABLE_CONTACTS');
+    $beyond = $limited
+      ? "c.id NOT IN (SELECT r.id FROM (SELECT id FROM {$wpdb->prefix}ppsgen_contacts WHERE deleted_at IS NULL ORDER BY created_at ASC, id ASC LIMIT " . (int) PPSGEN_FREE_REACHABLE_CONTACTS . ') r)'
+      : '0';
+    $sql = "SELECT COUNT(*) AS total,
+        COALESCE(SUM(x.in_flow = 1 AND x.unsub = 0), 0) AS already,
+        COALESCE(SUM(x.unsub = 1), 0) AS unsubscribed,
+        COALESCE(SUM(x.in_flow = 0 AND x.exiting = 1), 0) AS exiting,
+        COALESCE(SUM(x.in_flow = 0 AND x.exiting = 0), 0) AS fresh,
+        COALESCE(SUM(x.in_flow = 0 AND x.exiting = 0 AND x.beyond = 1), 0) AS beyond
+      FROM (
+        SELECT c.id,
+          EXISTS (SELECT 1 FROM {$flows} f WHERE f.contact_id = c.id AND f.chain_id = %d) AS in_flow,
+          EXISTS (SELECT 1 FROM {$flows} u WHERE u.contact_id = c.id AND u.chain_id = %d AND u.status = 'unsubscribed') AS unsub,
+          " . ($exitWhere !== '' ? $exitWhere : '0') . " AS exiting,
+          {$beyond} AS beyond
+        FROM {$wpdb->prefix}ppsgen_contacts c
+        WHERE {$entryWhere}
+      ) x";
+    // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+    $row = $wpdb->get_row($wpdb->prepare($sql, ...array_merge([$chainId, $chainId], $exitParams, $entryParams)), ARRAY_A);
+    $row = is_array($row) ? $row : [];
+    // Starts on an event: nobody enters by the rules alone, so nobody "matches now" (they enter when it happens)
+    $event = ($settings['entry_event'] ?? '') !== '';
+    return [
+      'match' => $event ? 0 : (int) ($row['fresh'] ?? 0),
+      'already' => (int) ($row['already'] ?? 0),
+      'exiting' => (int) ($row['exiting'] ?? 0),
+      'unsubscribed' => (int) ($row['unsubscribed'] ?? 0),
+      'beyond' => $event ? 0 : (int) ($row['beyond'] ?? 0),
+      'limited' => $limited,
+      'exit_rules' => $exitWhere !== '',
+      'event' => $event,
+    ];
+  }
+
+  // The first contacts that would start: for the "See who" panel
+  public function getEntryAudiencePreview(int $chainId, ?array $settings = null, int $limit = 20): array
+  {
+    global $wpdb;
+    $normalized = $settings === null ? $this->getSavedEntrySettings($chainId) : $this->normalizeEntrySettings($settings);
+    if (($normalized['entry_event'] ?? '') !== '') {
+      return [];
+    }
+    [$sql, $params] = $this->getEntryMatchIdsSql($chainId, $settings);
+    // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+    $ids = array_map('intval', (array) $wpdb->get_col($wpdb->prepare($sql . ' ORDER BY c.id DESC LIMIT %d', ...array_merge($params, [max(1, $limit)]))));
+    if (empty($ids)) {
+      return [];
+    }
+    $in = implode(',', $ids);
+    $people = [];
+    foreach ((array) $wpdb->get_results("SELECT v.contact_id, f.slug, v.value FROM {$wpdb->prefix}ppsgen_contact_field_values v JOIN {$wpdb->prefix}ppsgen_contact_fields f ON f.id = v.field_id WHERE v.contact_id IN ({$in}) AND f.slug IN ('email', 'first_name', 'last_name')", ARRAY_A) as $row) {
+      $people[(int) $row['contact_id']][$row['slug']] = (string) $row['value'];
+    }
+    $tags = [];
+    foreach ((array) $wpdb->get_results("SELECT ct.contact_id, t.slug FROM {$wpdb->prefix}ppsgen_contact_to_tags ct JOIN {$wpdb->prefix}ppsgen_contact_tags t ON t.id = ct.tag_id WHERE ct.contact_id IN ({$in}) ORDER BY t.slug", ARRAY_A) as $row) {
+      $tags[(int) $row['contact_id']][] = (string) $row['slug'];
+    }
+    $out = [];
+    foreach ($ids as $id) {
+      $p = $people[$id] ?? [];
+      $out[] = [
+        'id' => $id,
+        'name' => trim(($p['first_name'] ?? '') . ' ' . ($p['last_name'] ?? '')),
+        'email' => (string) ($p['email'] ?? ''),
+        'tags' => array_slice($tags[$id] ?? [], 0, 4),
+        'url' => admin_url('admin.php?page=ppsgen&tab=contact_edit&id=' . $id),
+      ];
+    }
+    return $out;
+  }
+
   // SQL fragment that keeps only contacts matching the chain's "Send to" (entry) tag rules
   protected function getNewsletterAudienceSql(int $chainId): array
   {
@@ -5332,6 +6472,12 @@ class EcaModelPpsgen extends BaseModelPpsgen
     $tagsTable = $wpdb->prefix . 'ppsgen_contact_to_tags';
     $where = ['c.deleted_at IS NULL', "NOT EXISTS (SELECT 1 FROM {$wpdb->prefix}ppsgen_eca_flow uf WHERE uf.contact_id = c.id AND uf.status = 'unsubscribed')"];
     $params = [];
+    // only contacts with an email (CES 2.3.0 contacts without one are left out)
+    if ($this->getEmailFieldId() > 0) {
+      $where[] = "EXISTS (SELECT 1 FROM {$wpdb->prefix}ppsgen_contact_field_values ef WHERE ef.contact_id = c.id AND ef.field_id = %d AND ef.value LIKE %s)";
+      $params[] = $this->getEmailFieldId();
+      $params[] = '%@%';
+    }
     $rules = [
       'entry_tag_yes' => true,
       'entry_tag_not' => false,
@@ -5369,19 +6515,19 @@ class EcaModelPpsgen extends BaseModelPpsgen
   public function setNewsletterList(int $chainId, string $listId): array
   {
     if ((int) $this->getOption('sent_at', 'newsletter', $chainId, 'eca') > 0) {
-      return ['ok' => false, 'message' => __('This newsletter has already been sent.', 'ppsgen')];
+      return ['ok' => false, 'message' => __('This newsletter has already been sent.', 'popup-by-supsystic')];
     }
     if ($listId === '') {
       $this->deleteOption('list_id', 'newsletter', $chainId, 'eca');
-      return ['ok' => true, 'message' => __('Send to: contacts matching the tags in Send to & options.', 'ppsgen')];
+      return ['ok' => true, 'message' => __('Send to: contacts matching the tags in Send to & options.', 'popup-by-supsystic')];
     }
     $contact = $this->getFrame()->getModule('contact');
     $list = $contact && method_exists($contact->getModel(), 'getSavedContactList') ? $contact->getModel()->getSavedContactList($listId) : [];
     if (empty($list)) {
-      return ['ok' => false, 'message' => __('List not found.', 'ppsgen')];
+      return ['ok' => false, 'message' => __('List not found.', 'popup-by-supsystic')];
     }
     $this->updateOption('list_id', 'newsletter', $listId, $chainId, 'eca', 'json');
-    return ['ok' => true, 'message' => sprintf(__('Send to: list "%s".', 'ppsgen'), $list['name'])];
+    return ['ok' => true, 'message' => sprintf(__('Send to: list "%s".', 'popup-by-supsystic'), $list['name'])];
   }
 
   protected function getNewsletterListContactIds(int $chainId, string $listId): array
@@ -5392,7 +6538,14 @@ class EcaModelPpsgen extends BaseModelPpsgen
       return [];
     }
     $unsubscribed = array_map('intval', (array) $wpdb->get_col("SELECT DISTINCT contact_id FROM {$wpdb->prefix}ppsgen_eca_flow WHERE status = 'unsubscribed'"));
-    return array_values(array_diff($ids, $unsubscribed));
+    $ids = array_values(array_diff($ids, $unsubscribed));
+    // only contacts with an email
+    $fieldId = $this->getEmailFieldId();
+    if ($fieldId > 0 && $ids) {
+      $withEmail = array_map('intval', (array) $wpdb->get_col($wpdb->prepare("SELECT contact_id FROM {$wpdb->prefix}ppsgen_contact_field_values WHERE field_id = %d AND value LIKE %s", $fieldId, '%@%')));
+      $ids = array_values(array_intersect(array_map('intval', $ids), $withEmail));
+    }
+    return $ids;
   }
 
   // How many people in the audience the Free plan will not email (beyond the first 500 contacts)
@@ -5425,22 +6578,44 @@ class EcaModelPpsgen extends BaseModelPpsgen
     $listId = $this->getNewsletterListId($chainId);
     if ($listId !== '') {
       $list = $this->getFrame()->getModule('contact')->getModel()->getSavedContactList($listId);
-      return sprintf(__('List: %s', 'ppsgen'), (string) ($list['name'] ?? ''));
+      return sprintf(__('List: %s', 'popup-by-supsystic'), (string) ($list['name'] ?? ''));
     }
     $tags = $this->getNewsletterAudienceTagLabels($chainId);
-    return !empty($tags) ? implode(', ', $tags) : __('All contacts', 'ppsgen');
+    return !empty($tags) ? implode(', ', $tags) : __('All contacts', 'popup-by-supsystic');
   }
 
+  // B223: who the newsletter goes to, bounced addresses left out (they are skipped when it is sent)
   public function countNewsletterAudience(int $chainId): int
   {
     global $wpdb;
     $listId = $this->getNewsletterListId($chainId);
     if ($listId !== '') {
-      return count($this->getNewsletterListContactIds($chainId, $listId));
+      $all = count($this->getNewsletterListContactIds($chainId, $listId));
+    } else {
+      [$whereSql, $params] = $this->getNewsletterAudienceSql($chainId);
+      $sql = "SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_contacts c WHERE {$whereSql}";
+      $all = (int) $wpdb->get_var(empty($params) ? $sql : $wpdb->prepare($sql, ...$params));
     }
-    [$whereSql, $params] = $this->getNewsletterAudienceSql($chainId);
-    $sql = "SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_contacts c WHERE {$whereSql}";
-    return (int) $wpdb->get_var(empty($params) ? $sql : $wpdb->prepare($sql, ...$params));
+    return max(0, $all - $this->countNewsletterAudienceBounced($chainId));
+  }
+
+  /** B223: bounced addresses in the newsletter's audience ("N bounced excluded") */
+  public function countNewsletterAudienceBounced(int $chainId): int
+  {
+    global $wpdb;
+    $listId = $this->getNewsletterListId($chainId);
+    if ($listId !== '') {
+      $ids = $this->getNewsletterListContactIds($chainId, $listId);
+    } else {
+      [$whereSql, $params] = $this->getNewsletterAudienceSql($chainId);
+      $sql = "SELECT c.id FROM {$wpdb->prefix}ppsgen_contacts c WHERE {$whereSql}";
+      $ids = array_map('intval', (array) $wpdb->get_col(empty($params) ? $sql : $wpdb->prepare($sql, ...$params)));
+    }
+    if (!$ids) {
+      return 0;
+    }
+    require_once PPSGEN_PLUGIN_DIR . 'modules/contact/bounce.php';
+    return count(CesBouncePpsgen::ids($ids));
   }
 
   public function getNewsletterAudienceTagLabels(int $chainId): array
@@ -5521,19 +6696,19 @@ class EcaModelPpsgen extends BaseModelPpsgen
   {
     global $wpdb;
     if (!$this->isNewsletter($chainId)) {
-      return ['ok' => false, 'message' => __('This is not a newsletter.', 'ppsgen')];
+      return ['ok' => false, 'message' => __('This is not a newsletter.', 'popup-by-supsystic')];
     }
     if ((int) $this->getOption('sent_at', 'newsletter', $chainId, 'eca') > 0) {
-      return ['ok' => false, 'message' => __('This newsletter has already been sent.', 'ppsgen')];
+      return ['ok' => false, 'message' => __('This newsletter has already been sent.', 'popup-by-supsystic')];
     }
     $step = $this->getNewsletterStep($chainId);
     if (empty($step) || trim((string) ($step['html'] ?? '')) === '') {
-      return ['ok' => false, 'message' => __('Write the email first: open the email, add content and save it.', 'ppsgen')];
+      return ['ok' => false, 'message' => __('Write the email first: open the email, add content and save it.', 'popup-by-supsystic')];
     }
     $applyChainId = (int) $this->getOption('ppsgen_eca_apply_chain_id', 'cron', 0, 'eca');
     $applyStatus = (string) $this->getOption('ppsgen_eca_apply_chain_status', 'cron', 0, 'eca');
     if ($applyStatus === 'processing' && $applyChainId > 0 && $applyChainId !== $chainId) {
-      return ['ok' => false, 'message' => __('Another campaign is being sent to contacts right now. Try again in a few minutes.', 'ppsgen')];
+      return ['ok' => false, 'message' => __('Another campaign is being sent to contacts right now. Try again in a few minutes.', 'popup-by-supsystic')];
     }
     $wpdb->update("{$wpdb->prefix}ppsgen_eca_chains", ['active' => 1, 'updated_at' => current_time('mysql')], ['id' => $chainId]);
     $wpdb->update("{$wpdb->prefix}ppsgen_eca_flow", ['active' => 1], ['chain_id' => $chainId]);
@@ -5547,33 +6722,33 @@ class EcaModelPpsgen extends BaseModelPpsgen
       foreach (array_diff($contactIds, $already) as $contactId) {
         $this->contactFlowEntry((int) $contactId, $chainId);
       }
-      return ['ok' => true, 'message' => sprintf(__('Sending to %s contacts. Emails go out in batches over the next minutes.', 'ppsgen'), number_format_i18n(count($contactIds)))];
+      return ['ok' => true, 'message' => sprintf(__('Sending to %s contacts. Emails go out in batches over the next minutes.', 'popup-by-supsystic'), number_format_i18n(count($contactIds)))];
     }
     $this->updateOption('ppsgen_eca_apply_chain_id', 'cron', $chainId, 0, 'eca', 'json');
     $this->updateOption('ppsgen_eca_apply_chain_status', 'cron', 'processing', 0, 'eca', 'json');
-    return ['ok' => true, 'message' => sprintf(__('Sending to %s contacts. Emails go out in batches over the next minutes.', 'ppsgen'), number_format_i18n($this->countNewsletterAudience($chainId)))];
+    return ['ok' => true, 'message' => sprintf(__('Sending to %s contacts. Emails go out in batches over the next minutes.', 'popup-by-supsystic'), number_format_i18n($this->countNewsletterAudience($chainId)))];
   }
 
   public function scheduleNewsletter(int $chainId, int $timestamp): array
   {
     if (!$this->isNewsletter($chainId) || (int) $this->getOption('sent_at', 'newsletter', $chainId, 'eca') > 0) {
-      return ['ok' => false, 'message' => __('This newsletter cannot be scheduled.', 'ppsgen')];
+      return ['ok' => false, 'message' => __('This newsletter cannot be scheduled.', 'popup-by-supsystic')];
     }
     if ($timestamp <= current_time('timestamp')) {
-      return ['ok' => false, 'message' => __('Pick a time in the future.', 'ppsgen')];
+      return ['ok' => false, 'message' => __('Pick a time in the future.', 'popup-by-supsystic')];
     }
     $step = $this->getNewsletterStep($chainId);
     if (empty($step) || trim((string) ($step['html'] ?? '')) === '') {
-      return ['ok' => false, 'message' => __('Write the email first: open the email, add content and save it.', 'ppsgen')];
+      return ['ok' => false, 'message' => __('Write the email first: open the email, add content and save it.', 'popup-by-supsystic')];
     }
     $this->updateOption('send_at', 'newsletter', $timestamp, $chainId, 'eca', 'json');
-    return ['ok' => true, 'message' => sprintf(__('Scheduled for %s.', 'ppsgen'), date_i18n(get_option('date_format') . ' ' . get_option('time_format'), $timestamp))];
+    return ['ok' => true, 'message' => sprintf(__('Scheduled for %s.', 'popup-by-supsystic'), date_i18n(get_option('date_format') . ' ' . get_option('time_format'), $timestamp))];
   }
 
   public function cancelNewsletterSchedule(int $chainId): array
   {
     $this->deleteOption('send_at', 'newsletter', $chainId, 'eca');
-    return ['ok' => true, 'message' => __('Schedule cancelled. The newsletter is a draft again.', 'ppsgen')];
+    return ['ok' => true, 'message' => __('Schedule cancelled. The newsletter is a draft again.', 'popup-by-supsystic')];
   }
 
   // "When someone clicks a link, add the tag …": the step's existing add_tag_click setting
@@ -5594,14 +6769,14 @@ class EcaModelPpsgen extends BaseModelPpsgen
     global $wpdb;
     $step = $this->getNewsletterStep($chainId);
     if (empty($step)) {
-      return ['ok' => false, 'message' => __('Write the email first.', 'ppsgen')];
+      return ['ok' => false, 'message' => __('Write the email first.', 'popup-by-supsystic')];
     }
     $settings = $this->_prepareValueFromStore($step['settings'] ?? '', 'json');
     $settings = is_array($settings) ? $settings : [];
     $slug = sanitize_title($slug);
     if ($slug === '') {
       $settings['add_tag_click'] = [];
-      $message = __('Clicks no longer add a tag.', 'ppsgen');
+      $message = __('Clicks no longer add a tag.', 'popup-by-supsystic');
     } else {
       $tagId = (int) $wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}ppsgen_contact_tags WHERE slug = %s", $slug));
       if ($tagId <= 0) {
@@ -5610,7 +6785,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
         $tagId = (int) $wpdb->insert_id;
       }
       $settings['add_tag_click'] = [(string) $tagId];
-      $message = sprintf(__('People who click a link get the tag %s.', 'ppsgen'), $slug);
+      $message = sprintf(__('People who click a link get the tag %s.', 'popup-by-supsystic'), $slug);
     }
     $wpdb->update("{$wpdb->prefix}ppsgen_eca_chain_step", ['settings' => $this->_prepareValueToStore($settings, 'json')], ['id' => (int) $step['id']]);
     return ['ok' => true, 'message' => $message];
@@ -5637,12 +6812,14 @@ class EcaModelPpsgen extends BaseModelPpsgen
   {
     $step = $this->getNewsletterStep($chainId);
     if (empty($step) || trim((string) ($step['html'] ?? '')) === '') {
-      return ['ok' => false, 'message' => __('Write the email first: open the email, add content and save it.', 'ppsgen')];
+      return ['ok' => false, 'message' => __('Write the email first: open the email, add content and save it.', 'popup-by-supsystic')];
     }
     $stepSettings = $this->_prepareValueFromStore($step['settings'] ?? '', 'json');
     $stepSettings = is_array($stepSettings) ? $stepSettings : [];
     $subject = $this->pickRandomEmailSubject($stepSettings['email_subject'] ?? '');
-    $subject = '[' . __('Test', 'ppsgen') . '] ' . ($subject !== '' ? $subject : (string) ($step['name'] ?? ''));
+    // a test has no contact: merge tags show their fallbacks
+    $subject = $this->fillSubjectMergeTags($subject, 0, []);
+    $subject = '[' . __('Test', 'popup-by-supsystic') . '] ' . ($subject !== '' ? $subject : (string) ($step['name'] ?? ''));
     $html = $this->removeUnsubscribeUrlLinks((string) $step['html']);
     $html = preg_replace_callback('/\{\{\s*contact\.[a-zA-Z0-9_]+(?:\|([^}]+))?\s*\}\}/', static function ($m) {
       return esc_html(isset($m[1]) ? trim($m[1]) : '');
@@ -5655,9 +6832,9 @@ class EcaModelPpsgen extends BaseModelPpsgen
     $mailConfigId = is_array($chainSettings) && !empty($chainSettings['mail_config_id']) ? (int) $chainSettings['mail_config_id'] : 0;
     $sent = (bool) $this->sendEmail($to, '', '', $subject, $html, $headers, [], $mailConfigId);
     if ($sent) {
-      return ['ok' => true, 'message' => sprintf(__('Test email sent to %s.', 'ppsgen'), $to)];
+      return ['ok' => true, 'message' => sprintf(__('Test email sent to %s.', 'popup-by-supsystic'), $to)];
     }
     $error = $this->getFrame()->core('helper')->getLastMailProviderError();
-    return ['ok' => false, 'message' => $error !== '' ? $error : __('The test email could not be sent. Check Settings › Email sending.', 'ppsgen')];
+    return ['ok' => false, 'message' => $error !== '' ? $error : __('The test email could not be sent. Check Settings › Email sending.', 'popup-by-supsystic')];
   }
 }

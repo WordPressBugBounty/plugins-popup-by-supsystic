@@ -104,21 +104,21 @@ jQuery(document).ready(function () {
       })
       .done(function (response) {
         if (!response || response.success !== true) {
-          var errorMessage = response && response.data && response.data.message ? response.data.message : 'Unknown error';
+          var errorMessage = response && response.data && response.data.message ? response.data.message : ppsgenT('Unknown error');
           showChainNotice('error', 'edit', errorMessage);
           return;
         }
         if (!response.data || !response.data.data) {
-          showChainNotice('error', 'edit', 'Invalid response');
+          showChainNotice('error', 'edit', ppsgenT('Invalid response'));
           return;
         }
         var stats = response.data.data;
-        var message = 'Total found: ' + (stats.total_found || 0) + '\n' + 'Total processed: ' + (stats.processed || 0) + '\n' + 'Total bounced: ' + (stats.bounced || 0) + '\n' + 'Total tagged: ' + (stats.tagged || 0);
+        var message = ppsgenTf('Total found: %s', stats.total_found || 0) + '\n' + ppsgenTf('Total processed: %s', stats.processed || 0) + '\n' + ppsgenTf('Total bounced: %s', stats.bounced || 0) + '\n' + ppsgenTf('Total tagged: %s', stats.tagged || 0);
         showChainNotice('success', 'edit', message);
         button.prop('disabled', false);
       })
       .fail(function () {
-        showChainNotice('success', 'edit', 'Request Failed');
+        showChainNotice('success', 'edit', ppsgenT('Request Failed'));
         button.prop('disabled', false);
       })
       .always(function () {

@@ -36,6 +36,12 @@ final class FramePpsgen
     'BaseControllerPpsgen' => PPSGEN_PLUGIN_DIR . 'core/BaseController.php',
     'BaseModelPpsgen' => PPSGEN_PLUGIN_DIR . 'core/BaseModel.php',
     'BaseViewPpsgen' => PPSGEN_PLUGIN_DIR . 'core/BaseView.php',
+    // Where / when rules of popups: used by the popup editors (free and PRO), the save, the site and the picker
+    'PopupTargetingPpsgen' => PPSGEN_PLUGIN_DIR . 'modules/popup/targeting.php',
+    // Bot protection of forms (Settings › Forms): check of the answer, ALTCHA challenges
+    'CesCaptchaPpsgen' => PPSGEN_PLUGIN_DIR . 'core/Captcha.php',
+    // Every module always on (CES 2.3.0): the one-time move of sites that had modules off
+    'CesModulesOnPpsgen' => PPSGEN_PLUGIN_DIR . 'modules/dashboard/modules_on.php',
   ];
 
   private function __clone() {}
@@ -170,6 +176,9 @@ final class FramePpsgen
     if (is_admin() && current_user_can('manage_options')) {
       // Install base database tables for modules core classes and addons
       $this->core('installer')->init();
+    } elseif (wp_doing_cron()) {
+      // A site updated by automatic updates, nobody in wp-admin: an add-on still gets its modules registered
+      add_action('ppsgen_install_addon', [$this->core('installer'), 'handleAddonInstallIfMissing']);
     }
     // Create Instance and Init Default Modules and Addons
     $this->core('moduleManager')->loadModules();
@@ -248,6 +257,11 @@ final class FramePpsgen
       $baseDir = trailingslashit(WP_PLUGIN_DIR) . '/' . $row['addon_folder'] . '/';
       $pluginBasename = $row['addon_folder'] . '/' . $row['addon_name'] . '.php';
       $isAddonActive = is_plugin_active($pluginBasename);
+      // An older PRO than this CES needs: only its core and its License page load (the licence and the PRO update keep
+      // working, the PRO updater itself runs from the PRO main file); its other modules wait for the PRO update
+      if ($row['addon_folder'] === 'popup-by-supsystic-pro' && (int) $row['type'] !== 4 && $row['slug'] !== 'license' && function_exists('ppsgen_pro_incompatible') && ppsgen_pro_incompatible()) {
+        continue;
+      }
       $folderExists = is_dir($baseDir);
       if (!$isAddonActive || !$folderExists) {
         if (!$isAddonActive) {
@@ -554,7 +568,7 @@ final class FramePpsgen
     if ($navigationTitle !== '') {
       return $navigationTitle;
     }
-    return __('Customer Engagement System – Popups, Forms, CRM & Automation', 'ppsgen');
+    return __('Customer Engagement System – Popups, Forms, CRM & Automation', 'popup-by-supsystic');
   }
 
   protected function resolvePluginPageTitleFromMeta(array $meta, string $context, string $tab): string

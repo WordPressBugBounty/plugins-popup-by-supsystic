@@ -12,7 +12,7 @@ class ContactViewPpsgen extends BaseViewPpsgen
       'field_name' => 'contact_id',
       'selected_id' => 0,
       'selected_label' => '',
-      'placeholder' => __('Search by contact ID or email', 'ppsgen'),
+      'placeholder' => __('Search by contact ID or email', 'popup-by-supsystic'),
       'input_class' => '',
       'wrapper_class' => '',
       'min_length' => 2,
@@ -72,6 +72,22 @@ class ContactViewPpsgen extends BaseViewPpsgen
     if (!empty($request->getVar('filter_updated_at', 'post'))) {
       $filters['updated_at'] = $request->getVar('filter_updated_at', 'post');
     }
+    $stateFilter = sanitize_key((string) $request->getVar('filter_state', 'post'));
+    if ($stateFilter !== '') {
+      $filters['state'] = $stateFilter;
+    }
+    // CES 2.3.0: an open manual list shows its members
+    $listFilter = sanitize_key((string) $request->getVar('filter_list', 'post'));
+    if ($listFilter !== '' && $this->getModel()->isManualList($listFilter)) {
+      $filters['list_member'] = $listFilter;
+    } else {
+      $listFilter = '';
+    }
+    // CES 2.3.0: "Open in Contacts" from an automation's Entry panel — the contacts that would start it now
+    $ecaEntry = (int) $request->getVar('eca_entry');
+    if ($ecaEntry > 0) {
+      $filters['eca_entry'] = $ecaEntry;
+    }
     $dynamicFilters = [];
     foreach ($columns as $slug) {
       $key = 'filter_dynamic_' . $slug;
@@ -120,10 +136,19 @@ class ContactViewPpsgen extends BaseViewPpsgen
       'isEcaActive' => !empty($this->getFrame()->useModule('eca')),
       'isWooCommerceActive' => $model->isWooCommerceActive(),
       'savedLists' => $model->getSavedContactLists(),
+      'manualListCounts' => $model->countManualLists(),
+      'listFilter' => $listFilter,
       'activeListId' => sanitize_key((string) $request->getVar('ppsgen_list_id', 'post')),
+      'ecaEntry' => $ecaEntry > 0 ? ['id' => $ecaEntry, 'name' => $this->getEcaChainName($ecaEntry)] : [],
     ]);
     $html = $this->renderTpl('list', 'contact');
     return $html;
+  }
+
+  protected function getEcaChainName(int $chainId): string
+  {
+    global $wpdb;
+    return (string) $wpdb->get_var($wpdb->prepare("SELECT name FROM {$wpdb->prefix}ppsgen_eca_chains WHERE id = %d", $chainId));
   }
 
   public function renderContactOverview($params)
@@ -145,29 +170,42 @@ class ContactViewPpsgen extends BaseViewPpsgen
       $tags = $this->getModule()->getSubmod('contact_tag')->getModel()->getTagsByContactId((int) $objId, true);
       $stats = $this->getModel()->getContactEngagementStats((int) $objId);
       $contactHeaderMeta = [
+        // CES 2.3.0 card header: name + avatar (read only)
+        'first_name' => (string) $this->getModel()->getContactFieldValueBySlug((int) $objId, 'first_name'),
+        'last_name' => (string) $this->getModel()->getContactFieldValueBySlug((int) $objId, 'last_name'),
         'email' => $email,
+        // CES 2.3.0: shown in place of the email for a contact without one
+        'phone' => $email === '' ? (string) $this->getModel()->getContactFieldValueBySlug((int) $objId, 'phone') : '',
         'tags' => !empty($tags) ? array_values($tags) : [],
         'stats' => $stats,
         'verified' => !empty($options['verified']),
       ];
     }
     if (empty($options) && !empty($objId)) {
-      return esc_html__('Cant find Contact with specific ID for editing', 'ppsgen');
+      return esc_html__('Cant find Contact with specific ID for editing', 'popup-by-supsystic');
     }
     $options['obj_id'] = $objId;
     $this->assign('options', $options);
     $this->assign('contactHeaderMeta', $contactHeaderMeta);
       $tabs = [
-        'contact_field' => ['title' => __('Fields', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('contact.contact_field.options_html', $options)],
-        'contact_tag' => ['title' => __('Tags', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('contact.contact_tag.options_html', $options)],
-        'general' => ['title' => __('Options', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('contact.edit.options_html', $options)],
-        'stats' => ['title' => __('Stats', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('contact.edit.stats_html', $options)],
-        'logs' => ['title' => __('Logs', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('contact.edit.logs_html', $options)],
-        'email_chat' => ['title' => __('Email Chat', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('contact.edit.email_chat_html', $options)],
-        'form_submits' => ['title' => __('Form Submits', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('contact.form_submits.options_html', $options)],
+        'contact_field' => ['title' => __('Fields', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('contact.contact_field.options_html', $options)],
+        'contact_tag' => ['title' => __('Tags', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('contact.contact_tag.options_html', $options)],
+        'general' => ['title' => __('Options', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('contact.edit.options_html', $options)],
+        'stats' => ['title' => __('Stats', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('contact.edit.stats_html', $options)],
+        'logs' => ['title' => __('Logs', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('contact.edit.logs_html', $options)],
+        'email_chat' => ['title' => __('Email Chat', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('contact.edit.email_chat_html', $options)],
+        'form_submits' => ['title' => __('Form Submits', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('contact.form_submits.options_html', $options)],
       ];
     if ($this->getFrame()->useModule('eca')) {
-      $tabs['email_campaigns'] = ['title' => __('Email Campaigns', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('contact.edit.email_campaigns_html', $options)];
+      $tabs['email_campaigns'] = ['title' => __('Email Campaigns', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('contact.edit.email_campaigns_html', $options)];
+    }
+    // CES 2.3.0 (review 12-09): a contact being added has no stats, logs, emails or submissions yet: those tabs come after Save
+    if (empty($objId)) {
+      unset($tabs['stats'], $tabs['logs'], $tabs['email_chat'], $tabs['form_submits'], $tabs['email_campaigns']);
+    }
+    // CES 2.3.0: an existing contact opens on Overview (read only); the other tabs stay as they were
+    if (!empty($objId)) {
+      $tabs = ['overview' => ['title' => __('Overview', 'popup-by-supsystic'), 'content' => $this->renderContactEditOverview((int) $objId, $contactHeaderMeta)]] + $tabs;
     }
     $tabs = $this->getFrame()
       ->core('eventDispatcher')
@@ -177,11 +215,53 @@ class ContactViewPpsgen extends BaseViewPpsgen
     return $html;
   }
 
+  /** Contact card, Overview tab: read only summary of the contact (see tpl/edit_overview.php) */
+  public function renderContactEditOverview(int $objId, array $headerMeta): string
+  {
+    $model = $this->getModel();
+    $preview = (array) $model->getContactPreview($objId);
+    $timeline = array_reverse((array) $model->getContactTimeline($objId));
+    $details = [];
+    $total = 0;
+    foreach ((array) $model->getFieldOptions() as $slug => $field) {
+      $total++;
+      if (count($details) >= 6) {
+        continue;
+      }
+      $value = (string) $model->getContactFieldValueBySlug($objId, (string) $slug);
+      if (in_array($slug, ['password'], true)) {
+        continue;
+      }
+      // list values are stored as JSON ("[\"0\"]"): show them as words
+      $list = json_decode($value, true);
+      if (is_array($list)) {
+        $list = array_map('strval', array_filter($list, 'is_scalar'));
+        $value = $list && !array_diff($list, ['0', '1']) ? (in_array('1', $list, true) ? __('Yes', 'popup-by-supsystic') : __('No', 'popup-by-supsystic')) : implode(', ', $list);
+      }
+      $details[] = ['label' => isset($field->label) && $field->label !== '' ? (string) $field->label : (string) $slug, 'value' => $value];
+    }
+    $contact = (array) $model->getContactById($objId);
+    $this->assign('overview', [
+      'stats' => is_array($headerMeta['stats'] ?? null) ? $headerMeta['stats'] : [],
+      'timeline' => array_slice($timeline, 0, 25),
+      'timeline_total' => count($timeline),
+      'details' => $details,
+      'fields_total' => $total,
+      'tags' => is_array($headerMeta['tags'] ?? null) ? $headerMeta['tags'] : [],
+      'verified' => !empty($headerMeta['verified']),
+      'wp_user_id' => (int) ($contact['wp_user_id'] ?? 0),
+      'created_at' => (string) ($contact['created_at'] ?? ''),
+      'automations' => (array) ($preview['automations'] ?? []),
+      'eca' => (bool) $this->getFrame()->useModule('eca'),
+    ]);
+    return $this->renderTpl('edit_overview', 'contact');
+  }
+
   public function renderContactEditStats($params)
   {
     $objId = !empty($params['id']) ? (int) $params['id'] : (!empty($params['obj_id']) ? (int) $params['obj_id'] : 0);
     if (empty($objId)) {
-      return esc_html__('Create the contact first to see engagement statistics.', 'ppsgen');
+      return esc_html__('Create the contact first to see engagement statistics.', 'popup-by-supsystic');
     }
     $stats = $this->getModel()->getContactEngagementStats($objId);
     $this->assign('contactStats', $stats);
@@ -193,7 +273,7 @@ class ContactViewPpsgen extends BaseViewPpsgen
   {
     $objId = !empty($params['id']) ? (int) $params['id'] : (!empty($params['obj_id']) ? (int) $params['obj_id'] : 0);
     if (empty($objId)) {
-      return esc_html__('Create the contact first to see logs.', 'ppsgen');
+      return esc_html__('Create the contact first to see logs.', 'popup-by-supsystic');
     }
     $this->assign('contactLogs', $this->getModel()->getContactTimeline($objId));
     $this->assign('objId', $objId);
@@ -204,7 +284,7 @@ class ContactViewPpsgen extends BaseViewPpsgen
   {
     $objId = !empty($params['id']) ? (int) $params['id'] : (!empty($params['obj_id']) ? (int) $params['obj_id'] : 0);
     if (empty($objId) || !$this->getFrame()->useModule('eca')) {
-      return esc_html__('Create the contact first to see related email campaigns.', 'ppsgen');
+      return esc_html__('Create the contact first to see related email campaigns.', 'popup-by-supsystic');
     }
     $ecaModel = $this->getFrame()->getModule('eca')->getModel();
     $flowsData = $ecaModel->getFlows([
@@ -247,7 +327,7 @@ class ContactViewPpsgen extends BaseViewPpsgen
   {
     $objId = !empty($params['id']) ? (int) $params['id'] : (!empty($params['obj_id']) ? (int) $params['obj_id'] : 0);
     if (empty($objId)) {
-      return esc_html__('Create the contact first to use email chat.', 'ppsgen');
+      return esc_html__('Create the contact first to use email chat.', 'popup-by-supsystic');
     }
     $contactEmail = $this->getModel()->getContactFieldValueBySlug($objId, 'email');
     $templateOptions = [];
@@ -292,9 +372,9 @@ class ContactViewPpsgen extends BaseViewPpsgen
   public function renderContactImport($params)
   {
     $tabs = [
-      'generate_contact' => ['title' => __('Generate/Import Contacts from WordPress ', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('contact.import.generate_contact_html', $params)],
-      'generate_woo_contact' => ['title' => __('Generate/Import Contacts from WooCommerce', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('contact.import.generate_woo_contact_html', $params)],
-      'import_csv' => ['title' => __('Import CSV', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('contact.import.csv_html', $params)],
+      'generate_contact' => ['title' => __('Generate/Import Contacts from WordPress ', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('contact.import.generate_contact_html', $params)],
+      'generate_woo_contact' => ['title' => __('Generate/Import Contacts from WooCommerce', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('contact.import.generate_woo_contact_html', $params)],
+      'import_csv' => ['title' => __('Import CSV', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('contact.import.csv_html', $params)],
     ];
     $tabs = $this->getFrame()
       ->core('eventDispatcher')
@@ -375,11 +455,11 @@ class ContactViewPpsgen extends BaseViewPpsgen
     $tagOptions = $this->getModule()->getSubmod('contact_tag')->getModel()->getAllContactTags(true);
     $this->assign('bulkAssignTagOptions', $tagOptions);
     $mode = !empty($params['mode']) && in_array($params['mode'], ['add', 'delete'], true) ? $params['mode'] : 'add';
-    $this->assign('bulkAssignTagsModalTitle', !empty($params['title']) ? (string) $params['title'] : __('Add Tag(s) to Selected Contacts', 'ppsgen'));
-    $this->assign('bulkAssignTagsModalDescription', !empty($params['description']) ? (string) $params['description'] : __('Choose one or more tags to assign to the selected contacts. Existing contact tags will be kept and not duplicated.', 'ppsgen'));
+    $this->assign('bulkAssignTagsModalTitle', !empty($params['title']) ? (string) $params['title'] : __('Add Tag(s) to Selected Contacts', 'popup-by-supsystic'));
+    $this->assign('bulkAssignTagsModalDescription', !empty($params['description']) ? (string) $params['description'] : __('Choose one or more tags to assign to the selected contacts. Existing contact tags will be kept and not duplicated.', 'popup-by-supsystic'));
     $this->assign('bulkAssignTagsModalContext', !empty($params['context']) ? sanitize_key((string) $params['context']) : 'contact_list');
     $this->assign('bulkAssignTagsModalMode', $mode);
-    $this->assign('bulkAssignTagsModalSubmitLabel', !empty($params['submit_label']) ? (string) $params['submit_label'] : __('Add Tag(s)', 'ppsgen'));
+    $this->assign('bulkAssignTagsModalSubmitLabel', !empty($params['submit_label']) ? (string) $params['submit_label'] : __('Add Tag(s)', 'popup-by-supsystic'));
     $this->assign('bulkAssignTagsModalSubmitIcon', !empty($params['submit_icon']) ? sanitize_html_class((string) $params['submit_icon']) : 'dashicons-tag');
     return (string) $this->renderTpl('bulk_assign_tags_modal', 'contact');
   }
@@ -400,10 +480,8 @@ class ContactViewPpsgen extends BaseViewPpsgen
 
   public function renderContactEditOptions($params)
   {
-    $allWpUsers = get_users(['fields' => ['ID', 'display_name']]);
-    $allWpUsers = wp_list_pluck($allWpUsers, 'display_name', 'ID');
-    $allWpUsers = [0 => ''] + $allWpUsers;
-    $this->assign('allWpUsers', $allWpUsers);
+    // CES 2.3.0 (B203): the linked WP user is picked by search (searchWpUserLookup), not from a list of every user
+    $this->getModule()->enqueueContactLookupAssets();
     $html = $this->renderTpl('edit_contact_options', 'contact');
     return $html;
   }

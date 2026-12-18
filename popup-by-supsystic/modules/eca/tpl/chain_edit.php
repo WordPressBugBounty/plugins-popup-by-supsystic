@@ -73,7 +73,7 @@ if (!empty($objId)) {
   $defaultResolvedLimit = max(0, (int) ($defaultResolvedSettings['mail_daily_limit'] ?? 300));
   $defaultResolvedRemaining = max(0, min($defaultResolvedLimit, (int) ($defaultResolvedSettings['mail_remaining'] ?? $defaultResolvedLimit)));
   $mailConfigStatsMap[0] = [
-    'name' => (string) ($defaultResolvedConfig['name'] ?? __('Default', 'ppsgen')),
+    'name' => (string) ($defaultResolvedConfig['name'] ?? __('Default', 'popup-by-supsystic')),
     'remaining' => $defaultResolvedRemaining,
     'limit' => $defaultResolvedLimit,
   ];
@@ -84,12 +84,12 @@ if (!empty($objId)) {
     <h2 class="ppsgenModulePageTitle">
       <?php if ($objId) { ?>
       <span class="dashicons <?php echo !empty($this->isNewsletter) ? 'dashicons-email-alt' : 'dashicons-admin-links'; ?>"></span>
-      <?php echo !empty($this->isNewsletter) ? esc_html__('Newsletters', 'ppsgen') : esc_html__('Automations', 'ppsgen'); ?> /
-      <span class="ppsgenModulePageTitleName"><?php echo esc_html(!empty($options['name']) ? $options['name'] : __('Untitled', 'ppsgen')); ?></span>
+      <?php echo !empty($this->isNewsletter) ? esc_html__('Newsletters', 'popup-by-supsystic') : esc_html__('Automations', 'popup-by-supsystic'); ?> /
+      <span class="ppsgenModulePageTitleName"><?php echo esc_html(!empty($options['name']) ? $options['name'] : __('Untitled', 'popup-by-supsystic')); ?></span>
     <?php $partOfPlay = $this->getFrame()->getModule('dashboard') ? $this->getFrame()->getModule('dashboard')->getPlays()->getPlayByPart('chain', (int) $objId) : []; ?>
-    <?php if (!empty($partOfPlay)) { ?><a class="ppsgenPartOfChip" href="<?php echo esc_url(admin_url('admin.php?page=ppsgen&tab=' . (in_array($partOfPlay['status'] ?? '', ['live', 'paused'], true) ? 'play_summary' : 'play_review') . '&id=' . $partOfPlay['id'])); ?>"><?php echo esc_html(sprintf(__('Part of: %s', 'ppsgen'), $partOfPlay['name'])); ?></a><?php } ?>
+    <?php if (!empty($partOfPlay)) { ?><a class="ppsgenPartOfChip" href="<?php echo esc_url(admin_url('admin.php?page=ppsgen&tab=' . (in_array($partOfPlay['status'] ?? '', ['live', 'paused'], true) ? 'play_summary' : 'play_review') . '&id=' . $partOfPlay['id'])); ?>"><?php echo esc_html(sprintf(__('Part of: %s', 'popup-by-supsystic'), $partOfPlay['name'])); ?></a><?php } ?>
       <?php } else { ?>
-      <span class="dashicons dashicons-admin-links"></span> <?php esc_html_e('New automation', 'ppsgen'); ?>
+      <span class="dashicons dashicons-admin-links"></span> <?php esc_html_e('New automation', 'popup-by-supsystic'); ?>
       <?php } ?>
     </h2>
   </div>
@@ -99,16 +99,16 @@ if (!empty($objId)) {
         <span class="dashicons dashicons-arrow-up-alt2"></span>
       </button>
       <div class="ppsgenChainEditHeaderMetaGrid">
-        <div class="ppsgenChainEditHeaderMetaRow ppsgenChainEditHeaderMetaRowPrimary"><span class="ppsgenChainEditHeaderMetaKey"><?php esc_html_e('Server Time', 'ppsgen'); ?></span><span class="ppsgenChainEditHeaderMetaValue"><?php echo esc_html($cronStats['server_time']); ?></span></div>
-        <div class="ppsgenChainEditHeaderMetaRow ppsgenChainEditHeaderMetaRowPrimary"><span class="ppsgenChainEditHeaderMetaKey"><?php esc_html_e('Next CRON Run (Flow)', 'ppsgen'); ?></span><span class="ppsgenChainEditHeaderMetaValue"><?php echo esc_html($cronStats['flow_cron']); ?></span></div>
-        <div class="ppsgenChainEditHeaderMetaRow ppsgenChainEditHeaderMetaRowPrimary"><span class="ppsgenChainEditHeaderMetaKey"><?php esc_html_e('Next CRON Run (Email)', 'ppsgen'); ?></span><span class="ppsgenChainEditHeaderMetaValue"><?php echo esc_html($cronStats['email_cron']); ?></span></div>
-        <div class="ppsgenChainEditHeaderMetaRow ppsgenChainEditHeaderMetaRowPrimary"><span class="ppsgenChainEditHeaderMetaKey"><?php esc_html_e('Next CRON Run (Auto Bounce)', 'ppsgen'); ?></span><span class="ppsgenChainEditHeaderMetaValue"><?php echo esc_html($cronStats['auto_bounce_cron']); ?></span></div>
-        <div class="ppsgenChainEditHeaderMetaRow ppsgenChainEditHeaderMetaRowSecondary"><span class="ppsgenChainEditHeaderMetaKey"><?php esc_html_e('Emails in Queue', 'ppsgen'); ?></span><span class="ppsgenChainEditHeaderMetaValue"><?php echo esc_html($cronStats['emails_queue']); ?></span></div>
-        <div class="ppsgenChainEditHeaderMetaRow ppsgenChainEditHeaderMetaRowSecondary"><span class="ppsgenChainEditHeaderMetaKey"><?php esc_html_e('Mail Config', 'ppsgen'); ?></span><span class="ppsgenChainEditHeaderMetaValue" data-mail-config-name><?php echo esc_html($cronStats['mail_config_name'] !== '' ? $cronStats['mail_config_name'] : __('Default', 'ppsgen')); ?></span></div>
-        <div class="ppsgenChainEditHeaderMetaRow ppsgenChainEditHeaderMetaRowSecondary"><span class="ppsgenChainEditHeaderMetaKey"><?php esc_html_e('Daily Email Limit (remaining)', 'ppsgen'); ?></span><span class="ppsgenChainEditHeaderMetaValue" data-mail-config-limit><?php echo esc_html($cronStats['mail_remaining'] . ' / ' . $cronStats['mail_limit']); ?></span></div>
+        <div class="ppsgenChainEditHeaderMetaRow ppsgenChainEditHeaderMetaRowPrimary"><span class="ppsgenChainEditHeaderMetaKey"><?php esc_html_e('Server Time', 'popup-by-supsystic'); ?></span><span class="ppsgenChainEditHeaderMetaValue"><?php echo esc_html($cronStats['server_time']); ?></span></div>
+        <div class="ppsgenChainEditHeaderMetaRow ppsgenChainEditHeaderMetaRowPrimary"><span class="ppsgenChainEditHeaderMetaKey"><?php esc_html_e('Next CRON Run (Flow)', 'popup-by-supsystic'); ?></span><span class="ppsgenChainEditHeaderMetaValue"><?php echo esc_html($cronStats['flow_cron']); ?></span></div>
+        <div class="ppsgenChainEditHeaderMetaRow ppsgenChainEditHeaderMetaRowPrimary"><span class="ppsgenChainEditHeaderMetaKey"><?php esc_html_e('Next CRON Run (Email)', 'popup-by-supsystic'); ?></span><span class="ppsgenChainEditHeaderMetaValue"><?php echo esc_html($cronStats['email_cron']); ?></span></div>
+        <div class="ppsgenChainEditHeaderMetaRow ppsgenChainEditHeaderMetaRowPrimary"><span class="ppsgenChainEditHeaderMetaKey"><?php esc_html_e('Next CRON Run (Auto Bounce)', 'popup-by-supsystic'); ?></span><span class="ppsgenChainEditHeaderMetaValue"><?php echo esc_html($cronStats['auto_bounce_cron']); ?></span></div>
+        <div class="ppsgenChainEditHeaderMetaRow ppsgenChainEditHeaderMetaRowSecondary"><span class="ppsgenChainEditHeaderMetaKey"><?php esc_html_e('Emails in Queue', 'popup-by-supsystic'); ?></span><span class="ppsgenChainEditHeaderMetaValue"><?php echo esc_html($cronStats['emails_queue']); ?></span></div>
+        <div class="ppsgenChainEditHeaderMetaRow ppsgenChainEditHeaderMetaRowSecondary"><span class="ppsgenChainEditHeaderMetaKey"><?php esc_html_e('Mail Config', 'popup-by-supsystic'); ?></span><span class="ppsgenChainEditHeaderMetaValue" data-mail-config-name><?php echo esc_html($cronStats['mail_config_name'] !== '' ? $cronStats['mail_config_name'] : __('Default', 'popup-by-supsystic')); ?></span></div>
+        <div class="ppsgenChainEditHeaderMetaRow ppsgenChainEditHeaderMetaRowSecondary"><span class="ppsgenChainEditHeaderMetaKey"><?php esc_html_e('Daily Email Limit (remaining)', 'popup-by-supsystic'); ?></span><span class="ppsgenChainEditHeaderMetaValue" data-mail-config-limit><?php echo esc_html($cronStats['mail_remaining'] . ' / ' . $cronStats['mail_limit']); ?></span></div>
       </div>
     <?php } else { ?>
-      <div class="ppsgenChainEditHeaderMetaRow"><span class="ppsgenChainEditHeaderMetaKey"><?php esc_html_e('Server Time', 'ppsgen'); ?></span><span class="ppsgenChainEditHeaderMetaValue"><?php echo esc_html($serverTime); ?></span></div>
+      <div class="ppsgenChainEditHeaderMetaRow"><span class="ppsgenChainEditHeaderMetaKey"><?php esc_html_e('Server Time', 'popup-by-supsystic'); ?></span><span class="ppsgenChainEditHeaderMetaValue"><?php echo esc_html($serverTime); ?></span></div>
     <?php } ?>
   </div>
 </div>
@@ -117,7 +117,7 @@ if (!empty($objId)) {
     id="ppsgenChainMailConfigStatsData"
     hidden
     data-stats="<?php echo esc_attr(wp_json_encode($mailConfigStatsMap)); ?>"
-    data-default-label="<?php echo esc_attr(__('Default', 'ppsgen')); ?>"
+    data-default-label="<?php echo esc_attr(__('Default', 'popup-by-supsystic')); ?>"
   ></div>
 <?php } ?>
 

@@ -127,7 +127,28 @@ class ContactModulePpsgen extends BaseModulePpsgen
         wp_register_style('ppsgen-backend-contact-engagement', $moduleAssetsUrl . 'css/backend.engagement.css', [], PPSGEN_VERSION);
         wp_enqueue_style('ppsgen-backend-contact-engagement');
         $this->getFrame()->core('component')->loadPpsgenselect();
-        wp_register_script('ppsgen-backend-contact-list', $moduleAssetsUrl . 'js/backend.list.js', ['jquery'], PPSGEN_VERSION, ['in_footer' => true]);
+        wp_register_script('ppsgen-backend-contact-list', $moduleAssetsUrl . 'js/backend.list.js', ['jquery'], PPSGEN_VERSION . '.' . (int) @filemtime(__DIR__ . '/assets/js/backend.list.js'), ['in_footer' => true]);
+        // CES 2.3.0 manual lists: the "Add to list… / Remove from list" window
+        wp_localize_script('ppsgen-backend-contact-list', 'ppsgenContactListsL10n', [
+          'addTitle' => __('Add to a list', 'popup-by-supsystic'),
+          'removeTitle' => __('Remove from a list', 'popup-by-supsystic'),
+          'addDesc' => __('Put the selected contacts in a manual list. Contacts already in it are kept once.', 'popup-by-supsystic'),
+          'removeDesc' => __('Take the selected contacts out of a manual list. The contacts are not deleted.', 'popup-by-supsystic'),
+          'selected' => __('Selected Contacts', 'popup-by-supsystic'),
+          'list' => __('List', 'popup-by-supsystic'),
+          'newList' => __('+ New list…', 'popup-by-supsystic'),
+          'newName' => __('New list name', 'popup-by-supsystic'),
+          'newPh' => __('For example "Webinar 12 May"', 'popup-by-supsystic'),
+          'add' => __('Add to list', 'popup-by-supsystic'),
+          'remove' => __('Remove from list', 'popup-by-supsystic'),
+          'cancel' => __('Cancel', 'popup-by-supsystic'),
+          'close' => __('Close', 'popup-by-supsystic'),
+          'noLists' => __('There are no manual lists yet.', 'popup-by-supsystic'),
+          'pick' => __('Select at least one contact first.', 'popup-by-supsystic'),
+          // CES 2.3.0: lists are saved without a name prompt and renamed in place
+          'rename' => __('Rename list', 'popup-by-supsystic'),
+          'listName' => __('List name', 'popup-by-supsystic'),
+        ]);
         wp_enqueue_script('ppsgen-backend-contact-list');
         break;
       case 'contact_edit':
@@ -154,12 +175,12 @@ class ContactModulePpsgen extends BaseModulePpsgen
     wp_enqueue_script('ppsgen-backend-contact-lookup');
     if (!$localized) {
       wp_localize_script('ppsgen-backend-contact-lookup', 'ppsgenContactLookupI18n', [
-        'searching' => __('Searching contacts...', 'ppsgen'),
-        'no_results' => __('No matching contacts found.', 'ppsgen'),
-        'type_more' => __('Type at least %d characters to search.', 'ppsgen'),
-        'search_error' => __('Unable to search contacts right now.', 'ppsgen'),
-        'search_placeholder' => __('Search by contact ID or email', 'ppsgen'),
-        'selected_contact' => __('Selected contact', 'ppsgen'),
+        'searching' => __('Searching contacts...', 'popup-by-supsystic'),
+        'no_results' => __('No matching contacts found.', 'popup-by-supsystic'),
+        'type_more' => __('Type at least %d characters to search.', 'popup-by-supsystic'),
+        'search_error' => __('Unable to search contacts right now.', 'popup-by-supsystic'),
+        'search_placeholder' => __('Search by contact ID or email', 'popup-by-supsystic'),
+        'selected_contact' => __('Selected contact', 'popup-by-supsystic'),
       ]);
       $localized = true;
     }
@@ -221,29 +242,29 @@ class ContactModulePpsgen extends BaseModulePpsgen
   public function registerModulePageMeta($data)
   {
     $data['contact_overview'] = [
-      'page_title' => __('Contacts Overview', 'ppsgen'),
-      'admin_title' => __('Contacts Overview', 'ppsgen'),
-      'menu_title' => __('Overview', 'ppsgen'),
+      'page_title' => __('Contacts Overview', 'popup-by-supsystic'),
+      'admin_title' => __('Contacts Overview', 'popup-by-supsystic'),
+      'menu_title' => __('Overview', 'popup-by-supsystic'),
     ];
     $data['contact_list'] = [
-      'page_title' => __('Contacts', 'ppsgen'),
-      'admin_title' => __('Contacts', 'ppsgen'),
-      'menu_title' => __('Contacts', 'ppsgen'),
+      'page_title' => __('Contacts', 'popup-by-supsystic'),
+      'admin_title' => __('Contacts', 'popup-by-supsystic'),
+      'menu_title' => __('Contacts', 'popup-by-supsystic'),
     ];
     $data['contact_edit'] = [
-      'page_title' => __('Contact', 'ppsgen'),
+      'page_title' => __('Contact', 'popup-by-supsystic'),
       'page_title_callback' => [$this, 'getContactEditPageTitle'],
       'admin_title_callback' => [$this, 'getContactEditPageTitle'],
     ];
     $data['contact_options'] = [
-      'page_title' => __('Contact Options', 'ppsgen'),
-      'admin_title' => __('Contact Options', 'ppsgen'),
-      'menu_title' => __('Options', 'ppsgen'),
+      'page_title' => __('Contact Options', 'popup-by-supsystic'),
+      'admin_title' => __('Contact Options', 'popup-by-supsystic'),
+      'menu_title' => __('Options', 'popup-by-supsystic'),
     ];
     $data['contact_import'] = [
-      'page_title' => __('Contact Import', 'ppsgen'),
-      'admin_title' => __('Contact Import', 'ppsgen'),
-      'menu_title' => __('Import', 'ppsgen'),
+      'page_title' => __('Contact Import', 'popup-by-supsystic'),
+      'admin_title' => __('Contact Import', 'popup-by-supsystic'),
+      'menu_title' => __('Import', 'popup-by-supsystic'),
     ];
     return $data;
   }
@@ -256,12 +277,12 @@ class ContactModulePpsgen extends BaseModulePpsgen
       if ($contactEmail !== '') {
         return sprintf(
           /* translators: %s: contact email */
-          __('Edit Contact: %s', 'ppsgen'),
+          __('Edit Contact: %s', 'popup-by-supsystic'),
           $contactEmail
         );
       }
-      return __('Edit Contact', 'ppsgen');
+      return __('Edit Contact', 'popup-by-supsystic');
     }
-    return __('Create New Contact', 'ppsgen');
+    return __('Create New Contact', 'popup-by-supsystic');
   }
 }

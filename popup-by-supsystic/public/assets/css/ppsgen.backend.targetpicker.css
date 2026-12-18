@@ -1,0 +1,296 @@
+/* Target picker (ComponentPpsgen::targetPicker): chips + searchable grouped list */
+.ppsgenTargetPicker {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-width: 500px;
+}
+
+.ppsgenTargetPicker * {
+  box-sizing: border-box;
+}
+
+.ppsgenTargetPickerChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 !important;
+  padding: 0 !important;
+  list-style: none;
+}
+
+.ppsgenTargetPickerChips:empty {
+  display: none;
+}
+
+.ppsgenTargetPickerChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin: 0 !important;
+  padding: 3px 3px 3px 10px;
+  border: 1px solid #c7d2fe;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #1e293b;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.ppsgenTargetPickerChipType {
+  flex: 0 0 auto;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #4f46e5;
+  white-space: nowrap;
+}
+
+.ppsgenTargetPickerChipType:empty {
+  display: none;
+}
+
+.ppsgenTargetPickerChipLabel {
+  min-width: 0;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ppsgenComponentOption .ppsgenTargetPickerChipRemove,
+.ppsgenTargetPickerChipRemove {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.7;
+  box-shadow: none;
+}
+
+.ppsgenComponentOption .ppsgenTargetPickerChipRemove:hover,
+.ppsgenTargetPickerChipRemove:hover,
+.ppsgenTargetPickerChipRemove:focus-visible {
+  background: rgba(220, 38, 38, 0.14);
+  color: #b91c1c;
+  opacity: 1;
+  outline: none;
+  box-shadow: none;
+}
+
+.ppsgenTargetPickerField {
+  position: relative;
+  width: 100%;
+}
+
+.ppsgenTargetPickerField .dashicons {
+  position: absolute;
+  top: 50%;
+  left: 9px;
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+  color: #64748b;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.ppsgenComponentOption .ppsgenTargetPicker input.ppsgenTargetPickerSearch,
+.ppsgenTargetPicker input.ppsgenTargetPickerSearch {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding-left: 34px;
+}
+
+.ppsgenTargetPickerDrop {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  max-height: 320px;
+  margin-top: 4px;
+  padding: 4px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #c3c4c7;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+}
+
+.ppsgenTargetPickerDrop[hidden] {
+  display: none;
+}
+
+.ppsgenTargetPickerGroup + .ppsgenTargetPickerGroup {
+  margin-top: 4px;
+  border-top: 1px solid #eef0f4;
+}
+
+.ppsgenTargetPickerGroupLabel {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  padding: 7px 12px 3px;
+  background: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.ppsgenTargetPickerDrop .ppsgenTargetPickerGroupLabel {
+  background: #fff;
+}
+
+.ppsgenTargetPickerOption {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 12px;
+  font-size: 13px;
+  line-height: 18px;
+  color: #1e293b;
+  cursor: pointer;
+}
+
+.ppsgenTargetPickerOptionActive {
+  background: #eff6ff;
+}
+
+.ppsgenTargetPickerOptionCheck {
+  position: relative;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid #94a3b8;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.ppsgenTargetPickerOptionChosen .ppsgenTargetPickerOptionCheck {
+  border-color: #2563eb;
+  background: #2563eb;
+}
+
+.ppsgenTargetPickerOptionChosen .ppsgenTargetPickerOptionCheck::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: 4px;
+  width: 4px;
+  height: 8px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.ppsgenTargetPickerOptionLabel {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ppsgenTargetPickerOptionHint {
+  flex: 0 1 auto;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.ppsgenTargetPickerStatus {
+  padding: 9px 12px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.ppsgenTargetPickerStatusError {
+  color: #b91c1c;
+}
+
+/* Dark admin theme */
+.ppsgen-theme-dark .ppsgenTargetPickerChip {
+  border-color: rgba(96, 165, 250, 0.34);
+  background: rgba(37, 99, 235, 0.18);
+  color: #edf3ff;
+}
+
+.ppsgen-theme-dark .ppsgenTargetPickerChipType {
+  color: #8cb1ff;
+}
+
+.ppsgen-theme-dark .ppsgenTargetPickerChipRemove:hover,
+.ppsgen-theme-dark .ppsgenTargetPickerChipRemove:focus-visible {
+  background: rgba(220, 38, 38, 0.22);
+  color: #ffd1d1;
+}
+
+.ppsgen-theme-dark .ppsgenTargetPickerField .dashicons {
+  color: #8cb1ff;
+}
+
+.ppsgen-theme-dark .ppsgenTargetPickerDrop {
+  border-color: rgba(148, 163, 184, 0.18);
+  background: #101a2f;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
+}
+
+.ppsgen-theme-dark .ppsgenTargetPickerDrop .ppsgenTargetPickerGroupLabel {
+  background: #101a2f;
+  color: #9aa8c8;
+}
+
+.ppsgen-theme-dark .ppsgenTargetPickerGroup + .ppsgenTargetPickerGroup {
+  border-top-color: rgba(148, 163, 184, 0.12);
+}
+
+.ppsgen-theme-dark .ppsgenTargetPickerOption {
+  color: #d8e0f5;
+}
+
+.ppsgen-theme-dark .ppsgenTargetPickerOptionActive {
+  background: rgba(59, 130, 246, 0.18);
+}
+
+.ppsgen-theme-dark .ppsgenTargetPickerOptionCheck {
+  border-color: rgba(148, 163, 184, 0.5);
+  background: #0d1528;
+}
+
+.ppsgen-theme-dark .ppsgenTargetPickerOptionChosen .ppsgenTargetPickerOptionCheck {
+  border-color: #3b82f6;
+  background: #3b82f6;
+}
+
+.ppsgen-theme-dark .ppsgenTargetPickerOptionHint,
+.ppsgen-theme-dark .ppsgenTargetPickerStatus {
+  color: #9aa8c8;
+}
+
+.ppsgen-theme-dark .ppsgenTargetPickerStatusError {
+  color: #ffb4b4;
+}

@@ -1,0 +1,308 @@
+/* CES 2.3.0: the form inside the popup editor (card + side panel) and the form editor in that panel (ppsgen-embed). */
+
+/* ---------------------------------------------------------------- the card under the form list */
+.cesFormCard {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--ppsgen-shell-border, #e3e6ef);
+  border-radius: 10px;
+  background: var(--ppsgen-shell-surface, #fff);
+  color: var(--ppsgen-shell-text, #1c1f2e);
+  transition: opacity 0.15s ease;
+}
+
+.cesFormCard.is-loading {
+  opacity: 0.55;
+}
+
+.cesFormCardHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cesFormCardHead .dashicons {
+  flex: 0 0 auto;
+  color: var(--ppsgen-shell-accent, #3f51b5);
+}
+
+.cesFormCardName {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cesFormCardMeta {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--ppsgen-shell-muted, #6b7089);
+  font-size: 12px;
+}
+
+.cesFormCardUse,
+.cesFormCardNote {
+  margin: 6px 0 10px;
+  color: var(--ppsgen-shell-muted, #6b7089);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.cesFormCardUse.is-shared {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(245, 158, 11, 0.12);
+  color: #92400e;
+}
+
+.cesFormCardActs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cesFormCardActs .ppsgenBtnPrimary,
+.cesFormCardActs .ppsgenBtnSecondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.cesFormCardActs .cesFormIcon {
+  justify-content: center;
+  width: 34px;
+  padding: 0;
+}
+
+.cesFormCardActs .dashicons {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}
+
+/* ---------------------------------------------------------------- the side panel */
+body.cesFormPanelOpen {
+  overflow: hidden;
+}
+
+.cesFormPanel {
+  position: fixed;
+  inset: 0;
+  z-index: 100100; /* over the WordPress admin bar (99999) */
+}
+
+.cesFormPanelShade {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.cesFormPanelBox {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: 90vw;
+  background: #f4f6fb;
+  box-shadow: -18px 0 48px rgba(15, 23, 42, 0.28);
+  transform: translateX(100%);
+  transition: transform 0.22s ease;
+}
+
+.cesFormPanel.is-open .cesFormPanelShade {
+  opacity: 1;
+}
+
+.cesFormPanel.is-open .cesFormPanelBox {
+  transform: none;
+}
+
+.cesFormPanelBar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid #e3e6ef;
+  background: #fff;
+  color: #1c1f2e;
+}
+
+.cesFormPanelBar > .dashicons {
+  color: #3f51b5;
+}
+
+.cesFormPanelTitle {
+  overflow: hidden;
+  flex: 1 1 auto;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cesFormPanelBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #4b5168;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.cesFormPanelBtn:hover,
+.cesFormPanelBtn:focus {
+  background: #eef2ff;
+  color: #1c1f2e;
+}
+
+.cesFormPanelBtn:focus-visible {
+  outline: 2px solid #3f51b5;
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+.cesFormPanelBody {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.cesFormPanelBody iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.cesFormPanel.is-loaded .cesFormPanelBody iframe {
+  opacity: 1;
+}
+
+.cesFormPanelLoading {
+  position: absolute;
+  top: 40px;
+  left: 0;
+  right: 0;
+  color: #6b7089;
+  font-size: 14px;
+  text-align: center;
+}
+
+.cesFormPanel.is-loaded .cesFormPanelLoading {
+  display: none;
+}
+
+@media screen and (max-width: 782px) {
+  .cesFormPanelBox {
+    width: 100vw;
+  }
+}
+
+/* the toast after a save */
+.cesFormToast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 100200;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: #1c1f2e;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.3);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.cesFormToast.is-on {
+  opacity: 1;
+  transform: none;
+}
+
+/* dark theme */
+.ppsgen-theme-dark .cesFormCardUse.is-shared {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+}
+
+.ppsgen-theme-dark .cesFormPanelBox {
+  background: #0b1220;
+}
+
+.ppsgen-theme-dark .cesFormPanelBar {
+  border-bottom-color: rgba(148, 163, 184, 0.16);
+  background: #101a2f;
+  color: #eef4ff;
+}
+
+.ppsgen-theme-dark .cesFormPanelBar > .dashicons {
+  color: #8cb1ff;
+}
+
+.ppsgen-theme-dark .cesFormPanelBtn {
+  color: #9aa8c8;
+}
+
+.ppsgen-theme-dark .cesFormPanelBtn:hover,
+.ppsgen-theme-dark .cesFormPanelBtn:focus {
+  background: rgba(59, 130, 246, 0.16);
+  color: #eef4ff;
+}
+
+.ppsgen-theme-dark .cesFormPanelBtn:focus-visible {
+  outline-color: #8cb1ff;
+}
+
+.ppsgen-theme-dark .cesFormToast {
+  background: #eef4ff;
+  color: #0b1220;
+}
+
+/* ---------------------------------------------------------------- the form editor inside the panel (look only) */
+html:has(> body.ppsgen-embed) {
+  padding-top: 0 !important;
+}
+
+body.ppsgen-embed #wpadminbar,
+body.ppsgen-embed #adminmenumain,
+body.ppsgen-embed #adminmenuback,
+body.ppsgen-embed #adminmenuwrap,
+body.ppsgen-embed #wpfooter,
+body.ppsgen-embed #screen-meta-links,
+body.ppsgen-embed .ppsgenTopBarWrapper,
+body.ppsgen-embed .cesAiFloat,
+body.ppsgen-embed .ppsgen-review,
+body.ppsgen-embed .notice,
+body.ppsgen-embed .update-nag {
+  display: none !important;
+}
+
+body.ppsgen-embed #wpcontent,
+body.ppsgen-embed #wpfooter {
+  margin-left: 0 !important;
+}
+
+body.ppsgen-embed #wpbody-content {
+  padding-bottom: 0;
+}

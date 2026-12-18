@@ -99,13 +99,13 @@ class PpsgenClassicPopupInsert
   protected static function texts(): array
   {
     return [
-      'title' => __('Popup (Classic)', 'ppsgen'),
-      'rules' => __('Display by popup rules', 'ppsgen'),
-      'embed' => __('Display as embedded element', 'ppsgen'),
-      'embedPro' => __('Display as embedded element (Classic PopUp PRO)', 'ppsgen'),
-      'rulesHelp' => __('On this page the popup opens by its own trigger and rules set in Classic PopUp. Nothing is added to the content.', 'ppsgen'),
-      'embedHelp' => __('The popup content is shown right here in the page, without overlay or trigger.', 'ppsgen'),
-      'embedProHelp' => __('Showing a Classic popup inside the page needs Classic PopUp PRO and the popup trigger "Build-in page". New popups made in CES can be embedded in CES Free.', 'ppsgen'),
+      'title' => __('Popup (Classic)', 'popup-by-supsystic'),
+      'rules' => __('Display by popup rules', 'popup-by-supsystic'),
+      'embed' => __('Display as embedded element', 'popup-by-supsystic'),
+      'embedPro' => __('Display as embedded element (Classic PopUp PRO)', 'popup-by-supsystic'),
+      'rulesHelp' => __('On this page the popup opens by its own trigger and rules set in Classic PopUp. Nothing is added to the content.', 'popup-by-supsystic'),
+      'embedHelp' => __('The popup content is shown right here in the page, without overlay or trigger.', 'popup-by-supsystic'),
+      'embedProHelp' => __('Showing a Classic popup inside the page needs Classic PopUp PRO and the popup trigger "Build-in page". New popups made in CES can be embedded in CES Free.', 'popup-by-supsystic'),
     ];
   }
 
@@ -120,7 +120,7 @@ class PpsgenClassicPopupInsert
     wp_register_script('ppsgen-classic-popup-block', PPSGEN_PLUGIN_URL . 'public/assets/js/ppsgen.classic-popup-block.js', ['wp-blocks', 'wp-element', 'wp-components', 'wp-i18n', 'wp-block-editor'], is_file($file) ? (string) filemtime($file) : PPSGEN_VERSION, true);
     register_block_type(self::BLOCK, [
       'api_version' => 3,
-      'title' => __('Popup (Classic)', 'ppsgen'),
+      'title' => __('Popup (Classic)', 'popup-by-supsystic'),
       'category' => 'supsystic',
       'attributes' => ['popupId' => ['type' => 'string', 'default' => ''], 'display' => ['type' => 'string', 'default' => 'popup']],
       // Placed blocks keep rendering in both modes; new ones are offered in the Classic mode only
@@ -187,9 +187,9 @@ class PpsgenClassicPopupWpWidget extends WP_Widget
 {
   public function __construct()
   {
-    parent::__construct('ppsgen_classic_popup', __('Popup (Classic) by Supsystic', 'ppsgen'), [
+    parent::__construct('ppsgen_classic_popup', __('Popup (Classic) by Supsystic', 'popup-by-supsystic'), [
       'classname' => 'ppsgen-classic-popup-widget',
-      'description' => __('Shows a Classic PopUp popup on the pages with this widget.', 'ppsgen'),
+      'description' => __('Shows a Classic PopUp popup on the pages with this widget.', 'popup-by-supsystic'),
     ]);
   }
 
@@ -231,27 +231,27 @@ class PpsgenClassicPopupWpWidget extends WP_Widget
     $embedOk = PpsgenClassicPopupInsert::embedAvailable();
     $popups = PpsgenClassicPopupInsert::popups(); ?>
     <p>
-      <label for="<?php echo esc_attr($this->get_field_id('title')); ?>"><?php esc_html_e('Title:', 'ppsgen'); ?></label>
+      <label for="<?php echo esc_attr($this->get_field_id('title')); ?>"><?php esc_html_e('Title:', 'popup-by-supsystic'); ?></label>
       <input class="widefat" type="text" id="<?php echo esc_attr($this->get_field_id('title')); ?>" name="<?php echo esc_attr($this->get_field_name('title')); ?>" value="<?php echo esc_attr((string) ($instance['title'] ?? '')); ?>">
     </p>
     <?php if ($popups) { ?>
     <p>
-      <label for="<?php echo esc_attr($this->get_field_id('object_id')); ?>"><?php esc_html_e('Popup:', 'ppsgen'); ?></label>
+      <label for="<?php echo esc_attr($this->get_field_id('object_id')); ?>"><?php esc_html_e('Popup:', 'popup-by-supsystic'); ?></label>
       <select class="widefat" id="<?php echo esc_attr($this->get_field_id('object_id')); ?>" name="<?php echo esc_attr($this->get_field_name('object_id')); ?>">
-        <option value="0"><?php esc_html_e('— Select a popup —', 'ppsgen'); ?></option>
+        <option value="0"><?php esc_html_e('— Select a popup —', 'popup-by-supsystic'); ?></option>
         <?php foreach ($popups as $o) { ?>
-        <option value="<?php echo (int) $o['id']; ?>" <?php selected($id, (int) $o['id']); ?>><?php echo esc_html($o['name'] . ' (#' . (int) $o['id'] . ')' . (empty($o['active']) ? ' — ' . __('off', 'ppsgen') : '')); ?></option>
+        <option value="<?php echo (int) $o['id']; ?>" <?php selected($id, (int) $o['id']); ?>><?php echo esc_html($o['name'] . ' (#' . (int) $o['id'] . ')' . (empty($o['active']) ? ' — ' . __('off', 'popup-by-supsystic') : '')); ?></option>
         <?php } ?>
       </select>
     </p>
     <p>
-      <?php esc_html_e('Display:', 'ppsgen'); ?><br>
-      <label><input type="radio" name="<?php echo esc_attr($this->get_field_name('display')); ?>" value="popup" <?php checked($display !== 'embed' || !$embedOk); ?>> <?php esc_html_e('Display by popup rules', 'ppsgen'); ?></label><br>
-      <label><input type="radio" name="<?php echo esc_attr($this->get_field_name('display')); ?>" value="embed" <?php checked($display === 'embed' && $embedOk); ?> <?php disabled(!$embedOk); ?>> <?php echo esc_html($embedOk ? __('Display as embedded element', 'ppsgen') : __('Display as embedded element (Classic PopUp PRO)', 'ppsgen')); ?></label><br>
-      <span class="description"><?php esc_html_e('Embedded: Classic PopUp PRO, for popups with the trigger "Build-in page"; other popups show by their rules.', 'ppsgen'); ?></span>
+      <?php esc_html_e('Display:', 'popup-by-supsystic'); ?><br>
+      <label><input type="radio" name="<?php echo esc_attr($this->get_field_name('display')); ?>" value="popup" <?php checked($display !== 'embed' || !$embedOk); ?>> <?php esc_html_e('Display by popup rules', 'popup-by-supsystic'); ?></label><br>
+      <label><input type="radio" name="<?php echo esc_attr($this->get_field_name('display')); ?>" value="embed" <?php checked($display === 'embed' && $embedOk); ?> <?php disabled(!$embedOk); ?>> <?php echo esc_html($embedOk ? __('Display as embedded element', 'popup-by-supsystic') : __('Display as embedded element (Classic PopUp PRO)', 'popup-by-supsystic')); ?></label><br>
+      <span class="description"><?php esc_html_e('Embedded: Classic PopUp PRO, for popups with the trigger "Build-in page"; other popups show by their rules.', 'popup-by-supsystic'); ?></span>
     </p>
     <?php } else { ?>
-    <p><?php esc_html_e('No popups yet.', 'ppsgen'); ?></p>
+    <p><?php esc_html_e('No popups yet.', 'popup-by-supsystic'); ?></p>
     <?php }
   }
 }

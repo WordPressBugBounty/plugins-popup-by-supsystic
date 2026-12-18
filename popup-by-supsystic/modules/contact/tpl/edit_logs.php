@@ -13,14 +13,14 @@ $objId = !empty($this->objId) ? (int) $this->objId : 0;
         type="button"
         class="ppsgenTableListBtn ppsgenContactLogsClearBtn"
         data-contact-id="<?php echo esc_attr($objId); ?>"
-        data-confirm="<?php esc_attr_e('Clear fields and tags logs for this contact?', 'ppsgen'); ?>">
-        <span class="dashicons dashicons-update-alt"></span> <?php esc_html_e('Clear fields & tags logs', 'ppsgen'); ?>
+        data-confirm="<?php esc_attr_e('Clear fields and tags logs for this contact?', 'popup-by-supsystic'); ?>">
+        <span class="dashicons dashicons-update-alt"></span> <?php esc_html_e('Clear fields & tags logs', 'popup-by-supsystic'); ?>
       </button>
     </div>
   <?php } ?>
   <?php if (empty($items)) { ?>
     <div class="ppsgenContactLogsEmpty ppsgenFormSubmitsWrapperWarning">
-      <?php esc_html_e('No contact activity has been recorded yet.', 'ppsgen'); ?>
+      <?php esc_html_e('No contact activity has been recorded yet.', 'popup-by-supsystic'); ?>
     </div>
   <?php } else { ?>
     <div class="ppsgenContactLogsTimeline">

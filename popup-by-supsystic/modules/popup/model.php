@@ -77,6 +77,11 @@ class PopupModelPpsgen extends BaseModelPpsgen
       require_once ABSPATH . 'wp-admin/includes/upgrade.php';
       dbDelta($sql);
     }
+    // Day-by-day counts of popups moved from Classic Popup (classic_layout/stats.php owns the table definition)
+    if (!$installer->exist('ppsgen_popup_daily')) {
+      require_once __DIR__ . '/submodules/classic_layout/stats.php';
+      ClassicLayoutStatsPpsgen::installTable();
+    }
   }
 
   public function getPopups(array $args): array
@@ -123,8 +128,11 @@ class PopupModelPpsgen extends BaseModelPpsgen
     $params[] = $limit;
     $params[] = $offset;
 
+    // The list (CES 2.3.0) also asks for settings and design: it draws each popup's picture and rules
+    $extra = array_values(array_intersect(['settings', 'design'], (array) $args['columns']));
+    $select = 'id, name, active, created_at, updated_at' . ($extra ? ', ' . implode(', ', $extra) : '');
     $sql = "
-        SELECT id, name, active, created_at, updated_at
+        SELECT {$select}
         FROM {$wpdb->prefix}ppsgen_popups
         WHERE $whereSql
         GROUP BY id
@@ -229,13 +237,7 @@ class PopupModelPpsgen extends BaseModelPpsgen
       $summaries[$popupId]['ctr'] = (int) $summary['unique_views'] > 0 ? round(($interactions / (int) $summary['unique_views']) * 100, 2) : 0;
       $summaries[$popupId]['bounce_rate'] = (int) $summary['total_views'] > 0 ? round(((int) $summary['bounces'] / (int) $summary['total_views']) * 100, 2) : 0;
 
-      $avgTime = 0;
-      $rawTime = $summary['time_on_screen_raw'] ?? '';
-      if (!empty($rawTime) && strpos($rawTime, '_') !== false) {
-        [$sumTime, $viewCount] = explode('_', $rawTime);
-        $avgTime = (int) $viewCount > 0 ? round((int) $sumTime / (int) $viewCount / 1000, 2) : 0;
-      }
-      $summaries[$popupId]['avg_time_on_screen'] = $avgTime;
+      $summaries[$popupId]['avg_time_on_screen'] = self::avgTimeOnScreen((string) ($summary['time_on_screen_raw'] ?? ''));
       unset($summaries[$popupId]['time_on_screen_raw']);
     }
 
@@ -264,7 +266,12 @@ class PopupModelPpsgen extends BaseModelPpsgen
     if (!empty($fkey)) {
       $wpdb->delete("{$wpdb->prefix}ppsgen_popup_fields", ['popup_id' => $fkey]);
       $wpdb->delete("{$wpdb->prefix}ppsgen_popup_submits", ['popup_id' => $fkey]);
-      return $wpdb->delete("{$wpdb->prefix}ppsgen_popups", ['id' => $fkey]);
+      $deleted = $wpdb->delete("{$wpdb->prefix}ppsgen_popups", ['id' => $fkey]);
+      if ($deleted) {
+        // Data other parts keep per popup (classic_layout/stats.php: the day-by-day counts)
+        do_action('ppsgen_popup_deleted', (int) $fkey);
+      }
+      return $deleted;
     }
     return false;
   }
@@ -297,6 +304,8 @@ class PopupModelPpsgen extends BaseModelPpsgen
       ],
       ['%s', '%d', '%s'],
     );
+    // Statistics other parts keep per popup (classic_layout/stats.php: the Classic statistics of a moved popup)
+    do_action('ppsgen_popup_stats_reset', $popupId);
 
     return true;
   }
@@ -308,6 +317,41 @@ class PopupModelPpsgen extends BaseModelPpsgen
       return $wpdb->get_row("SELECT * FROM {$wpdb->prefix}ppsgen_popups WHERE " . $wpdb->prepare('id = %d', [$fkey]), ARRAY_A);
     }
     return false;
+  }
+
+  /** Settings › Popups (CES 2.3.0): at most N popups per visit, 0 = no limit (the default) */
+  public function getPopupsPerVisit(): int
+  {
+    return max(0, min(20, (int) $this->getOption('popups_per_visit', 'options', 0, 'popup')));
+  }
+
+  /** Settings › Popups (CES 2.3.0): send ces_* events to Tag Manager, GA4 and Meta Pixel when they are on the page */
+  public function getAnalyticsEvents(): bool
+  {
+    return (string) $this->getOption('analytics_events', 'options', 0, 'popup') === '1';
+  }
+
+  /** Settings › Popups (CES 2.3.0): the come-back tab title, ['on' => bool, 'text' => string] */
+  public function getTabTitle(): array
+  {
+    $text = (string) $this->getOption('tab_title_text', 'options', 0, 'popup');
+    return ['on' => (string) $this->getOption('tab_title_on', 'options', 0, 'popup') === '1', 'text' => $text !== '' ? $text : __('Come back — your offer is waiting!', 'popup-by-supsystic')];
+  }
+
+  public function savePopupDefaults(array $data): void
+  {
+    if (array_key_exists('tab_title_on', $data)) {
+      $this->updateOption('tab_title_on', 'options', !empty($data['tab_title_on']) ? '1' : '0', 0, 'popup', 'json');
+    }
+    if (array_key_exists('tab_title_text', $data)) {
+      $this->updateOption('tab_title_text', 'options', mb_substr(sanitize_text_field((string) $data['tab_title_text']), 0, 80), 0, 'popup', 'json');
+    }
+    if (array_key_exists('analytics_events', $data)) {
+      $this->updateOption('analytics_events', 'options', !empty($data['analytics_events']) ? '1' : '0', 0, 'popup', 'json');
+    }
+    if (array_key_exists('popups_per_visit', $data)) {
+      $this->updateOption('popups_per_visit', 'options', (string) max(0, min(20, (int) $data['popups_per_visit'])), 0, 'popup', 'json');
+    }
   }
 
   public function editPopup($data, $obj_id = 0)
@@ -323,6 +367,40 @@ class PopupModelPpsgen extends BaseModelPpsgen
       }
       if (isset($cdataSettings['custom_js'])) {
         $cdataSettings['custom_js'] = $this->getFrame()->core('helper')->sanitizeCustomJsCode($cdataSettings['custom_js']);
+      }
+      // Where / when / WooCommerce rules: targets in their formats only, dates, times, days, numbers
+      if (is_array($cdataSettings)) {
+        $cdataSettings = PopupTargetingPpsgen::sanitizeSettings($cdataSettings);
+      }
+      // A popup moved from Classic Popup (submodules/classic_layout): its layout flag and the Classic-only settings
+      // have no inputs in this editor, and the settings are replaced as a whole — keep them, or the popup loses its
+      // template on the first save
+      if (!empty($obj_id) && is_array($cdataSettings)) {
+        $stored = $this->getPopupById($obj_id);
+        $storedSettings = $stored ? $this->_prepareValueFromStore($stored['settings']) : [];
+        if (is_array($storedSettings) && ($storedSettings['layout'] ?? '') === 'classic') {
+          foreach (['layout', 'groups', 'close_on_after_action_enb_close_btn', 'show_in_admin_area', 'classic_where_sig', 'classic_url_sig'] as $key) {
+            if (!array_key_exists($key, $cdataSettings) && array_key_exists($key, $storedSettings)) {
+              $cdataSettings[$key] = $storedSettings[$key];
+            }
+          }
+        }
+      }
+      // CES 2.3.0: the AI's JavaScript draft is no input of the editor: a save without it keeps the stored one, until a
+      // person inserts or deletes it (Custom JS › AI draft sends ai_js_draft_clear). The AI tools save it with the settings
+      if (is_array($cdataSettings)) {
+        $clearDraft = !empty($cdataSettings['ai_js_draft_clear']);
+        unset($cdataSettings['ai_js_draft_clear']);
+        if ($clearDraft) {
+          unset($cdataSettings['ai_js_draft'], $cdataSettings['ai_js_draft_at']);
+        } elseif (!array_key_exists('ai_js_draft', $cdataSettings) && !empty($obj_id)) {
+          $draftRow = $this->getPopupById($obj_id);
+          $draftSettings = $draftRow ? $this->_prepareValueFromStore($draftRow['settings']) : [];
+          if (is_array($draftSettings) && is_string($draftSettings['ai_js_draft'] ?? null) && trim($draftSettings['ai_js_draft']) !== '') {
+            $cdataSettings['ai_js_draft'] = $draftSettings['ai_js_draft'];
+            $cdataSettings['ai_js_draft_at'] = (string) ($draftSettings['ai_js_draft_at'] ?? '');
+          }
+        }
       }
       $cdataPopupName = !empty($data['popup']['name']) ? $data['popup']['name'] : 'Popup ' . current_time('mysql');
       if (!empty($data)) {
@@ -346,27 +424,34 @@ class PopupModelPpsgen extends BaseModelPpsgen
 
       if (!empty($obj_id)) {
         $res = $wpdb->update("{$wpdb->prefix}ppsgen_popups", $cdata, ['id' => $obj_id]);
-        if (!empty($res)) {
+        // 0 rows = nothing changed (the same data saved again within the same second): saved, not an error; only
+        // false is a database error
+        if ($res !== false) {
+          $res = $res ?: true;
           $this->savePopupFields($obj_id, $cdataFields);
           $this->setStatus('success');
-          $this->setMessage(__('Popup is updated.', 'ppsgen'));
+          $this->setMessage(__('Popup is updated.', 'popup-by-supsystic'));
+          do_action('ppsgen_popup_saved', (int) $obj_id);
           return $res;
         } else {
           $this->setStatus('error');
-          $this->setMessage(__('Error! Popup is not updated.', 'ppsgen'));
+          $this->setMessage(__('Error! Popup is not updated.', 'popup-by-supsystic'));
           return false;
         }
       } else {
+        $cdata['settings'] = PopupTargetingPpsgen::newPopupSettings($cdata['settings']);
         $res = $wpdb->insert("{$wpdb->prefix}ppsgen_popups", $cdata);
         $popup_id = $wpdb->insert_id;
         if (!empty($popup_id)) {
+          ppsgen_reset_new_object('popup', (int) $popup_id);
           $this->savePopupFields($popup_id, $cdataFields);
           $this->setStatus('success');
-          $this->setMessage(__('Popup is added.', 'ppsgen'));
+          $this->setMessage(__('Popup is added.', 'popup-by-supsystic'));
+          do_action('ppsgen_popup_saved', (int) $popup_id);
           return $popup_id;
         } else {
           $this->setStatus('error');
-          $this->setMessage(__('Error! Popup is not added.', 'ppsgen'));
+          $this->setMessage(__('Error! Popup is not added.', 'popup-by-supsystic'));
           return false;
         }
       }
@@ -485,6 +570,10 @@ class PopupModelPpsgen extends BaseModelPpsgen
       if ($is_unique) {
         $this->statsAddUniqueView($popup_id);
       }
+      // Views by day (CES 2.3.0: the 7-day chart of the popup list) in the day table moved Classic popups already use,
+      // under their own code: the Classic history of a migrated popup must not count them
+      require_once __DIR__ . '/submodules/classic_layout/stats.php';
+      ClassicLayoutStatsPpsgen::recordCesView((int) $popup_id, $is_unique);
       return true;
     }
     if ($action === 'close') {
@@ -521,11 +610,13 @@ class PopupModelPpsgen extends BaseModelPpsgen
       $data['user_agent'] = $user_agent;
     }
     if (!empty($extra)) {
-      $data['utm_source'] = !empty($extra['utm_source']) ? $extra['utm_source'] : '';
-      $data['utm_medium'] = !empty($extra['utm_medium']) ? $extra['utm_medium'] : '';
-      $data['utm_campaign'] = !empty($extra['utm_campaign']) ? $extra['utm_campaign'] : '';
-      $data['utm_term'] = !empty($extra['utm_term']) ? $extra['utm_term'] : '';
-      $data['utm_content'] = !empty($extra['utm_content']) ? $extra['utm_content'] : '';
+      // The front end sends the UTM tags nested (extra[utm][utm_source]...); flat keys are read too (CES 2.3.0: they
+      // were only read flat, so nothing was saved)
+      $utm = !empty($extra['utm']) && is_array($extra['utm']) ? $extra['utm'] : [];
+      foreach (['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'] as $utmKey) {
+        $utmValue = !empty($extra[$utmKey]) ? $extra[$utmKey] : ($utm[$utmKey] ?? '');
+        $data[$utmKey] = is_scalar($utmValue) ? substr((string) $utmValue, 0, 100) : '';
+      }
       $data['referer'] = !empty($extra['referer']) ? $extra['referer'] : '';
       $data['url'] = !empty($extra['url']) ? $extra['url'] : '';
     }
@@ -548,6 +639,12 @@ class PopupModelPpsgen extends BaseModelPpsgen
       '%s',
       '%s', // is_unique, is_bounce, time_on_screen, user_agent, extra
     ]);
+    if ($result !== false && function_exists('ppsgen_stats_set_country')) {
+      $newId = (int) $wpdb->insert_id;
+      // CES 2.4.0: the visitor's country, for the stats by country (written apart, the insert above stays as it was)
+      ppsgen_stats_set_country('ppsgen_popup_submits', $newId);
+      return $newId;
+    }
     return $result !== false ? $wpdb->insert_id : false;
   }
 
@@ -570,6 +667,19 @@ class PopupModelPpsgen extends BaseModelPpsgen
     $stats = $this->getOption('bounces', 'stats', $popup_id, 'popup');
     $newCounter = !empty($stats) ? (int) $stats + 1 : 1;
     return $this->updateOption('bounces', 'stats', $newCounter, $popup_id, 'popup', 'json');
+  }
+
+  /**
+   * Average time on screen in seconds from the stored "<average ms>_<views>" (statsAddTimeOnScreen keeps a running
+   * average). CES 2.3.0: it was divided by the views once more. The total is average × views, if ever needed.
+   */
+  public static function avgTimeOnScreen(string $raw): float
+  {
+    if ($raw === '' || strpos($raw, '_') === false) {
+      return 0;
+    }
+    [$avg, $views] = explode('_', $raw, 2);
+    return (int) $views > 0 ? round((int) $avg / 1000, 2) : 0;
   }
 
   public function statsAddTimeOnScreen($popup_id, $duration)
@@ -600,22 +710,22 @@ class PopupModelPpsgen extends BaseModelPpsgen
   public function getSearchEngines()
   {
     return [
-      'google.com' => esc_html__('Google', 'ppsgen'),
-      'yahoo.com' => esc_html__('Yahoo!', 'ppsgen'),
-      'youdao.com' => esc_html__('Youdao', 'ppsgen'),
-      'yandex' => esc_html__('Yandex', 'ppsgen'),
-      'sogou.com' => esc_html__('Sogou', 'ppsgen'),
-      'qwant.com' => esc_html__('Qwant', 'ppsgen'),
-      'bing.com' => esc_html__('Bing', 'ppsgen'),
-      'duckduckgo.com' => esc_html__('DuckDuckGo', 'ppsgen'),
-      'munax.com' => esc_html__('Munax', 'ppsgen'),
-      'facebook.com' => esc_html__('Facebook', 'ppsgen'),
-      'pinterest.com' => esc_html__('Pinterest', 'ppsgen'),
-      'instagram.com' => esc_html__('Instagram', 'ppsgen'),
-      'yelp.com' => esc_html__('Yelp', 'ppsgen'),
-      'vk.com' => esc_html__('VKontakte', 'ppsgen'),
-      'myspace.com' => esc_html__('Myspace', 'ppsgen'),
-      'linkedin.com' => esc_html__('LinkedIn', 'ppsgen'),
+      'google.com' => esc_html__('Google', 'popup-by-supsystic'),
+      'yahoo.com' => esc_html__('Yahoo!', 'popup-by-supsystic'),
+      'youdao.com' => esc_html__('Youdao', 'popup-by-supsystic'),
+      'yandex' => esc_html__('Yandex', 'popup-by-supsystic'),
+      'sogou.com' => esc_html__('Sogou', 'popup-by-supsystic'),
+      'qwant.com' => esc_html__('Qwant', 'popup-by-supsystic'),
+      'bing.com' => esc_html__('Bing', 'popup-by-supsystic'),
+      'duckduckgo.com' => esc_html__('DuckDuckGo', 'popup-by-supsystic'),
+      'munax.com' => esc_html__('Munax', 'popup-by-supsystic'),
+      'facebook.com' => esc_html__('Facebook', 'popup-by-supsystic'),
+      'pinterest.com' => esc_html__('Pinterest', 'popup-by-supsystic'),
+      'instagram.com' => esc_html__('Instagram', 'popup-by-supsystic'),
+      'yelp.com' => esc_html__('Yelp', 'popup-by-supsystic'),
+      'vk.com' => esc_html__('VKontakte', 'popup-by-supsystic'),
+      'myspace.com' => esc_html__('Myspace', 'popup-by-supsystic'),
+      'linkedin.com' => esc_html__('LinkedIn', 'popup-by-supsystic'),
     ];
   }
 
@@ -683,6 +793,50 @@ class PopupModelPpsgen extends BaseModelPpsgen
       ];
     }
     return $buckets;
+  }
+
+  /**
+   * The popup list (CES 2.3.0): views and conversions of the last 14 days per popup, by day, in two queries.
+   * Views come from the day table (counted since 2.3.0, and the history of popups moved from Classic), conversions
+   * (actions and form sends) from the popup's own log.
+   * @return array [popupId => ['views' => [14 ints, oldest first], 'conv' => [14 ints]]]
+   */
+  public function getListActivity(array $popupIds): array
+  {
+    global $wpdb;
+    $ids = array_values(array_filter(array_map('intval', $popupIds)));
+    $out = [];
+    if (!$ids) {
+      return $out;
+    }
+    $days = [];
+    $today = current_time('timestamp');
+    for ($i = 13; $i >= 0; $i--) {
+      $days[] = wp_date('Y-m-d', strtotime("-{$i} day", $today));
+    }
+    $pos = array_flip($days);
+    foreach ($ids as $id) {
+      $out[$id] = ['views' => array_fill(0, 14, 0), 'conv' => array_fill(0, 14, 0)];
+    }
+    $in = implode(',', $ids);
+    $daily = $wpdb->prefix . 'ppsgen_popup_daily';
+    if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $daily)) === $daily) {
+      $rows = $wpdb->get_results($wpdb->prepare("SELECT popup_id, stat_date, SUM(total) AS n FROM {$daily} WHERE event_code IN ('show', 'ces_show') AND stat_date >= %s AND popup_id IN ({$in}) GROUP BY popup_id, stat_date", $days[0]), ARRAY_A);
+      foreach ((array) $rows as $r) {
+        $d = substr((string) $r['stat_date'], 0, 10);
+        if (isset($pos[$d], $out[(int) $r['popup_id']])) {
+          $out[(int) $r['popup_id']]['views'][$pos[$d]] += (int) $r['n'];
+        }
+      }
+    }
+    $rows = $wpdb->get_results($wpdb->prepare("SELECT popup_id, DATE(created_at) AS d, COUNT(*) AS n FROM {$wpdb->prefix}ppsgen_popup_submits WHERE created_at >= %s AND popup_id IN ({$in}) GROUP BY popup_id, d", $days[0] . ' 00:00:00'), ARRAY_A);
+    foreach ((array) $rows as $r) {
+      $d = (string) $r['d'];
+      if (isset($pos[$d], $out[(int) $r['popup_id']])) {
+        $out[(int) $r['popup_id']]['conv'][$pos[$d]] += (int) $r['n'];
+      }
+    }
+    return $out;
   }
 
   public function getPopupTrend(int $popup_id, string $groupBy = 'day', int $range = 30): array
@@ -800,6 +954,13 @@ class PopupModelPpsgen extends BaseModelPpsgen
       ];
       $wpdb->insert("{$wpdb->prefix}ppsgen_popups", $popup_data);
       $popup_id_new = $wpdb->insert_id;
+      ppsgen_reset_new_object('popup', (int) $popup_id_new);
+      // B239: custom code that names the original by number (".ppsgenPopup-9") names the copy
+      $helper = $this->getFrame()->core('helper');
+      $rekeyed = $helper->rekeyCustomCodeIds((string) $popup_data['settings'], (int) $obj_id, (int) $popup_id_new);
+      if ($popup_id_new && $rekeyed !== (string) $popup_data['settings']) {
+        $wpdb->update("{$wpdb->prefix}ppsgen_popups", ['settings' => $rekeyed], ['id' => (int) $popup_id_new]);
+      }
       $this->setStatus('success');
       if (!$popup_id_new) {
         return false;
@@ -812,7 +973,7 @@ class PopupModelPpsgen extends BaseModelPpsgen
             'parent_key' => $field['parent_key'] ?? '',
             'fkey' => $field['fkey'] ?? '',
             'type' => $field['type'] ?? '',
-            'settings' => $field['settings'] ?? '{}',
+            'settings' => $helper->rekeyCustomCodeIds((string) ($field['settings'] ?? '{}'), (int) $obj_id, (int) $popup_id_new),
             'order_index' => $field['order_index'] ?? 0,
             'created_date' => $now,
             'updated_date' => $now,

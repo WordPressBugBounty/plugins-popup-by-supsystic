@@ -239,16 +239,16 @@ window.ppsgenEcaController = 'eca';
       );
       $.post(ajaxurl, payload, (response) => {
         if (response?.success) {
-        const msg = response.data?.message || 'Campaign Step Template is successfully saved';
+        const msg = response.data?.message || ppsgenT('Campaign Step Template is successfully saved');
           this.showChainNotice('success', 'edit', msg);
           return true;
         } else {
-        const msg = response.data?.message || 'Failed to save Campaign Step Template';
+        const msg = response.data?.message || ppsgenT('Failed to save Campaign Step Template');
           this.showChainNotice('error', 'edit', msg);
           return true;
         }
       }).fail(() => {
-      this.showChainNotice('error', 'edit', 'There was an error saving the Campaign Step Template');
+      this.showChainNotice('error', 'edit', ppsgenT('There was an error saving the Campaign Step Template'));
         return true;
       });
       return true;
@@ -459,8 +459,8 @@ window.ppsgenEcaController = 'eca';
       const $picker = $button.closest('.ppsgenEcaImageSrcPicker');
       const $input = $picker.length ? $picker.find('input.ppsgen-media-upload') : $button.prev('input.ppsgen-media-upload');
       const frame = wp.media({
-        title: 'Select Image',
-        button: { text: 'Use Image' },
+        title: ppsgenT('Select Image'),
+        button: { text: ppsgenT('Use Image') },
         multiple: false,
       });
       frame.on('select', () => {
@@ -750,7 +750,7 @@ window.ppsgenEcaController = 'eca';
             $targetContainer = $parentRow.find('.ppsgen-chain-col-inner').first();
             predefinedOptions.parent_key = $parentRow.data('field-key');
           } else {
-            this.showChainNotice('error', 'edit', 'Unable to add column: no parent row.');
+            this.showChainNotice('error', 'edit', ppsgenT('Unable to add column: no parent row.'));
             return false;
           }
         } else {
@@ -759,7 +759,7 @@ window.ppsgenEcaController = 'eca';
             $targetContainer = $firstRow;
             predefinedOptions.parent_key = $firstRow.closest('.ppsgen-chain-col').data('field-key');
           } else {
-            this.showChainNotice('error', 'edit', 'Unable to add column: no row to place.');
+            this.showChainNotice('error', 'edit', ppsgenT('Unable to add column: no row to place.'));
             return false;
           }
         }
@@ -773,7 +773,7 @@ window.ppsgenEcaController = 'eca';
             $targetContainer = $parentColumn.find('.ppsgen-chain-col-inner').first();
             predefinedOptions.parent_key = $parentColumn.data('field-key');
           } else {
-            this.showChainNotice('error', 'edit', 'Unable to add field: no parent column.');
+            this.showChainNotice('error', 'edit', ppsgenT('Unable to add field: no parent column.'));
             return false;
           }
         } else {
@@ -782,7 +782,7 @@ window.ppsgenEcaController = 'eca';
             $targetContainer = $firstColumn;
             predefinedOptions.parent_key = $firstColumn.closest('.ppsgen-chain-col').data('field-key');
           } else {
-            this.showChainNotice('error', 'edit', 'Unable to add field: there is no column to place it in.');
+            this.showChainNotice('error', 'edit', ppsgenT('Unable to add field: there is no column to place it in.'));
             return false;
           }
         }
@@ -813,7 +813,7 @@ window.ppsgenEcaController = 'eca';
       const fieldType = $field.data('field-type');
       //console.log('selectField: key=', key, 'fieldType=', fieldType, 'fieldOptionsMap[key]=', this.fieldOptionsMap[key]);
       if (!key || !fieldType) {
-        this.showChainNotice('error', 'edit', 'Invalid field key or type');
+        this.showChainNotice('error', 'edit', ppsgenT('Invalid field key or type'));
         return;
       }
       if (this.currentFieldKey) {
@@ -827,7 +827,7 @@ window.ppsgenEcaController = 'eca';
         this.currentFieldKey = key;
         //console.log('Options set for field:', key, this.fieldOptionsMap[key]);
       } else {
-        this.showChainNotice('error', 'edit', 'No options found for field key: ' + key);
+        this.showChainNotice('error', 'edit', ppsgenTf('No options found for field key: %s', key));
       }
     }
 
@@ -946,14 +946,14 @@ window.ppsgenEcaController = 'eca';
       const key = $container.find('[name="field_key"]').val();
       //console.log('deleteField: key=', key);
       if (!key) {
-        this.showChainNotice('error', 'edit', 'No field key found for deletion');
+        this.showChainNotice('error', 'edit', ppsgenT('No field key found for deletion'));
         return;
       }
-      if (!confirm(ppsgenAjax?.confirmDeleteText || 'Are you sure you want to delete this element?')) return;
+      if (!confirm(ppsgenAjax?.confirmDeleteText || ppsgenT('Are you sure you want to delete this element?'))) return;
 
       const $field = this.fieldsContainer.find(`.ppsgen-chain-col[data-field-key="${key}"]`);
       if (!$field.length) {
-        this.showChainNotice('error', 'edit', 'Field not found in DOM: ' + key);
+        this.showChainNotice('error', 'edit', ppsgenTf('Field not found in DOM: %s', key));
         return;
       }
 
@@ -1002,13 +1002,13 @@ window.ppsgenEcaController = 'eca';
       const $container = $(e.currentTarget).closest('.ppsgenCffOptionContainer');
       const sourceKey = $container.find('[name="field_key"]').val();
       if (!sourceKey) {
-        this.showChainNotice('error', 'edit', 'No field key found for duplication');
+        this.showChainNotice('error', 'edit', ppsgenT('No field key found for duplication'));
         return;
       }
 
       const $sourceField = this.fieldsContainer.find(`.ppsgen-chain-col[data-field-key="${sourceKey}"]`).first();
       if (!$sourceField.length) {
-        this.showChainNotice('error', 'edit', 'Field not found in DOM: ' + sourceKey);
+        this.showChainNotice('error', 'edit', ppsgenTf('Field not found in DOM: %s', sourceKey));
         return;
       }
 

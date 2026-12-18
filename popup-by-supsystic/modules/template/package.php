@@ -65,24 +65,24 @@ class TemplatePackagePpsgen
   public static function readLocal(string $code)
   {
     if (!preg_match('/^[a-z0-9_]{1,80}$/', $code)) {
-      return new WP_Error('ppsgen_template_code', __('Unknown template.', 'ppsgen'));
+      return new WP_Error('ppsgen_template_code', __('Unknown template.', 'popup-by-supsystic'));
     }
     $manifest = self::manifest();
     if (empty($manifest[$code]['file']) || empty($manifest[$code]['sha256'])) {
-      return new WP_Error('ppsgen_template_unlisted', __('This template is not part of the plugin.', 'ppsgen'));
+      return new WP_Error('ppsgen_template_unlisted', __('This template is not part of the plugin.', 'popup-by-supsystic'));
     }
     $name = (string) $manifest[$code]['file'];
     if (!preg_match('/^[a-z0-9_]{1,80}\.json$/', $name)) {
-      return new WP_Error('ppsgen_template_file', __('This template file is not valid.', 'ppsgen'));
+      return new WP_Error('ppsgen_template_file', __('This template file is not valid.', 'popup-by-supsystic'));
     }
     $dir = realpath(self::dataDir());
     $path = $dir ? realpath($dir . DIRECTORY_SEPARATOR . $name) : false;
     if (!$path || strpos($path, $dir . DIRECTORY_SEPARATOR) !== 0 || !is_file($path) || filesize($path) > self::MAX_FILE_BYTES) {
-      return new WP_Error('ppsgen_template_file', __('This template file is missing.', 'ppsgen'));
+      return new WP_Error('ppsgen_template_file', __('This template file is missing.', 'popup-by-supsystic'));
     }
     $raw = (string) file_get_contents($path);
     if (!hash_equals(strtolower((string) $manifest[$code]['sha256']), hash('sha256', $raw))) {
-      return new WP_Error('ppsgen_template_changed', __('This template file was changed and cannot be used. Reinstall the plugin to restore it.', 'ppsgen'));
+      return new WP_Error('ppsgen_template_changed', __('This template file was changed and cannot be used. Reinstall the plugin to restore it.', 'popup-by-supsystic'));
     }
     return self::decode($raw, $code);
   }
@@ -91,11 +91,11 @@ class TemplatePackagePpsgen
   public static function decode(string $raw, string $code)
   {
     if (strlen($raw) > self::MAX_FILE_BYTES) {
-      return new WP_Error('ppsgen_template_size', __('This template is too large.', 'ppsgen'));
+      return new WP_Error('ppsgen_template_size', __('This template is too large.', 'popup-by-supsystic'));
     }
     $package = json_decode($raw, true, 32);
     if (!is_array($package) || (int) ($package['format'] ?? 0) !== self::FORMAT || ($package['code'] ?? '') !== $code || !is_array($package['template'] ?? null)) {
-      return new WP_Error('ppsgen_template_format', __('This template could not be read.', 'ppsgen'));
+      return new WP_Error('ppsgen_template_format', __('This template could not be read.', 'popup-by-supsystic'));
     }
     return self::validate($package['template']);
   }
@@ -104,7 +104,7 @@ class TemplatePackagePpsgen
   public static function validate(array $template)
   {
     $bad = static function (string $why) {
-      return new WP_Error('ppsgen_template_invalid', sprintf(__('This template is not valid (%s).', 'ppsgen'), $why));
+      return new WP_Error('ppsgen_template_invalid', sprintf(__('This template is not valid (%s).', 'popup-by-supsystic'), $why));
     };
     $unknown = array_diff(array_keys($template), array_keys(self::COLUMNS));
     if ($unknown) {

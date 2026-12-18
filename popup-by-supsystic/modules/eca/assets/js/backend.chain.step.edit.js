@@ -46,7 +46,7 @@ window.ppsgenEcaController = 'eca';
       } catch (e) {
         window.ppsgenChainMailConfigStats = {};
       }
-      window.ppsgenChainMailConfigDefaultLabel = dataNode.dataset.defaultLabel || 'Default';
+      window.ppsgenChainMailConfigDefaultLabel = dataNode.dataset.defaultLabel || ppsgenT('Default');
     }
 
     /**
@@ -59,7 +59,9 @@ window.ppsgenEcaController = 'eca';
       $('body').on('click', '.ppsgenChainStepsBtnAdd', (e) => this.addNewStep(e));
       $('body').on('click', '.ppsgenChainOptionsBtnSave', (e) => this.saveChainOptions(e));
       $('body').on('click', '.ppsgenChainOptionsBtnApplyChain', (e) => this.applyChainToContacts(e));
-      this.form.on('change', '[name="data[chain][step_options][delay_unit]"]', () => this.updateDelayUnitControls());
+      this.form.on('change', '[name="data[chain][step_options][delay_unit]"], [name="data[chain][step_options][delay_field_time]"]', () => this.updateDelayUnitControls());
+      this.form.on('input change', '[name="data[chain][step_options][email_subject]"], .cesSubjWinRow :input', () => this.updateSubjectWinner());
+      $('body').on('change', '[name="data[chain][step_options][step_action]"]', (e) => this.renameByType(e));
       $('body').on('click', '.ppsgenChainOptionFieldsEntryBtnAdd', (e) => this.optionFieldsEntryAdd(e));
       $('body').on('click', '.ppsgenChainOptionFieldsEntryBtnDelete', (e) => this.optionFieldsEntryDelete(e));
       $('body').on('click', '.ppsgenChainOptionFieldsExitBtnAdd', (e) => this.optionFieldsExitAdd(e));
@@ -79,7 +81,7 @@ window.ppsgenEcaController = 'eca';
       if (!config) {
         return;
       }
-      const fallbackLabel = window.ppsgenChainMailConfigDefaultLabel || 'Default';
+      const fallbackLabel = window.ppsgenChainMailConfigDefaultLabel || ppsgenT('Default');
       jQuery('[data-mail-config-name]').text(config.name || fallbackLabel);
       jQuery('[data-mail-config-limit]').text(`${parseInt(config.remaining || 0, 10)} / ${parseInt(config.limit || 0, 10)}`);
     }
@@ -93,7 +95,7 @@ window.ppsgenEcaController = 'eca';
     }
 
     selectChainStep(e) {
-      if (!window.confirm('All unsaved Step data will be lost. Do you want to continue?')) {
+      if (!window.confirm(ppsgenT('All unsaved Step data will be lost. Do you want to continue?'))) {
         return;
       }
       const $button = jQuery(e.currentTarget);
@@ -130,13 +132,15 @@ window.ppsgenEcaController = 'eca';
               this.ppsgenChainStepFieldsBuilder = new window.ppsgenChainStepFieldsBuilder(response.data.data.stepFields, response.data.data.stepFieldsContainerHtml);
               this.setupChainStepOptions(response.data.data.stepData.settings);
               this.renderChainStepStats(response.data.data.stepStats || {}, response.data.data.stepTrend || []);
+              // B217: the step's Contacts tab starts over (and opens when a step card counter asked for it)
+              jQuery(document).trigger('ppsgenChainStepLoaded', [stepId]);
             } else {
-              this.showChainNotice('error', 'edit', 'There was an error with loading Step Data');
+              this.showChainNotice('error', 'edit', ppsgenT('There was an error with loading Step Data'));
             }
           }
         )
         .fail(() => {
-          this.showChainNotice('error', 'edit', 'There was an error with loading Step Data');
+          this.showChainNotice('error', 'edit', ppsgenT('There was an error with loading Step Data'));
         });
     }
 
@@ -144,11 +148,17 @@ window.ppsgenEcaController = 'eca';
       const defaultStepOptions = {
         active: '0',
         name: '',
+        step_action: 'email',
+        webhook_url: '',
+        webhook_secret: '',
         email_subject: '',
         send_without_open_tracking: '0',
         send_without_link_tracking: '0',
         send_without_unsubscribe: '0',
         send_gmail_without_tracking: '0',
+        subject_winner: '0',
+        subject_test_pct: '20',
+        subject_test_hours: '4',
         delay_time: '1',
         delay_unit: 'days',
         delay_day_of_month: '1',
@@ -166,7 +176,9 @@ window.ppsgenEcaController = 'eca';
         add_tag_unsubscribe: [],
       };
       data = Object.assign({}, defaultStepOptions, data || {});
-      let stepOptionsContainer = jQuery('.ppsgenChainStepTabContent[data-tab="stepOptions"]');
+      // the fields are filled by script now: a step action set here is not the person's change (renameByType)
+      this.cesFilling = true;
+      let stepOptionsContainer = jQuery('.ppsgenChainStepTabContent[data-tab="stepOptions"], .cesStepOptsHome');
       stepOptionsContainer.find(':input[name]').each((_, el) => {
         const $el = jQuery(el);
         const fullName = $el.attr('name');
@@ -201,17 +213,86 @@ window.ppsgenEcaController = 'eca';
           }
         }
       });
+      this.cesFilling = false;
       this.updateDelayUnitControls();
+      this.updateSubjectWinner();
+    }
+
+    /*
+     * CES 2.3.0: a step that still has the name it got ("Email 3", "Webhook", "Webhook (2)") takes the name of its new
+     * type when the person switches "What this step does"; a name the person gave it stays. Numbers and " (2)" follow
+     * the other steps' cards, like the server's EcaModel::newChainStepName().
+     */
+    renameByType(e) {
+      if (this.cesFilling || !e || !e.currentTarget) return;
+      const $name = jQuery('[name="data[chain][step_options][name]"]').first();
+      if (!$name.length) return;
+      const now = String($name.val() || '').trim();
+      const emailLabel = this.flowText('stepEmail') || ppsgenT('Email %d');
+      const hookLabel = this.flowText('stepWebhook') || ppsgenT('Webhook');
+      const re = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const tail = '(?: \\(\\d+\\))?';
+      const emailRe = new RegExp('^' + re(emailLabel).replace('%d', '(\\d+)') + tail + '$', 'i');
+      const hookRe = new RegExp('^' + re(hookLabel) + tail + '$', 'i');
+      if (now !== '' && !emailRe.test(now) && !hookRe.test(now)) return;
+      const stepId = parseInt(this.getSelectedStepId(), 10) || 0;
+      const others = jQuery('.ppsgenChainStepsContainer .ppsgenChainStep')
+        .filter((_, el) => (parseInt(jQuery(el).attr('data-step-id'), 10) || 0) !== stepId)
+        .map((_, el) => {
+          const name = String(jQuery(el).find('.cesFlowName').first().text() || '').trim();
+          return { name, hook: jQuery(el).find('.cesFlowIco').hasClass('dashicons-rest-api') || hookRe.test(name) };
+        })
+        .get();
+      const names = others.map((o) => o.name.toLowerCase());
+      const unique = (n) => {
+        if (!names.includes(n.toLowerCase())) return n;
+        let i = 2;
+        while (names.includes(`${n} (${i})`.toLowerCase())) i++;
+        return `${n} (${i})`;
+      };
+      let name;
+      if (String(jQuery(e.currentTarget).val()) === 'webhook') {
+        name = unique(hookLabel);
+      } else {
+        let top = others.filter((o) => !o.hook).length;
+        others.forEach((o) => {
+          const m = o.name.match(new RegExp('^' + re(emailLabel).replace('%d', '(\\d+)') + '$', 'i'));
+          if (m) top = Math.max(top, parseInt(m[1], 10) || 0);
+        });
+        name = unique(emailLabel.replace('%d', String(top + 1)));
+      }
+      if (name !== now) $name.val(name).trigger('input');
+    }
+
+    // Cd newsletter: "send the winner to the rest" shows with 2+ subjects; its sentence says the share and the time
+    updateSubjectWinner() {
+      const $row = jQuery('.cesSubjWinRow');
+      if (!$row.length) return;
+      const subject = String(jQuery('[name="data[chain][step_options][email_subject]"]').val() || '');
+      const count = subject.split(/[\r\n]+/).map((x) => x.trim()).filter(Boolean).length;
+      $row.prop('hidden', count < 2);
+      const on = $row.find('.cesSubjWinOn input[type="checkbox"]').is(':checked');
+      $row.find('.cesSubjWinSet').prop('hidden', !on);
+      const $text = $row.find('.cesSubjWinText[data-tpl]');
+      $text.prop('hidden', !on);
+      if (!on) return;
+      const pct = parseInt($row.find('.cesSubjWinPct').val(), 10) || 20;
+      const hours = $row.find('.cesSubjWinHours option:selected').text();
+      $text.text(String($text.attr('data-tpl')).replace('%1$s', pct + '%').replace('%2$s', hours.charAt(0).toUpperCase() + hours.slice(1)).replace('%3$s', 100 - pct + '%'));
     }
 
     updateDelayUnitControls() {
-      const stepOptionsContainer = jQuery('.ppsgenChainStepTabContent[data-tab="stepOptions"]');
+      const stepOptionsContainer = jQuery('.ppsgenChainStepTabContent[data-tab="stepOptions"], .cesStepOptsHome');
       const unit = stepOptionsContainer.find('[name="data[chain][step_options][delay_unit]"]').val();
       const isSpecificDay = unit === 'specific_day_of_month';
       const isSpecificDate = unit === 'specific_date';
-      stepOptionsContainer.find('.ppsgenEcaDelayRelative').prop('hidden', isSpecificDay || isSpecificDate);
+      const isDateField = unit === 'date_field';
+      stepOptionsContainer.find('.ppsgenEcaDelayRelative').prop('hidden', isSpecificDay || isSpecificDate || isDateField);
       stepOptionsContainer.find('.ppsgenEcaDelayDayOfMonth').prop('hidden', !isSpecificDay);
       stepOptionsContainer.find('.ppsgenEcaDelaySpecificDate').prop('hidden', !isSpecificDate);
+      // CES 2.3.0 "From a date field": the set time only when no time field is picked
+      const $df = stepOptionsContainer.find('.ppsgenEcaDelayDateField').prop('hidden', !isDateField);
+      $df.find('.cesDdfAt').prop('hidden', String($df.find('[name="data[chain][step_options][delay_field_time]"]').val() || '') !== '');
     }
 
     getStepTrendMax(trend) {
@@ -229,24 +310,24 @@ window.ppsgenEcaController = 'eca';
         <div class="ppsgenStatsTrendPanel">
           <div class="ppsgenStatsTrendToolbar">
             <div class="ppsgenStatsTrendGroup">
-              <strong>Group:</strong>
-              ${this.buildStepTrendButton('day', 'Day', 'group')}
-              ${this.buildStepTrendButton('week', 'Week', 'group')}
-                ${this.buildStepTrendButton('month', 'Month', 'group')}
-                ${this.buildStepTrendButton('year', 'Year', 'group')}
+              <strong>${ppsgenT('Group:')}</strong>
+              ${this.buildStepTrendButton('day', ppsgenT('Day'), 'group')}
+              ${this.buildStepTrendButton('week', ppsgenT('Week'), 'group')}
+                ${this.buildStepTrendButton('month', ppsgenT('Month'), 'group')}
+                ${this.buildStepTrendButton('year', ppsgenT('Year'), 'group')}
             </div>
             <div class="ppsgenStatsTrendGroup">
-              <strong>Range:</strong>
+              <strong>${ppsgenT('Range:')}</strong>
               ${this.buildStepTrendButton(7, '7', 'range')}
               ${this.buildStepTrendButton(30, '30', 'range')}
               ${this.buildStepTrendButton(365, '365', 'range')}
             </div>
           </div>
           <div class="ppsgenStatsTrendLegend">
-            <span class="ppsgenStatsTrendLegendItem"><i class="ppsgenStatsTrendColor ppsgenStatsTrendColorPrimary"></i>Emails Sent</span>
-            <span class="ppsgenStatsTrendLegendItem"><i class="ppsgenStatsTrendColor ppsgenStatsTrendColorSecondary"></i>Opens</span>
-            <span class="ppsgenStatsTrendLegendItem"><i class="ppsgenStatsTrendColor ppsgenStatsTrendColorTertiary"></i>Clicks</span>
-            <span class="ppsgenStatsTrendLegendItem"><i class="ppsgenStatsTrendColor ppsgenStatsTrendColorDanger"></i>Unsubscribed</span>
+            <span class="ppsgenStatsTrendLegendItem"><i class="ppsgenStatsTrendColor ppsgenStatsTrendColorPrimary"></i>${ppsgenT('Emails Sent')}</span>
+            <span class="ppsgenStatsTrendLegendItem"><i class="ppsgenStatsTrendColor ppsgenStatsTrendColorSecondary"></i>${ppsgenT('Opens')}</span>
+            <span class="ppsgenStatsTrendLegendItem"><i class="ppsgenStatsTrendColor ppsgenStatsTrendColorTertiary"></i>${ppsgenT('Clicks')}</span>
+            <span class="ppsgenStatsTrendLegendItem"><i class="ppsgenStatsTrendColor ppsgenStatsTrendColorDanger"></i>${ppsgenT('Unsubscribed')}</span>
           </div>
           <div class="ppsgenStatsTrendChart">
       `;
@@ -260,17 +341,17 @@ window.ppsgenEcaController = 'eca';
           html += `
             <div class="ppsgenStatsTrendCol">
               <div class="ppsgenStatsTrendBars">
-                ${this.buildStepTrendBar(sent, trendMax, 'ppsgenStatsTrendBarPrimary', `Emails Sent: ${sent}`)}
-                ${this.buildStepTrendBar(opens, trendMax, 'ppsgenStatsTrendBarSecondary', `Opens: ${opens}`)}
-                ${this.buildStepTrendBar(clicks, trendMax, 'ppsgenStatsTrendBarTertiary', `Clicks: ${clicks}`)}
-                ${this.buildStepTrendBar(unsubscribed, trendMax, 'ppsgenStatsTrendBarDanger', `Unsubscribed: ${unsubscribed}`)}
+                ${this.buildStepTrendBar(sent, trendMax, 'ppsgenStatsTrendBarPrimary', ppsgenTf('Emails Sent: %d', sent))}
+                ${this.buildStepTrendBar(opens, trendMax, 'ppsgenStatsTrendBarSecondary', ppsgenTf('Opens: %d', opens))}
+                ${this.buildStepTrendBar(clicks, trendMax, 'ppsgenStatsTrendBarTertiary', ppsgenTf('Clicks: %d', clicks))}
+                ${this.buildStepTrendBar(unsubscribed, trendMax, 'ppsgenStatsTrendBarDanger', ppsgenTf('Unsubscribed: %d', unsubscribed))}
               </div>
               <div class="ppsgenStatsTrendLabel">${this.escapeHtml(point?.label || '')}</div>
             </div>
           `;
         });
       } else {
-        html += `<div class="ppsgenStatsTrendEmpty">Not enough step activity yet to build a trend chart.</div>`;
+        html += `<div class="ppsgenStatsTrendEmpty">${ppsgenT('Not enough step activity yet to build a trend chart.')}</div>`;
       }
 
       html += `
@@ -296,43 +377,96 @@ window.ppsgenEcaController = 'eca';
       return jQuery('<div>').text(str ?? '').html();
     }
 
+    flowText(k) {
+      try {
+        return JSON.parse(jQuery('.ppsgenChainStepsContainer').attr('data-ces-when') || '{}')[k] || '';
+      } catch (err) {
+        return '';
+      }
+    }
+
+    // CES 2.3.0 flow card: "right away" / "after 2 days" / "on day 5 of the month", same defaults as the sender
+    flowWhen(o) {
+      let t = {};
+      try {
+        t = JSON.parse(jQuery('.ppsgenChainStepsContainer').attr('data-ces-when') || '{}');
+      } catch (err) {
+        t = {};
+      }
+      const unit = o.delay_unit || 'days';
+      if (unit === 'specific_day_of_month') {
+        return (t.dom || ppsgenT('day %d')).replace('%d', Math.min(31, Math.max(1, parseInt(o.delay_day_of_month, 10) || 1)));
+      }
+      if (unit === 'specific_date') {
+        return o.delay_specific_date ? o.delay_specific_date : t.date || '';
+      }
+      const n = Math.max(0, isNaN(parseInt(o.delay_time, 10)) ? 1 : parseInt(o.delay_time, 10));
+      const u = (t.units || {})[unit] || (t.units || {}).days || ['%d', '%d'];
+      return n <= 0 ? t.now || '' : (t.after || '%s').replace('%s', (n === 1 ? u[0] : u[1]).replace('%d', n));
+    }
+
+    refreshFlowCard(dataBlock) {
+      const $card = jQuery('.ppsgenChainStep[data-step-id="' + parseInt(this.getSelectedStepId(), 10) + '"]');
+      if (!$card.length || !$card.find('.cesFlowName').length) {
+        return;
+      }
+      const o = {};
+      Object.keys(dataBlock).forEach((k) => {
+        const m = k.match(/^data\[chain\]\[step_options\]\[([a-z_]+)\]$/);
+        if (m) {
+          o[m[1]] = dataBlock[k];
+        }
+      });
+      if (o.name) {
+        $card.find('.cesFlowName').text(o.name);
+      }
+      // the card's icon follows "What this step does" (email / webhook), as it does after a reload
+      if (o.step_action) {
+        $card.find('.cesFlowIco').first().toggleClass('dashicons-rest-api', o.step_action === 'webhook').toggleClass('dashicons-email-alt', o.step_action !== 'webhook');
+      }
+      $card.find('.cesFlowWhen').text(this.flowWhen(o));
+      const subjects = String(o.email_subject || '').split(/[\r\n]+/).map((x) => x.trim()).filter(Boolean);
+      $card.find('.cesFlowSubject').text(subjects.length ? subjects[0] + (subjects.length > 1 ? ' · +' + (subjects.length - 1) : '') : this.flowText('noSubject'));
+      $card.attr('data-step-active', o.active === '1' ? '1' : '0');
+    }
+
     renderChainStepStats(stats, trend) {
       const $container = jQuery('.ppsgenChainStepStatsDynamic');
       const i18n = Object.assign(
         {
-          reset_step_logs: 'Reset Step Logs',
-          reset_step_events: 'Reset Step Events',
-          current_state: 'Current State',
-          users_on_this_step: 'Users on This Step',
-          waiting_right_now: 'Waiting Right Now',
-          processing_right_now: 'Processing Right Now',
-          step_progress: 'Step Progress',
-          passed_this_step: 'Passed This Step',
-          emails_sent: 'Emails Sent',
-          finished_on_this_step: 'Finished on This Step',
-          skipped_this_step: 'Skipped This Step',
-          failures_and_dropoff: 'Failures & Drop-Off',
-          condition_false_users: 'Condition False Users',
-          condition_false_checks: 'Condition False Checks',
-          exited_on_this_step: 'Exited on This Step',
-          unsubscribed_on_this_step: 'Unsubscribed on This Step',
-          errors: 'Errors',
-          engagement_overview: 'Engagement Overview',
-          total_events: 'Total Events',
-          engaged_contacts: 'Engaged Contacts',
-          opens: 'Opens',
-          total_opens: 'Total Opens',
-          suspicious_opens: 'Suspicious Opens',
-          live_opens: 'Live Opens',
-          clicks: 'Clicks',
-          total_clicks: 'Total Clicks',
-          suspicious_clicks: 'Suspicious Clicks',
-          live_clicks: 'Live Clicks',
-          conversions: 'Conversions',
-          paid_conversions: 'Paid Conversions',
-          unique_contacts: 'Unique Contacts',
-          unique_emails: 'Unique Emails',
-          total_value: 'Total Value',
+          reset_step_logs: ppsgenT('Reset Step Logs'),
+          reset_step_events: ppsgenT('Reset Step Events'),
+          current_state: ppsgenT('Current State'),
+          users_on_this_step: ppsgenT('Users on This Step'),
+          waiting_right_now: ppsgenT('Waiting Right Now'),
+          processing_right_now: ppsgenT('Processing Right Now'),
+          step_progress: ppsgenT('Step Progress'),
+          passed_this_step: ppsgenT('Passed This Step'),
+          emails_sent: ppsgenT('Emails Sent'),
+          finished_on_this_step: ppsgenT('Finished on This Step'),
+          skipped_this_step: ppsgenT('Skipped This Step'),
+          failures_and_dropoff: ppsgenT('Failures & Drop-Off'),
+          condition_false_users: ppsgenT('Condition False Users'),
+          condition_false_checks: ppsgenT('Condition False Checks'),
+          exited_on_this_step: ppsgenT('Exited on This Step'),
+          unsubscribed_on_this_step: ppsgenT('Unsubscribed on This Step'),
+          errors: ppsgenT('Errors'),
+          engagement_overview: ppsgenT('Engagement Overview'),
+          total_events: ppsgenT('Total Events'),
+          engaged_contacts: ppsgenT('Engaged Contacts'),
+          opens: ppsgenT('Opens'),
+          total_opens: ppsgenT('Total Opens'),
+          suspicious_opens: ppsgenT('Suspicious Opens'),
+          live_opens: ppsgenT('Live Opens'),
+          clicks: ppsgenT('Clicks'),
+          total_clicks: ppsgenT('Total Clicks'),
+          suspicious_clicks: ppsgenT('Suspicious Clicks'),
+          live_clicks: ppsgenT('Live Clicks'),
+          conversions: ppsgenT('Conversions'),
+          paid_conversions: ppsgenT('Paid Conversions'),
+          unique_contacts: ppsgenT('Unique Contacts'),
+          unique_emails: ppsgenT('Unique Emails'),
+          total_value: ppsgenT('Total Value'),
         },
         window.ppsgenEcaChainStepsData?.i18n || {}
       );
@@ -527,15 +661,15 @@ window.ppsgenEcaController = 'eca';
         (response) => {
           $button.prop('disabled', false);
           if (response?.success) {
-            this.showChainNotice('success', 'edit', response.data?.message || 'Step statistics reset successfully');
+            this.showChainNotice('success', 'edit', response.data?.message || ppsgenT('Step statistics reset successfully'));
             this.loadChainStep(stepId);
           } else {
-            this.showChainNotice('error', 'edit', response?.data?.message || 'Failed to reset step statistics');
+            this.showChainNotice('error', 'edit', response?.data?.message || ppsgenT('Failed to reset step statistics'));
           }
         }
       ).fail(() => {
         $button.prop('disabled', false);
-        this.showChainNotice('error', 'edit', 'Failed to reset step statistics');
+        this.showChainNotice('error', 'edit', ppsgenT('Failed to reset step statistics'));
       });
     }
 
@@ -563,15 +697,15 @@ window.ppsgenEcaController = 'eca';
         (response) => {
           $button.prop('disabled', false);
           if (response?.success) {
-      this.showChainNotice('success', 'edit', response.data?.message || 'Campaign statistics reset successfully');
+      this.showChainNotice('success', 'edit', response.data?.message || ppsgenT('Campaign statistics reset successfully'));
             window.location.reload();
           } else {
-      this.showChainNotice('error', 'edit', response?.data?.message || 'Failed to reset campaign statistics');
+      this.showChainNotice('error', 'edit', response?.data?.message || ppsgenT('Failed to reset campaign statistics'));
           }
         }
       ).fail(() => {
         $button.prop('disabled', false);
-      this.showChainNotice('error', 'edit', 'Failed to reset campaign statistics');
+      this.showChainNotice('error', 'edit', ppsgenT('Failed to reset campaign statistics'));
       });
     }
 
@@ -580,10 +714,10 @@ window.ppsgenEcaController = 'eca';
       const btn = jQuery(e.currentTarget);
       const action = btn.data('action') || '';
       const flowId = parseInt(btn.data('flow-id') || 0, 10);
-      const confirmText = btn.data('confirm') || ppsgenAjax?.confirmDeleteText || 'Are you sure?';
+      const confirmText = btn.data('confirm') || ppsgenAjax?.confirmDeleteText || ppsgenT('Are you sure?');
 
       if (!action || !flowId) {
-        this.showChainNotice('error', 'edit', 'Invalid flow action');
+        this.showChainNotice('error', 'edit', ppsgenT('Invalid flow action'));
         return;
       }
 
@@ -605,15 +739,15 @@ window.ppsgenEcaController = 'eca';
         (response) => {
           btn.prop('disabled', false).removeClass('ppsgenLoading');
           if (response?.success) {
-            this.showChainNotice('success', 'edit', response?.data?.message || 'Flow updated successfully');
+            this.showChainNotice('success', 'edit', response?.data?.message || ppsgenT('Flow updated successfully'));
             window.location.reload();
             return;
           }
-          this.showChainNotice('error', 'edit', response?.data?.message || 'Failed to update flow');
+          this.showChainNotice('error', 'edit', response?.data?.message || ppsgenT('Failed to update flow'));
         },
       ).fail(() => {
         btn.prop('disabled', false).removeClass('ppsgenLoading');
-        this.showChainNotice('error', 'edit', 'Failed to update flow');
+        this.showChainNotice('error', 'edit', ppsgenT('Failed to update flow'));
       });
     }
 
@@ -715,10 +849,11 @@ window.ppsgenEcaController = 'eca';
 
     addNewStep() {
       let chain_id = jQuery('[name="obj_id"]').val();
-      let step_name = prompt('Enter step name:');
-      if (!step_name) step_name = 'New Step';
+      // CES 2.3.0: no name prompt — the server names the step by its type and number ("Email 3"); Step Name renames it
+      const $addBtn = jQuery('.ppsgenChainStepsBtnAdd');
+      if ($addBtn.prop('disabled')) return;
       if (chain_id) {
-        jQuery('.ppsgenChainStepsBtnAdd').attr('disabled', 'disabled').prop('disabled', true).find('.dashicons').toggleClass('dashicons-plus-alt dashicons-clock');
+        $addBtn.attr('disabled', 'disabled').prop('disabled', true).find('.dashicons').toggleClass('dashicons-plus-alt dashicons-clock');
         $.post(
           ajaxurl,
           {
@@ -726,36 +861,47 @@ window.ppsgenEcaController = 'eca';
             mod: window.ppsgenEcaController,
             action: 'addNewChainStep',
             chain_id: chain_id,
-            step_name: step_name,
             nonce_code: ppsgenAjax?.nonce || '',
           },
           (response) => {
             if (response?.success) {
               let step_id = response.data.step_id;
+              const step_name = String(response.data?.name || '');
               let count = jQuery('.ppsgenChainStepsContainer .ppsgenChainStep').length;
               let order = count + 1;
               let $step = jQuery(`
                   <div class="ppsgenChainStep"
                       data-step-active="1"
                       data-step-order="${order}"
-                      data-step-id="${step_id}">
-                      <span>${step_name}</span>
+                      data-step-id="${parseInt(step_id, 10) || 0}">
+                      <span class="cesFlowLink" aria-hidden="true"><em><span class="dashicons dashicons-clock"></span><span class="cesFlowWhen">${this.escapeHtml(this.flowWhen({}))}</span></em></span>
+                      <i class="cesFlowIco dashicons dashicons-email-alt" aria-hidden="true"></i>
+                      <span class="cesFlowWhat"><span class="cesFlowName">${this.escapeHtml(step_name)}</span><small class="cesFlowSubject">${this.escapeHtml(this.flowText('noSubject'))}</small></span>
+                      <span class="cesFlowNum"></span>
                   </div>
               `);
               jQuery('.ppsgenChainStepsContainer').append($step);
-        const msg = response.data?.message || 'Campaign Step is successfully created';
+        const msg = response.data?.message || ppsgenT('Campaign Step is successfully created');
               jQuery('.ppsgenChainStepsBtnAdd').removeAttr('disabled').prop('disabled', false).find('.dashicons').toggleClass('dashicons-plus-alt dashicons-clock');
               this.showChainNotice('success', 'edit', msg);
+              // the new step opens at once (its name is in Step Name), unless the open step has unsaved changes
+              const guard = window.ppsgenUnsavedGuard;
+              if (!(guard && guard.dirty && guard.dirty.step)) {
+                this.setSelectedStepId(parseInt(step_id, 10) || 0);
+                jQuery('body').find('.ppsgenChainStep').removeClass('ppsgenChainStepActive');
+                $step.addClass('ppsgenChainStepActive');
+                this.loadChainStep(parseInt(step_id, 10) || 0);
+              }
               return true;
             } else {
-        const msg = response.data?.message || 'There was an error creating the Campaign Step';
+        const msg = response.data?.message || ppsgenT('There was an error creating the Campaign Step');
               jQuery('.ppsgenChainStepsBtnAdd').removeAttr('disabled').prop('disabled', false).find('.dashicons').toggleClass('dashicons-plus-alt dashicons-clock');
               jQuery().ppsgenShowPopupNotice({ status: 'error', operation: 'add', msg: msg, fadeOutTime: 8000 });
               return false;
             }
           }
         ).fail(() => {
-      this.showChainNotice('error', 'edit', 'There was an error creating the Campaign Step');
+      this.showChainNotice('error', 'edit', ppsgenT('There was an error creating the Campaign Step'));
           jQuery('.ppsgenChainStepsBtnAdd').removeAttr('disabled').prop('disabled', false).find('.dashicons').toggleClass('dashicons-plus-alt dashicons-clock');
           return false;
         });
@@ -763,7 +909,7 @@ window.ppsgenEcaController = 'eca';
     }
 
     deleteSelectedStep() {
-      if (!window.confirm('Are you sure you want to delete this step? This action cannot be reversed.')) {
+      if (!window.confirm(ppsgenT('Are you sure you want to delete this step? This action cannot be reversed.'))) {
         return;
       }
       let step_id = this.getSelectedStepId();
@@ -782,20 +928,20 @@ window.ppsgenEcaController = 'eca';
             if (response?.success) {
               jQuery('.ppsgenChainStepWrapper').hide();
               jQuery('.ppsgenChainStep[data-step-id="' + step_id + '"]').remove();
-        const msg = response.data?.message || 'Campaign Step is successfully deleted';
+        const msg = response.data?.message || ppsgenT('Campaign Step is successfully deleted');
               jQuery('.ppsgenChainStepsBtnDelete').removeAttr('disabled').prop('disabled', false).find('.dashicons').toggleClass('dashicons-trash dashicons-clock');
               this.setSelectedStepId(false);
               this.showChainNotice('success', 'edit', msg);
               return true;
             } else {
-        const msg = response.data?.message || 'There was an error deleting the Campaign Step';
+        const msg = response.data?.message || ppsgenT('There was an error deleting the Campaign Step');
               jQuery('.ppsgenChainStepsBtnDelete').removeAttr('disabled').prop('disabled', false).find('.dashicons').toggleClass('dashicons-trash dashicons-clock');
               this.showChainNotice('error', 'edit', msg);
               return false;
             }
           }
         ).fail(() => {
-      this.showChainNotice('error', 'edit', 'There was an error deleting the Campaign Step');
+      this.showChainNotice('error', 'edit', ppsgenT('There was an error deleting the Campaign Step'));
           jQuery('.ppsgenChainStepsBtnDelete').removeAttr('disabled').prop('disabled', false).find('.dashicons').toggleClass('dashicons-trash dashicons-clock');
           return false;
         });
@@ -810,11 +956,11 @@ window.ppsgenEcaController = 'eca';
     }
 
     saveStepOptions() {
-      const stepOptionsContainer = jQuery('.ppsgenChainStepTabContent[data-tab="stepOptions"]');
+      const stepOptionsContainer = jQuery('.ppsgenChainStepTabContent[data-tab="stepOptions"], .cesStepOptsHome');
       const delayUnit = stepOptionsContainer.find('[name="data[chain][step_options][delay_unit]"]').val();
       const specificDate = stepOptionsContainer.find('[name="data[chain][step_options][delay_specific_date]"]').val();
       if (delayUnit === 'specific_date' && !specificDate) {
-        this.showChainNotice('error', 'edit', 'Choose a specific date before saving this Step.');
+        this.showChainNotice('error', 'edit', ppsgenT('Choose a specific date before saving this Step.'));
         return false;
       }
       let formDataArray = this.form.serializeArray();
@@ -849,19 +995,20 @@ window.ppsgenEcaController = 'eca';
       );
       $.post(ajaxurl, payload, (response) => {
         if (response?.success) {
-        const msg = response.data?.message || 'Campaign Step Options are successfully saved';
+          this.refreshFlowCard(dataBlock);
+        const msg = response.data?.message || ppsgenT('Campaign Step Options are successfully saved');
           this.showChainNotice('success', 'edit', msg);
           $('.ppsgenObjEditSaveBtn, .ppsgenChainStepBtnSave').removeAttr('disabled').prop('disabled', false).find('.dashicons').toggleClass('dashicons-yes-alt dashicons-clock');
           return true;
         } else {
-        const msg = response.data?.message || 'Failed to save Campaign Step Options';
+        const msg = response.data?.message || ppsgenT('Failed to save Campaign Step Options');
           this.showChainNotice('error', 'edit', msg);
           $('.ppsgenObjEditSaveBtn, .ppsgenChainStepBtnSave').removeAttr('disabled').prop('disabled', false).find('.dashicons').toggleClass('dashicons-yes-alt dashicons-clock');
           return true;
         }
       }).fail(() => {
         $('.ppsgenObjEditSaveBtn, .ppsgenChainStepBtnSave').removeAttr('disabled').prop('disabled', false).find('.dashicons').toggleClass('dashicons-yes-alt dashicons-clock');
-      this.showChainNotice('error', 'edit', 'There was an error saving the Campaign Step Options');
+      this.showChainNotice('error', 'edit', ppsgenT('There was an error saving the Campaign Step Options'));
         return true;
       });
       return true;
@@ -910,26 +1057,26 @@ window.ppsgenEcaController = 'eca';
       );
       $.post(ajaxurl, payload, (response) => {
         if (response?.success) {
-        const msg = response.data?.message || 'Campaign Options are successfully saved';
+        const msg = response.data?.message || ppsgenT('Campaign Options are successfully saved');
           this.showChainNotice('success', 'edit', msg);
           $('.ppsgenChainOptionsBtnSave').removeAttr('disabled').prop('disabled', false).find('.dashicons').toggleClass('dashicons-yes-alt dashicons-clock');
           return true;
         } else {
-        const msg = response.data?.message || 'Failed to save Campaign Options';
+        const msg = response.data?.message || ppsgenT('Failed to save Campaign Options');
           this.showChainNotice('error', 'edit', msg);
           $('.ppsgenChainOptionsBtnSave').removeAttr('disabled').prop('disabled', false).find('.dashicons').toggleClass('dashicons-yes-alt dashicons-clock');
           return true;
         }
       }).fail(() => {
         $('.ppsgenChainOptionsBtnSave').removeAttr('disabled').prop('disabled', false).find('.dashicons').toggleClass('dashicons-yes-alt dashicons-clock');
-      this.showChainNotice('error', 'edit', 'There was an error saving the Campaign Options');
+      this.showChainNotice('error', 'edit', ppsgenT('There was an error saving the Campaign Options'));
         return true;
       });
       return true;
     }
 
     applyChainToContacts() {
-    let msg = 'Apply this email automation campaign to all contacts in your database. This process will check each contact against the campaign’s entry and exit conditions and create or update flows accordingly. Depending on the number of contacts, this operation may take some time to complete.';
+    let msg = ppsgenT('Apply this email automation campaign to all contacts in your database. This process will check each contact against the campaign’s entry and exit conditions and create or update flows accordingly. Depending on the number of contacts, this operation may take some time to complete.');
       this.showChainNotice('success', 'edit', msg, 12000);
       const chainId = jQuery('[name="obj_id"]').val();
       const payload = {
@@ -976,7 +1123,7 @@ window.ppsgenEcaController = 'eca';
             setTimeout(() => this.applyChainPollProgress(chainId), 1500);
           } else {
             jQuery('.ppsgenChainOptionsBtnApplyChain').prop('disabled', false).find('.dashicons').removeClass('dashicons-clock').addClass('dashicons-email-alt');
-            jQuery('.ppsgenChainOptionsBarApplyChain').text('Completed');
+            jQuery('.ppsgenChainOptionsBarApplyChain').text(ppsgenT('Completed'));
             setTimeout(() => {
               jQuery('.ppsgenChainOptionsBarApplyChain').fadeOut();
             }, 4000);

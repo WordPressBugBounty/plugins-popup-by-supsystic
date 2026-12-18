@@ -131,7 +131,7 @@ $headers = [
 
 <div class="ppsgenChainContactsPanel ppsgenBulkAssignTagsScope">
   <div class="ppsgenChainContactsIntro">
-      <?php esc_html_e('All contacts currently connected to this campaign are listed below. You can filter by flow, contact, step, status and schedule fields.', 'ppsgen'); ?>
+      <?php esc_html_e('All contacts currently connected to this campaign are listed below. You can filter by flow, contact, step, status and schedule fields.', 'popup-by-supsystic'); ?>
   </div>
 
   <div class="ppsgenTableListTopButtons">
@@ -139,45 +139,25 @@ $headers = [
       <a
         class="ppsgenTableListBtn ppsgenBulkAssignTagsTrigger"
         data-mode="add"
-        data-modal-title="<?php echo esc_attr__('Add Tag(s) to Campaign Contacts', 'ppsgen'); ?>"
-        data-modal-description="<?php echo esc_attr__('Choose one or more tags to assign to the selected campaign contacts. Existing contact tags will be kept and not duplicated.', 'ppsgen'); ?>"
-        data-submit-label="<?php echo esc_attr__('Add Tag(s)', 'ppsgen'); ?>"
+        data-modal-title="<?php echo esc_attr__('Add Tag(s) to Campaign Contacts', 'popup-by-supsystic'); ?>"
+        data-modal-description="<?php echo esc_attr__('Choose one or more tags to assign to the selected campaign contacts. Existing contact tags will be kept and not duplicated.', 'popup-by-supsystic'); ?>"
+        data-submit-label="<?php echo esc_attr__('Add Tag(s)', 'popup-by-supsystic'); ?>"
         data-submit-icon="dashicons-tag"
-      ><span class="dashicons dashicons-tag"></span> <?php esc_html_e('Add Tag(s)', 'ppsgen'); ?></a>
+      ><span class="dashicons dashicons-tag"></span> <?php esc_html_e('Add Tag(s)', 'popup-by-supsystic'); ?></a>
       <a
         class="ppsgenTableListBtn ppsgenBulkAssignTagsTrigger ppsgenBulkDeleteTagsTrigger"
         data-mode="delete"
-        data-modal-title="<?php echo esc_attr__('Delete Tag(s) from Campaign Contacts', 'ppsgen'); ?>"
-        data-modal-description="<?php echo esc_attr__('Choose one or more tags to remove from the selected campaign contacts. Tags that are not assigned already will be skipped.', 'ppsgen'); ?>"
-        data-submit-label="<?php echo esc_attr__('Delete Tag(s)', 'ppsgen'); ?>"
+        data-modal-title="<?php echo esc_attr__('Delete Tag(s) from Campaign Contacts', 'popup-by-supsystic'); ?>"
+        data-modal-description="<?php echo esc_attr__('Choose one or more tags to remove from the selected campaign contacts. Tags that are not assigned already will be skipped.', 'popup-by-supsystic'); ?>"
+        data-submit-label="<?php echo esc_attr__('Delete Tag(s)', 'popup-by-supsystic'); ?>"
         data-submit-icon="dashicons-dismiss"
-      ><span class="dashicons dashicons-dismiss"></span> <?php esc_html_e('Delete Tag(s)', 'ppsgen'); ?></a>
+      ><span class="dashicons dashicons-dismiss"></span> <?php esc_html_e('Delete Tag(s)', 'popup-by-supsystic'); ?></a>
     </div>
     <div class="ppsgenTableListTopButtonsRight">
       <input type="hidden" name="contacts_order_by" value="<?php echo esc_attr($order_by); ?>">
       <input type="hidden" name="contacts_order_dir" value="<?php echo esc_attr($order_dir); ?>">
-      <label><?php esc_html_e('Show per page:', 'ppsgen'); ?></label>
-      <select name="contacts_per_page" onchange="this.form.submit()">
-        <?php foreach ([10, 20, 50, 100, 500] as $n) { ?>
-        <option value="<?php echo esc_attr($n); ?>" <?php selected($n, $per_page); ?>><?php echo esc_html($n); ?></option>
-        <?php } ?>
-      </select>
-      <button class="ppsgenTableListBtn ppsgenTableListSearch" type="submit" name="chain_edit_active_tab" value="contacts"><span class="dashicons dashicons-search"></span> <?php esc_html_e('Apply Filters', 'ppsgen'); ?></button>
-    </div>
-  </div>
-
-  <div class="tablenav top">
-    <div class="tablenav-pages">
-      <span class="displaying-num">
-        <?php
-        printf(
-          esc_html__('Showing %1$d to %2$d of %3$d entries', 'ppsgen'),
-          esc_html($start),
-          esc_html($end),
-          esc_html($total),
-        );
-        ?>
-      </span>
+      <?php // "Show per page" (contacts_per_page) and "Showing … of …" are in the list pager under the list ?>
+      <button class="ppsgenTableListBtn ppsgenTableListSearch" type="submit" name="chain_edit_active_tab" value="contacts"><span class="dashicons dashicons-search"></span> <?php esc_html_e('Apply Filters', 'popup-by-supsystic'); ?></button>
     </div>
   </div>
 
@@ -215,7 +195,7 @@ $headers = [
               echo (string) $this->getFrame()->useModule('contact', false, 'view', 'renderContactLookupField', [[
                 'field_name' => 'contacts_filter_contact_id',
                 'selected_id' => (int) ($filters['contact_id'] ?? 0),
-                'placeholder' => __('Search by contact ID or email', 'ppsgen'),
+                'placeholder' => __('Search by contact ID or email', 'popup-by-supsystic'),
                 'input_class' => 'ppsgenTableListFilterInput',
                 'wrapper_class' => 'ppsgenEcaContactLookupFilter',
               ]]);
@@ -270,7 +250,7 @@ $headers = [
     <tbody>
       <?php if (empty($rows)) { ?>
       <tr>
-            <td colspan="<?php echo esc_attr(count($headers) + 1); ?>"><?php esc_html_e('No contacts found for this campaign.', 'ppsgen'); ?></td>
+            <td colspan="<?php echo esc_attr(count($headers) + 1); ?>"><?php esc_html_e('No contacts found for this campaign.', 'popup-by-supsystic'); ?></td>
       </tr>
       <?php } ?>
       <?php foreach ($rows as $row) {
@@ -286,10 +266,10 @@ $headers = [
         $incomingUnhandledTotal = (int) ($contactStats['incoming_email_unhandled_total'] ?? 0);
         $incomingIndicatorTitle = $incomingUnhandledTotal > 0
           ? sprintf(
-            _n('%d new incoming email needs attention', '%d new incoming emails need attention', $incomingUnhandledTotal, 'ppsgen'),
+            _n('%d new incoming email needs attention', '%d new incoming emails need attention', $incomingUnhandledTotal, 'popup-by-supsystic'),
             $incomingUnhandledTotal,
           )
-          : __('No new incoming emails', 'ppsgen');
+          : __('No new incoming emails', 'popup-by-supsystic');
         $contactEditUrl = admin_url('admin.php?page=ppsgen&tab=contact_edit&id=' . $contactId);
         $flowsUrl = admin_url('admin.php?page=ppsgen&tab=eca_flows');
         $flowsUrl = add_query_arg([
@@ -313,7 +293,7 @@ $headers = [
           <?php if ($key === 'contact_id') { ?>
             <td data-key="<?php echo esc_attr($key); ?>">
               <div class="ppsgenChainContactsContactCell">
-                <strong><a href="<?php echo esc_url($contactEditUrl); ?>"><?php echo !empty($contact['email']) ? esc_html($contact['email']) : esc_html(sprintf(__('Contact #%d', 'ppsgen'), $contactId)); ?></a></strong>
+                <strong><a href="<?php echo esc_url($contactEditUrl); ?>"><?php echo !empty($contact['email']) ? esc_html($contact['email']) : esc_html(sprintf(__('Contact #%d', 'popup-by-supsystic'), $contactId)); ?></a></strong>
                 <?php if (!empty($contactName) || $contactId > 0) { ?>
                 <span><?php echo esc_html('#' . $contactId . (!empty($contactName) ? ' · ' . $contactName : '')); ?></span>
                 <?php } ?>
@@ -325,12 +305,15 @@ $headers = [
             </td>
           <?php } elseif ($key === 'contact_tags') { ?>
             <td data-key="<?php echo esc_attr($key); ?>">
-              <span class="ppsgenTableListCellContent"><?php echo !empty($contactTags) ? esc_html(implode(', ', $contactTags)) : '—'; ?></span>
+              <?php // B202: the same row of tags as Contacts › All contacts: 3 chips, then "+N" (ppsgen_tag_line_html) ?>
+              <?php echo ppsgen_tag_line_html((array) $contactTags); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside ?>
             </td>
           <?php } elseif ($key === 'current_step_id') { ?>
             <td data-key="<?php echo esc_attr($key); ?>">
-              <?php if (!empty($stepName)) { ?>
-                <span class="description"><?php echo esc_html($stepName); ?></span>
+              <?php if (!empty($stepName)) {
+                // B217: the step's own Contacts tab (people waiting for it, when this flow waits for it)
+                $stepPeopleUrl = admin_url('admin.php?page=ppsgen&tab=eca_chain_edit&id=' . $chainId . '&chain_edit_active_tab=steps&ces_step=' . $currentStepId . ($flowRowStatus === 'active' ? '&ces_people=wait' : '')); ?>
+                <a class="description cesStepPeopleLink" href="<?php echo esc_url($stepPeopleUrl); ?>" title="<?php esc_attr_e('Open the contacts of this step', 'popup-by-supsystic'); ?>"><?php echo esc_html($stepName); ?></a>
               <?php } ?>
             </td>
           <?php } elseif ($key === 'contact_activity_at') { ?>
@@ -339,7 +322,7 @@ $headers = [
                 <span class="ppsgenContactIncomingIndicatorBadge<?php echo !empty($contactStats['has_unhandled_incoming_email']) ? ' is-active' : ''; ?>" title="<?php echo esc_attr($incomingIndicatorTitle); ?>">
                   <span class="dashicons dashicons-yes-alt" aria-hidden="true"></span>
                 </span>
-                <?php echo esc_html($contactStats['last_activity_text'] ?? __('No activity yet', 'ppsgen')); ?>
+                <?php echo esc_html($contactStats['last_activity_text'] ?? __('No activity yet', 'popup-by-supsystic')); ?>
               </span>
             </td>
           <?php } elseif ($key === 'status') { ?>
@@ -353,38 +336,38 @@ $headers = [
         <td colspan="<?php echo esc_attr(count($headers) + 1); ?>">
           <div class="ppsgenChainContactsMetaRow">
             <div class="ppsgenChainContactsStats">
-              <span class="ppsgenChainContactsStat ppsgenChainContactsStatScore"><?php echo esc_html((int) ($contactStats['percent'] ?? 0)); ?>% <?php echo esc_html($contactStats['label'] ?? __('Inactive', 'ppsgen')); ?></span>
+              <span class="ppsgenChainContactsStat ppsgenChainContactsStatScore"><?php echo esc_html((int) ($contactStats['percent'] ?? 0)); ?>% <?php echo esc_html($contactStats['label'] ?? __('Inactive', 'popup-by-supsystic')); ?></span>
               <span class="ppsgenChainContactsStat ppsgenChainContactsStatMetric">
-                <span class="ppsgenChainContactsStatTitle"><?php esc_html_e('Opens', 'ppsgen'); ?></span>
-                <span class="ppsgenChainContactsStatValue is-total" title="<?php echo esc_attr(sprintf(__('Total Opens: %d', 'ppsgen'), (int) ($contactStats['open_total'] ?? 0))); ?>"><?php echo esc_html((int) ($contactStats['open_total'] ?? 0)); ?></span>
-                <span class="ppsgenChainContactsStatValue is-suspicious" title="<?php echo esc_attr(sprintf(__('Suspicious Opens: %d', 'ppsgen'), (int) ($contactStats['open_suspicious_total'] ?? 0))); ?>"><?php echo esc_html((int) ($contactStats['open_suspicious_total'] ?? 0)); ?></span>
-                <span class="ppsgenChainContactsStatValue is-live" title="<?php echo esc_attr(sprintf(__('Live Opens: %d', 'ppsgen'), (int) ($contactStats['open_live_total'] ?? 0))); ?>"><?php echo esc_html((int) ($contactStats['open_live_total'] ?? 0)); ?></span>
+                <span class="ppsgenChainContactsStatTitle"><?php esc_html_e('Opens', 'popup-by-supsystic'); ?></span>
+                <span class="ppsgenChainContactsStatValue is-total" title="<?php echo esc_attr(sprintf(__('Total Opens: %d', 'popup-by-supsystic'), (int) ($contactStats['open_total'] ?? 0))); ?>"><?php echo esc_html((int) ($contactStats['open_total'] ?? 0)); ?></span>
+                <span class="ppsgenChainContactsStatValue is-suspicious" title="<?php echo esc_attr(sprintf(__('Suspicious Opens: %d', 'popup-by-supsystic'), (int) ($contactStats['open_suspicious_total'] ?? 0))); ?>"><?php echo esc_html((int) ($contactStats['open_suspicious_total'] ?? 0)); ?></span>
+                <span class="ppsgenChainContactsStatValue is-live" title="<?php echo esc_attr(sprintf(__('Live Opens: %d', 'popup-by-supsystic'), (int) ($contactStats['open_live_total'] ?? 0))); ?>"><?php echo esc_html((int) ($contactStats['open_live_total'] ?? 0)); ?></span>
               </span>
               <span class="ppsgenChainContactsStat ppsgenChainContactsStatMetric">
-                <span class="ppsgenChainContactsStatTitle"><?php esc_html_e('Clicks', 'ppsgen'); ?></span>
-                <span class="ppsgenChainContactsStatValue is-total" title="<?php echo esc_attr(sprintf(__('Total Clicks: %d', 'ppsgen'), (int) ($contactStats['click_total'] ?? 0))); ?>"><?php echo esc_html((int) ($contactStats['click_total'] ?? 0)); ?></span>
-                <span class="ppsgenChainContactsStatValue is-suspicious" title="<?php echo esc_attr(sprintf(__('Suspicious Clicks: %d', 'ppsgen'), (int) ($contactStats['click_suspicious_total'] ?? 0))); ?>"><?php echo esc_html((int) ($contactStats['click_suspicious_total'] ?? 0)); ?></span>
-                <span class="ppsgenChainContactsStatValue is-live" title="<?php echo esc_attr(sprintf(__('Live Clicks: %d', 'ppsgen'), (int) ($contactStats['click_live_total'] ?? 0))); ?>"><?php echo esc_html((int) ($contactStats['click_live_total'] ?? 0)); ?></span>
+                <span class="ppsgenChainContactsStatTitle"><?php esc_html_e('Clicks', 'popup-by-supsystic'); ?></span>
+                <span class="ppsgenChainContactsStatValue is-total" title="<?php echo esc_attr(sprintf(__('Total Clicks: %d', 'popup-by-supsystic'), (int) ($contactStats['click_total'] ?? 0))); ?>"><?php echo esc_html((int) ($contactStats['click_total'] ?? 0)); ?></span>
+                <span class="ppsgenChainContactsStatValue is-suspicious" title="<?php echo esc_attr(sprintf(__('Suspicious Clicks: %d', 'popup-by-supsystic'), (int) ($contactStats['click_suspicious_total'] ?? 0))); ?>"><?php echo esc_html((int) ($contactStats['click_suspicious_total'] ?? 0)); ?></span>
+                <span class="ppsgenChainContactsStatValue is-live" title="<?php echo esc_attr(sprintf(__('Live Clicks: %d', 'popup-by-supsystic'), (int) ($contactStats['click_live_total'] ?? 0))); ?>"><?php echo esc_html((int) ($contactStats['click_live_total'] ?? 0)); ?></span>
               </span>
               <span class="ppsgenChainContactsStat">
                 <span class="ppsgenChainContactsActivityText">
                   <span class="ppsgenContactIncomingIndicatorBadge<?php echo !empty($contactStats['has_unhandled_incoming_email']) ? ' is-active' : ''; ?>" title="<?php echo esc_attr($incomingIndicatorTitle); ?>">
                     <span class="dashicons dashicons-yes-alt" aria-hidden="true"></span>
                   </span>
-                  <?php echo esc_html($contactStats['last_activity_text'] ?? __('No activity yet', 'ppsgen')); ?>
+                  <?php echo esc_html($contactStats['last_activity_text'] ?? __('No activity yet', 'popup-by-supsystic')); ?>
                 </span>
               </span>
             </div>
             <div class="ppsgenChainContactsActions">
-              <a class="ppsgenChainContactsAction" href="<?php echo esc_url($contactEditUrl); ?>"><?php esc_html_e('Open Contact', 'ppsgen'); ?></a>
-              <a class="ppsgenChainContactsAction" href="<?php echo esc_url($flowsUrl); ?>"><?php esc_html_e('All Flows', 'ppsgen'); ?></a>
-              <a class="ppsgenChainContactsAction" href="<?php echo esc_url($flowLogsUrl); ?>"><?php esc_html_e('Flow Logs', 'ppsgen'); ?></a>
-              <a class="ppsgenChainContactsAction" href="<?php echo esc_url($stepEventsUrl); ?>"><?php esc_html_e('Step Events', 'ppsgen'); ?></a>
+              <a class="ppsgenChainContactsAction" href="<?php echo esc_url($contactEditUrl); ?>"><?php esc_html_e('Open Contact', 'popup-by-supsystic'); ?></a>
+              <a class="ppsgenChainContactsAction" href="<?php echo esc_url($flowsUrl); ?>"><?php esc_html_e('All Flows', 'popup-by-supsystic'); ?></a>
+              <a class="ppsgenChainContactsAction" href="<?php echo esc_url($flowLogsUrl); ?>"><?php esc_html_e('Flow Logs', 'popup-by-supsystic'); ?></a>
+              <a class="ppsgenChainContactsAction" href="<?php echo esc_url($stepEventsUrl); ?>"><?php esc_html_e('Step Events', 'popup-by-supsystic'); ?></a>
               <?php if ($flowRowStatus === 'active') { ?>
-              <button type="button" class="ppsgenChainContactsAction ppsgenChainContactsActionBtn ppsgenChainContactFlowAction" data-action="unsubscribeChainContactFlow" data-flow-id="<?php echo esc_attr($flowId); ?>" data-confirm="<?php esc_attr_e('Unsubscribe this contact from the current flow?', 'ppsgen'); ?>"><?php esc_html_e('Unsubscribe', 'ppsgen'); ?></button>
-              <button type="button" class="ppsgenChainContactsAction ppsgenChainContactsActionBtn ppsgenChainContactFlowAction" data-action="exitChainContactFlow" data-flow-id="<?php echo esc_attr($flowId); ?>" data-confirm="<?php esc_attr_e('Exit this contact from the current flow?', 'ppsgen'); ?>"><?php esc_html_e('Exit Flow', 'ppsgen'); ?></button>
+              <button type="button" class="ppsgenChainContactsAction ppsgenChainContactsActionBtn ppsgenChainContactFlowAction" data-action="unsubscribeChainContactFlow" data-flow-id="<?php echo esc_attr($flowId); ?>" data-confirm="<?php esc_attr_e('Unsubscribe this contact from the current flow?', 'popup-by-supsystic'); ?>"><?php esc_html_e('Unsubscribe', 'popup-by-supsystic'); ?></button>
+              <button type="button" class="ppsgenChainContactsAction ppsgenChainContactsActionBtn ppsgenChainContactFlowAction" data-action="exitChainContactFlow" data-flow-id="<?php echo esc_attr($flowId); ?>" data-confirm="<?php esc_attr_e('Exit this contact from the current flow?', 'popup-by-supsystic'); ?>"><?php esc_html_e('Exit Flow', 'popup-by-supsystic'); ?></button>
               <?php } ?>
-                <button type="button" class="ppsgenChainContactsAction ppsgenChainContactsActionBtn ppsgenChainContactFlowAction ppsgenChainContactsActionDanger" data-action="deleteChainContactFlow" data-flow-id="<?php echo esc_attr($flowId); ?>" data-confirm="<?php esc_attr_e('Delete this flow for the contact? The contact will be removed from this campaign list.', 'ppsgen'); ?>"><?php esc_html_e('Delete Flow', 'ppsgen'); ?></button>
+                <button type="button" class="ppsgenChainContactsAction ppsgenChainContactsActionBtn ppsgenChainContactFlowAction ppsgenChainContactsActionDanger" data-action="deleteChainContactFlow" data-flow-id="<?php echo esc_attr($flowId); ?>" data-confirm="<?php esc_attr_e('Delete this flow for the contact? The contact will be removed from this campaign list.', 'popup-by-supsystic'); ?>"><?php esc_html_e('Delete Flow', 'popup-by-supsystic'); ?></button>
             </div>
           </div>
         </td>
@@ -393,30 +376,6 @@ $headers = [
     </tbody>
   </table>
 
-  <?php if ($totalPages > 1) { ?>
-  <div class="tablenav ppsgen-pagination">
-    <button type="submit" name="contacts_page" value="1" <?php disabled(1, $page); ?>>
-      <?php echo esc_html(1); ?>
-    </button>
-    <?php
-    $range = 2;
-    $startPage = max(2, $page - $range);
-    $endPage = min($totalPages - 1, $page + $range);
-    if ($startPage > 2) { ?>
-      <span class="ppsgen-pagination-dots">...</span>
-    <?php }
-    for ($i = $startPage; $i <= $endPage; $i++) { ?>
-      <button type="submit" name="contacts_page" value="<?php echo esc_attr($i); ?>" <?php disabled($i, $page); ?>>
-        <?php echo esc_html($i); ?>
-      </button>
-    <?php }
-    if ($endPage < $totalPages - 1) { ?>
-      <span class="ppsgen-pagination-dots">...</span>
-    <?php } ?>
-    <button type="submit" name="contacts_page" value="<?php echo esc_attr($totalPages); ?>" <?php disabled($totalPages, $page); ?>>
-      <?php echo esc_html($totalPages); ?>
-    </button>
-  </div>
-  <?php } ?>
+  <?php $component->echoEscapedHtml($component->getAdminPager(['page' => $page, 'total' => $total, 'per_page' => $per_page, 'page_name' => 'contacts_page', 'per_name' => 'contacts_per_page'])); ?>
   <?php echo $this->getFrame()->core('helper')->wpKses($bulkAssignTagsModal); ?>
 </div>

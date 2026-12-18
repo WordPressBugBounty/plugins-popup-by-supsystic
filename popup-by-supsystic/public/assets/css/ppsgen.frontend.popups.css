@@ -53,6 +53,13 @@
     top: max(var(--ppsgen-close-top, 6px), 6px) !important;
     right: max(var(--ppsgen-close-right, 6px), 6px) !important;
   }
+  /* A close button in the content box (not "always in the corner") counts its offsets from inside the card
+     padding: templates reach the card corner with negative offsets. Keep its desktop distance from the card
+     corner, never closer than 6px to the card edge (the rule above stays for the corner mode). */
+  .ppsgenPopupContent > .ppsgenPopupClose {
+    top: max(var(--ppsgen-close-top, 6px), calc(6px - var(--ppsgen-pad-top, 0px))) !important;
+    right: max(var(--ppsgen-close-right, 6px), calc(6px - var(--ppsgen-pad-right, 0px))) !important;
+  }
 }
 
 /* Set by ppsgen.frontend.popups.js when the content is not taller than the box: nothing to scroll, so
@@ -404,4 +411,141 @@
 
 body div.ppsgen-step-hidden {
   display: none !important;
+}
+
+/* A Video / Iframe element without an address: a dashed 16:9 frame with a hint in the editor and for the site owner;
+   for visitors the element is empty and takes no room (it was a blank 16:9 hole) */
+.ppsgen-popup-field[data-ftype='iframe']:empty {
+  display: none !important;
+}
+.ppsgen-popup-field[data-ftype='iframe']:has(> .ppsgenVideoEmpty) {
+  aspect-ratio: 16 / 9;
+}
+.ppsgen-popup-field[data-ftype='iframe'] > .ppsgenVideoEmpty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  box-sizing: border-box;
+  border: 2px dashed rgba(127, 127, 127, 0.55);
+  border-radius: inherit;
+  background: rgba(127, 127, 127, 0.1);
+  color: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+}
+/* A popup button is drawn by its element's settings only: no frame, background, font or colour of the browser's or
+   the theme's own (a <button> otherwise keeps a 2px outset frame and a grey face wherever the element sets no border or
+   background). A border, background, font or colour set in the element still wins: its rule is more specific. */
+.ppsgen-popup-field[data-ftype='button'] button {
+  -webkit-appearance: none;
+  appearance: none;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: normal;
+  cursor: pointer;
+}
+/* Ready blocks (CES 2.3.0): a few layout helpers named in the elements' Class field; colours, sizes and texts are the
+   elements' own settings. Remove the class and the element is a plain one again. */
+.ppsgen-popup-field.ces-rb-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  line-height: 1;
+}
+.ppsgen-popup-field.ces-rb-ico > a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  text-decoration: none;
+}
+.ppsgen-popup-field.ces-rb-fit {
+  justify-self: center;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ppsgen-popup-field.ces-rb-ico.ces-rb-fit {
+  display: inline-flex;
+}
+.ppsgen-popup-field[data-ftype='title'].ces-rb-fit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* a block's button: no browser frame unless the element sets a border; the text in the popup's font */
+.ppsgen-popup-field.ces-rb-btn a {
+  text-decoration: none;
+}
+.ppsgen-popup-field.ces-rb-btn button {
+  border: 0;
+  font-family: inherit;
+  line-height: 1.25;
+  cursor: pointer;
+}
+/* a block's two buttons side by side (Yes / No) and its full-width main button (kept to a readable width) */
+.ppsgen-popup-field.ces-rb-half {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 180px;
+}
+.ppsgen-popup-field.ces-rb-wide {
+  justify-self: center;
+  width: 100%;
+  max-width: 340px;
+}
+.ppsgen-popup-field.ces-rb-half > a,
+.ppsgen-popup-field.ces-rb-wide > a {
+  display: block;
+}
+/* a block's video: the width of the popup's content, at most 560px, centred (16:9 comes from the video element);
+   a width set in the element still wins */
+.ppsgen-popup-field.ces-rb-video {
+  justify-self: center;
+  width: 100%;
+  max-width: 560px;
+}
+.ppsgen-popup-field.ces-rb-grow {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.ppsgen-popup-field.ces-rb-line {
+  flex: 1 1 0;
+  min-width: 24px;
+  height: 1px;
+}
+.ppsgen-popup-field.ces-rb-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.12em;
+}
+.ppsgen-popup-field.ces-rb-center {
+  text-align: center;
+}
+.ppsgen-popup-field .ces-rb-ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ppsgen-popup-field .ces-rb-ul li {
+  margin: 0 0 0.45em;
+}
+.ppsgen-popup-field .ces-rb-tick {
+  font-weight: 800;
+  margin-right: 0.35em;
+}
+
+/* CES PRO 2.3.0 quiz: the picked answer of a step */
+.ppsgenPopup button.ces-quiz-picked {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
 }

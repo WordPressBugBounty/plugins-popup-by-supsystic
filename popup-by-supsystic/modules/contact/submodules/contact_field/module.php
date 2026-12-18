@@ -79,15 +79,15 @@ class ContactFieldSubmodulePpsgen extends BaseModulePpsgen
   public function registerModulePageMeta($data)
   {
     $data['contact_field'] = [
-      'page_title' => __('Contact Fields', 'ppsgen'),
-      'admin_title' => __('Contact Fields', 'ppsgen'),
-      'menu_title' => __('Fields', 'ppsgen'),
+      'page_title' => __('Contact Fields', 'popup-by-supsystic'),
+      'admin_title' => __('Contact Fields', 'popup-by-supsystic'),
+      'menu_title' => __('Fields', 'popup-by-supsystic'),
     ];
     $data['contact_field_edit'] = [
-      'page_title' => __('Contact Field', 'ppsgen'),
+      'page_title' => __('Contact Field', 'popup-by-supsystic'),
       'page_title_callback' => [$this, 'getContactFieldEditPageTitle'],
       'admin_title_callback' => [$this, 'getContactFieldEditPageTitle'],
-      'menu_title' => __('Create New', 'ppsgen'),
+      'menu_title' => __('Create New', 'popup-by-supsystic'),
     ];
     return $data;
   }
@@ -100,12 +100,12 @@ class ContactFieldSubmodulePpsgen extends BaseModulePpsgen
       if (!empty($field['label'])) {
         return sprintf(
           /* translators: %s: contact field label */
-          __('Edit Contact Field: %s', 'ppsgen'),
+          __('Edit Contact Field: %s', 'popup-by-supsystic'),
           (string) $field['label']
         );
       }
-      return __('Edit Contact Field', 'ppsgen');
+      return __('Edit Contact Field', 'popup-by-supsystic');
     }
-    return __('Create New Contact Field', 'ppsgen');
+    return __('Create New Contact Field', 'popup-by-supsystic');
   }
 }

@@ -158,6 +158,100 @@
   box-shadow: none;
 }
 
+/* CES 2.3.0: the bar stays one row on laptops (1280-1440, WP menu open or folded, long languages). ppsgen.backend.js
+   adds these levels one by one while the bar would wrap: 1 Documentation as an icon, 2 tighter spacing, 3 the email
+   status as its dot (the label stays in title / aria-label), 4 "CES" instead of the full name. Phones wrap as before. */
+.ppsgenTopBarLogoShort,
+.ppsgenTopBarDocsIco {
+  display: none;
+}
+
+.ppsgenTopBar.is-tight1 .ppsgenTopBarDocsText,
+.ppsgenTopBar.is-tight1 .ppsgenTopBarDocs .ppsgenTopBarExt {
+  display: none;
+}
+
+.ppsgenTopBar.is-tight1 .ppsgenTopBarDocsIco {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+.ppsgenTopBar.is-tight1 .ppsgenTopBarDocs {
+  padding: 0 8px;
+}
+
+.ppsgenTopBar.is-tight2 {
+  padding: 0 10px;
+}
+
+.ppsgenTopBar.is-tight2 .ppsgenTopBarLink {
+  padding: 0 7px;
+}
+
+.ppsgenTopBar.is-tight2 .ppsgenTopBarSep {
+  margin: 0 4px;
+}
+
+.ppsgenTopBar.is-tight2 .ppsgenTopBarLogo {
+  margin-right: 6px;
+}
+
+.ppsgenTopBar.is-tight3 .ppsgenTopBarPillText {
+  display: none;
+}
+
+.ppsgenTopBar.is-tight3 .ppsgenTopBarPill {
+  padding: 0 9px;
+}
+
+.ppsgenTopBar.is-tight4 .ppsgenTopBarLogoText {
+  display: none;
+}
+
+.ppsgenTopBar.is-tight4 .ppsgenTopBarLogoShort {
+  display: inline;
+}
+
+/* CES 2.3.0: the navigation keeps its shape in every state. WordPress's own a:focus (border-radius 2px and its blue
+   ring) outranks one-class rules, so a pressed or focused item turned square; the old .ppsgenDashNavigationWrapper
+   a:focus took the ring away. Mouse: the hover look stays, no ring. Keyboard (Tab): a ring in the theme colour that
+   follows the same radius (outline, so the current sub-tab keeps its own shadow). */
+.ppsgenDashNavigationWrapper .ppsgenTopBar a.ppsgenTopBarLink:active,
+.ppsgenDashNavigationWrapper .ppsgenTopBar a.ppsgenTopBarLink:focus {
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+.ppsgenDashNavigationWrapper .ppsgenTopBar a.ppsgenTopBarPill:active,
+.ppsgenDashNavigationWrapper .ppsgenTopBar a.ppsgenTopBarPill:focus {
+  border-radius: 999px;
+  box-shadow: none;
+}
+
+.ppsgenSettingsNav a.ppsgenSettingsNavItem:active,
+.ppsgenSettingsNav a.ppsgenSettingsNavItem:focus {
+  border-radius: 6px;
+}
+
+a.ppsgenSettingsNavButton:active,
+a.ppsgenSettingsNavButton:focus {
+  border-radius: 8px;
+}
+
+.ppsgenDashNavigationWrapper .ppsgenTopBar a.ppsgenTopBarLink:focus-visible,
+.ppsgenDashNavigationWrapper .ppsgenTopBar a.ppsgenTopBarPill:focus-visible,
+.ppsgenDashNavigationWrapper .ppsgenTopBar .ppsgenThemeToggleBtn:focus-visible,
+.ppsgenDashNavigationWrapper .ppsgenSubTabs a.ppsgenSubTab:focus-visible {
+  outline: 2px solid var(--ppsgen-shell-accent);
+  outline-offset: 1px;
+}
+
+.ppsgenDashNavigationWrapper .ppsgenSubTabs a.ppsgenSubTab:focus:not(:focus-visible) {
+  outline: 0;
+}
+
 /* Section sub-tabs (Contacts › All contacts · Tags · Import, Campaigns › Automations · Email templates …) */
 .ppsgenSubTabs {
   display: flex;
@@ -603,7 +697,8 @@
   color: #ffffff;
 }
 
-.ppsgen-theme-dark .ppsgenHome a:not(.ppsgenBtnPrimary):not(.ppsgenBtnSecondary),
+/* not the links of the PRO prices at the bottom of Home (#ces-about): their buttons have their own colours */
+.ppsgen-theme-dark .ppsgenHome a:not(.ppsgenBtnPrimary):not(.ppsgenBtnSecondary):not(.sup-pr a),
 .ppsgen-theme-dark .ppsgenSettingsCard a:not(.ppsgenLegacySwitchBannerLink) {
   color: var(--ppsgen-dark-accent-link, #8dc1ff);
 }
@@ -1923,6 +2018,42 @@ a.ppsgenPlayCard:hover {
   min-width: 0 !important;
 }
 
+/* B225: the options column is always there (ppsgen.backend.livepreview.js keeps an element selected); with nothing
+   selected it keeps its width and says so, so the preview never jumps wider and back */
+.ppsgenLiveGrid > .ppsgenLiveRight.cesRightPanel {
+  display: block !important;
+}
+
+.cesRightPanel > .cesRightEmpty {
+  display: none;
+}
+
+.cesRightPanel.cesRightNoSel > :not(.cesRightEmpty) {
+  display: none !important;
+}
+
+.cesRightPanel.cesRightNoSel > .cesRightEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 220px;
+  padding: 24px;
+  border: 1px dashed var(--ppsgen-shell-border);
+  border-radius: 16px;
+  color: var(--ppsgen-shell-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.cesRightPanel.cesRightNoSel > .cesRightEmpty .dashicons {
+  width: 28px;
+  height: 28px;
+  font-size: 28px;
+  opacity: 0.6;
+}
+
 /* Medium screens: options go under the builder, the preview keeps the right side */
 .ppsgenLiveGrid.ppsgenLiveGridNarrow {
   grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
@@ -2784,4 +2915,1246 @@ a.ppsgenPlayCard:hover {
 
 .ppsgenStepSwitcherLabel b {
   color: var(--ppsgen-shell-text);
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Home and Plays with FREE templates (CES 2.3.0): the first run, play cards with the templates they start from,
+   the template picker in the play wizard and the email it sends. Colours come from the shell (light / dark).
+   --------------------------------------------------------------------------------------------------------------- */
+.ppsgenMorePro {
+  color: var(--ppsgen-shell-accent);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ppsgenMorePro:hover {
+  text-decoration: underline;
+}
+
+.ppsgenHomeMorePro {
+  margin: 10px 0 0;
+}
+
+/* Pictures of templates: the whole picture, never cropped at the sides */
+.ppsgenPlayVisShot,
+.ppsgenPlayVisMail,
+.ppsgenPlayDesignShot {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--ppsgen-shell-border);
+  border-radius: 10px;
+  background: #eef0f6;
+}
+
+.ppsgen-theme-dark .ppsgenPlayVisShot,
+.ppsgen-theme-dark .ppsgenPlayVisMail,
+.ppsgen-theme-dark .ppsgenPlayDesignShot {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.ppsgenPlayVisShot img,
+.ppsgenPlayVisMail img,
+.ppsgenPlayDesignShot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* an email: scaled to the width of its box, shown from the top (the whole width, never cut at the right) */
+.ppsgenPlayVisMail img {
+  height: auto;
+  min-height: 0;
+  object-fit: fill;
+}
+
+.ppsgenPlayVisMail em {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  max-width: calc(100% - 12px);
+  overflow: hidden;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(17, 20, 42, 0.82);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Plays page */
+.ppsgenPlayFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.ppsgenPlayFilter {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--ppsgen-shell-border);
+  border-radius: 99px;
+  background: var(--ppsgen-shell-surface);
+  color: var(--ppsgen-shell-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ppsgenPlayFilter:hover,
+.ppsgenPlayFilterOn {
+  border-color: var(--ppsgen-shell-accent);
+  background: var(--ppsgen-shell-accent-soft);
+  color: var(--ppsgen-shell-accent);
+}
+
+.ppsgenPlayFilters .ppsgenMorePro {
+  margin-left: auto;
+}
+
+/* At most 4 columns, so the 12 plays fill every row: 4 on wide screens, 3 around 1440, 2 on tablets, 1 on phones */
+.ppsgenPlayGridC {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 1599px) {
+  .ppsgenPlayGridC {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1099px) {
+  .ppsgenPlayGridC {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 599px) {
+  .ppsgenPlayGridC {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ppsgenPlayGridC .ppsgenPlayCard {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.ppsgenPlayVis {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 8px;
+  height: 150px;
+  padding: 12px 12px 0;
+}
+
+.ppsgenPlayVis.ppsgenPlayVisMail {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ppsgenPlayVisMails {
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 8px;
+  min-height: 0;
+}
+
+.ppsgenPlayVis.ppsgenPlayVisMail .ppsgenPlayVisMails {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-rows: auto;
+}
+
+.ppsgenPlayBody {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 16px;
+}
+
+.ppsgenPlayTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ppsgenPlayFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.ppsgenPlayGoal {
+  color: var(--ppsgen-shell-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ppsgenPlayGridC .ppsgenPlayGo {
+  margin-top: 0;
+}
+
+/* Play wizard: the template picker and what it shows */
+.ppsgenPlayForm.ppsgenPlayHasDesign .ppsgenPlayPlainOnly {
+  display: none !important;
+}
+
+.ppsgenPlayForm:not(.ppsgenPlayHasDesign) .ppsgenPlayDesignOnly {
+  display: none !important;
+}
+
+.ppsgenPlayDesigns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.ppsgenPlayDesign {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--ppsgen-shell-border);
+  border-radius: 12px;
+  background: var(--ppsgen-shell-surface);
+  cursor: pointer;
+}
+
+.ppsgenPlayDesign input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ppsgenPlayDesign:hover,
+.ppsgenPlayDesign:has(input:checked) {
+  border-color: var(--ppsgen-shell-accent);
+}
+
+.ppsgenPlayDesign:has(input:checked) {
+  box-shadow: 0 0 0 2px var(--ppsgen-shell-accent);
+}
+
+.ppsgenPlayDesign:has(input:focus-visible) {
+  outline: 2px solid var(--ppsgen-shell-accent);
+  outline-offset: 2px;
+}
+
+.ppsgenPlayDesignShot {
+  height: 104px;
+  border-radius: 8px;
+}
+
+.ppsgenPlayDesignPlain {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ppsgen-shell-muted);
+  font-weight: 600;
+}
+
+.ppsgenPlayDesignName {
+  color: var(--ppsgen-shell-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.ppsgenPlayLookShot {
+  margin: 0;
+}
+
+.ppsgenPlayLookShot img {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+  border: 1px solid var(--ppsgen-shell-border);
+  border-radius: 10px;
+  background: #eef0f6;
+}
+
+.ppsgen-theme-dark .ppsgenPlayLookShot img {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.ppsgenPlayLookShot figcaption {
+  margin-top: 6px;
+  font-size: 12.5px;
+}
+
+.ppsgenCard h2.ppsgenPlayMailDesignTitle {
+  margin-top: 20px;
+}
+
+.ppsgenPlayMailDesign {
+  overflow: hidden;
+  border: 1px solid var(--ppsgen-shell-border);
+  border-radius: 10px;
+  background: #ffffff;
+  color: #334155;
+}
+
+.ppsgenPlayMailDesignHead {
+  padding: 16px 18px;
+  color: #ffffff;
+}
+
+.ppsgenPlayMailDesignHead span {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.ppsgenPlayMailDesignHead strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 19px;
+  line-height: 1.25;
+}
+
+.ppsgenPlayMailDesignSubject {
+  padding: 12px 18px 0;
+  font-size: 12.5px;
+}
+
+.ppsgenPlayMailDesign .ppsgenMuted {
+  color: #64748b;
+}
+
+.ppsgenPlayMailDesignBody {
+  padding: 10px 18px 16px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.ppsgenPlayMailDesignFoot {
+  padding: 10px 18px;
+  color: #64748b;
+  font-size: 11.5px;
+  text-align: center;
+}
+
+/* Home, first run */
+.ppsgenWelcome {
+  margin-bottom: 22px;
+}
+
+.ppsgenWelcomeTop {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+}
+
+.ppsgenWelcomePill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: rgba(31, 138, 76, 0.12);
+  color: var(--ppsgen-shell-ok);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ppsgenWelcomeTitle {
+  margin: 10px 0 6px;
+  padding: 0;
+  color: var(--ppsgen-shell-text);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.ppsgenWelcomeGoals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.ppsgenWelcomeGoal {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px;
+  border: 1px solid var(--ppsgen-shell-border);
+  border-radius: 12px;
+  background: var(--ppsgen-shell-surface);
+  color: var(--ppsgen-shell-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ppsgenWelcomeGoal b {
+  font-size: 14px;
+}
+
+.ppsgenWelcomeGoal span {
+  color: var(--ppsgen-shell-muted);
+  font-size: 12.5px;
+}
+
+.ppsgenWelcomeGoal:hover,
+.ppsgenWelcomeGoalOn {
+  border-color: var(--ppsgen-shell-accent);
+}
+
+.ppsgenWelcomeGoalOn {
+  box-shadow: 0 0 0 2px var(--ppsgen-shell-accent);
+}
+
+.ppsgen-theme-dark .ppsgenHome a.ppsgenWelcomeGoal {
+  color: var(--ppsgen-shell-text);
+}
+
+/* B209: the browser picture keeps its 832:509 shape, so a wide column made it taller than this box and it lay over
+   the template strip and the link under it: the box is never wider than what fits its height (630 = 560 + 70) */
+.ppsgenWelcomeShow {
+  position: relative;
+  width: 100%;
+  max-width: 630px;
+  height: 380px;
+  margin-inline: auto;
+}
+
+.ppsgenWelcomeBrowser {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  right: 70px;
+  overflow: hidden;
+  border: 1px solid var(--ppsgen-shell-border);
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 24px 60px rgba(16, 24, 40, 0.22);
+}
+
+.ppsgenWelcomeChrome {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  background: #eceef6;
+}
+
+.ppsgen-theme-dark .ppsgenWelcomeChrome {
+  background: #20254a;
+}
+
+.ppsgenWelcomeChrome i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #f87171;
+}
+
+.ppsgenWelcomeChrome i:nth-child(2) {
+  background: #fbbf24;
+}
+
+.ppsgenWelcomeChrome i:nth-child(3) {
+  background: #34d399;
+}
+
+.ppsgenWelcomeBrowser img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 832 / 509;
+  object-fit: cover;
+}
+
+.ppsgenWelcomePhone {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 170px;
+  height: 330px;
+  overflow: hidden;
+  border: 8px solid #0b0d1a;
+  border-radius: 28px;
+  background: #0b0d1a;
+  box-shadow: 0 24px 60px rgba(16, 24, 40, 0.32);
+}
+
+.ppsgenWelcomePhone img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ppsgenWelcomeBadge {
+  position: absolute;
+  left: 18px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border: 1px solid var(--ppsgen-shell-border);
+  border-radius: 14px;
+  background: var(--ppsgen-shell-surface);
+  box-shadow: 0 12px 30px rgba(16, 24, 40, 0.14);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ppsgenWelcomeBadge b {
+  color: var(--ppsgen-shell-accent);
+  font-size: 22px;
+}
+
+.ppsgenWelcomeStrip {
+  margin: 18px 0 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+}
+
+.ppsgenWelcomeTrack {
+  display: flex;
+  gap: 12px;
+  width: max-content;
+  animation: ppsgenWelcomeMarquee 60s linear infinite;
+}
+
+.ppsgenWelcomeStrip:hover .ppsgenWelcomeTrack,
+.ppsgenWelcomeStrip:focus-within .ppsgenWelcomeTrack {
+  animation-play-state: paused;
+}
+
+.ppsgenWelcomeTrack a {
+  display: block;
+  width: 150px;
+  height: 104px;
+  overflow: hidden;
+  border: 1px solid var(--ppsgen-shell-border);
+  border-radius: 10px;
+  background: #eef0f6;
+}
+
+.ppsgenWelcomeTrack img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+@keyframes ppsgenWelcomeMarquee {
+  to {
+    transform: translateX(calc(-50% - 6px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ppsgenWelcomeTrack {
+    animation: none;
+  }
+
+  .ppsgenWelcomeStrip {
+    overflow-x: auto;
+  }
+}
+
+.ppsgenWelcomeMore {
+  margin: 10px 0 16px;
+  text-align: right;
+}
+
+.ppsgenWelcomeRec {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: center;
+}
+
+.ppsgenWelcomeRec[hidden] {
+  display: none;
+}
+
+.ppsgenWelcomeRec h2 {
+  margin: 10px 0 6px;
+  font-size: 21px;
+}
+
+.ppsgenWelcomeCap {
+  margin: 12px 0 6px;
+  color: var(--ppsgen-shell-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ppsgenWelcomeMake {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.ppsgenWelcomeMake li {
+  position: relative;
+  margin: 0 0 6px;
+  padding-left: 22px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.ppsgenWelcomeMake li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--ppsgen-shell-accent-soft);
+  box-shadow: inset 0 0 0 2px var(--ppsgen-shell-accent);
+}
+
+.ppsgenWelcomeRecVis {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 10px;
+  height: 230px;
+}
+
+.ppsgenWelcomeHideRow {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  text-align: right;
+}
+
+/* Home: a play's picture next to its name */
+.ppsgenHomePlayShot {
+  flex: 0 0 64px;
+  width: 64px;
+  height: 46px;
+  overflow: hidden;
+  border: 1px solid var(--ppsgen-shell-border);
+  border-radius: 8px;
+  background: #eef0f6;
+}
+
+.ppsgenHomePlayShot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+@media screen and (max-width: 1100px) {
+  .ppsgenWelcomeTop,
+  .ppsgenWelcomeRec {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media screen and (max-width: 782px) {
+  .ppsgenWelcomeTitle {
+    font-size: 25px;
+  }
+
+  .ppsgenWelcomeGoals {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ppsgenWelcomeShow {
+    max-width: 476px;
+    height: 300px;
+  }
+
+  .ppsgenWelcomeBrowser {
+    right: 48px;
+  }
+
+  .ppsgenPlayDesigns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ppsgenWelcomePhone {
+    width: 130px;
+    height: 250px;
+    border-width: 6px;
+    border-radius: 22px;
+  }
+
+  .ppsgenWelcomeBadge {
+    left: 8px;
+    padding: 8px 12px;
+  }
+
+  .ppsgenWelcomeRecVis {
+    height: 190px;
+  }
+
+  .ppsgenPlayFilters .ppsgenMorePro {
+    flex-basis: 100%;
+    margin-left: 0;
+    white-space: normal;
+  }
+
+  .ppsgenWelcomeMore,
+  .ppsgenWelcomeHideRow {
+    text-align: left;
+  }
+}
+
+/* Dark theme: cards that are links keep text colours (the Home link colour is meant for text links only) */
+.ppsgen-theme-dark .ppsgenHome a.ppsgenPlayCard:not(.ppsgenBtnPrimary):not(.ppsgenBtnSecondary),
+.ppsgen-theme-dark .ppsgenHome a.ppsgenWelcomeGoal:not(.ppsgenBtnPrimary):not(.ppsgenBtnSecondary) {
+  color: var(--ppsgen-shell-text);
+}
+
+.ppsgen-theme-dark .ppsgenHome a.ppsgenPlayCard .ppsgenMuted,
+.ppsgen-theme-dark .ppsgenHome a.ppsgenPlayCard .ppsgenPlayGoal,
+.ppsgen-theme-dark .ppsgenHome a.ppsgenWelcomeGoal span {
+  color: var(--ppsgen-shell-muted);
+}
+
+/* Phones: the segmented choice ("When should visitors see it?") becomes an even grid of full-width cells instead
+   of a row that wraps raggedly; one cell left over takes the whole row */
+@media screen and (max-width: 782px) {
+  .ppsgenSegmented {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    width: 100%;
+    max-width: 420px;
+    background: var(--ppsgen-shell-border);
+  }
+
+  .ppsgenSegmented label {
+    display: flex;
+  }
+
+  .ppsgenSegmented label:last-child:nth-child(odd) {
+    grid-column: span 2;
+  }
+
+  .ppsgenSegmented span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 10px;
+    border-right: 0;
+    text-align: center;
+    line-height: 1.3;
+  }
+}
+
+/* Phones: "Send [2] days after the previous email" — the words wrap next to the number, not under it */
+@media screen and (max-width: 782px) {
+  .ppsgenPlayInline {
+    gap: 8px 10px;
+  }
+
+  .ppsgenPlayInline > input[type="number"] + span:last-child {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+}
+
+/* ===== CES 2.3.0 Home PRO banner: the Free offer with the plans, or the renewal; collapsible ===== */
+body.ppsgen-ui .cesPb {
+  --pb-tone: #c4b5fd;
+  --pb-glow: rgba(124, 58, 237, 0.34);
+  position: relative;
+  margin: 0 0 18px;
+  overflow: hidden;
+  border-radius: 18px;
+  background:
+    radial-gradient(70% 120% at 100% 0%, var(--pb-glow) 0, rgba(0, 0, 0, 0) 60%),
+    radial-gradient(60% 100% at 0% 100%, rgba(79, 70, 229, 0.32) 0, rgba(0, 0, 0, 0) 60%),
+    linear-gradient(150deg, #211c4a 0%, #141b2e 100%);
+  box-shadow: 0 14px 34px -20px rgba(15, 23, 42, 0.75);
+  color: #d6dcf0;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+body.ppsgen-ui .cesPb.cesPb-renew {
+  --pb-tone: #fcc765;
+  --pb-glow: rgba(245, 158, 11, 0.28);
+}
+
+body.ppsgen-ui .cesPb.cesPbGone {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+body.ppsgen-ui .cesPbBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 8px 6px 16px;
+}
+
+body.ppsgen-ui .cesPbShort {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+body.ppsgen-ui .cesPb a.cesPbLink {
+  flex: 0 0 auto;
+  color: var(--pb-tone);
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+body.ppsgen-ui .cesPb:not(.cesPbCollapsed) .cesPbShort,
+body.ppsgen-ui .cesPb:not(.cesPbCollapsed) .cesPbLink {
+  display: none;
+}
+
+body.ppsgen-ui .cesPb:not(.cesPbCollapsed) .cesPbToggle {
+  margin-left: auto;
+}
+
+body.ppsgen-ui .cesPbToggle,
+body.ppsgen-ui .cesPbX {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+body.ppsgen-ui .cesPbToggle:hover,
+body.ppsgen-ui .cesPbX:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+body.ppsgen-ui .cesPbToggle .dashicons {
+  transform: rotate(180deg);
+  transition: transform 0.18s ease;
+}
+
+body.ppsgen-ui .cesPbCollapsed .cesPbToggle .dashicons {
+  transform: none;
+}
+
+body.ppsgen-ui .cesPbBody {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.9fr) minmax(0, 2.1fr);
+  gap: 22px;
+  padding: 0 22px 22px;
+}
+
+body.ppsgen-ui .cesPbCollapsed .cesPbBody {
+  display: none;
+}
+
+body.ppsgen-ui .cesPb-renew .cesPbBody {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+body.ppsgen-ui .cesPbTitle {
+  margin: 0 0 6px;
+  padding: 0;
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+body.ppsgen-ui .cesPbText {
+  margin: 0 0 14px;
+  color: #c9d1ea;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+body.ppsgen-ui .cesPbChips {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+body.ppsgen-ui .cesPbChips li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #eef1fb;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+body.ppsgen-ui .cesPbChips .dashicons {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  color: var(--pb-tone);
+  font-size: 18px;
+}
+
+body.ppsgen-ui .cesPbActs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+body.ppsgen-ui .cesPb a.cesPbBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+body.ppsgen-ui .cesPb a.cesPbBtn:hover {
+  border-color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+body.ppsgen-ui .cesPb a.cesPbBtnMain {
+  border-color: transparent;
+  background: linear-gradient(135deg, #f59e0b, #f97316);
+  color: #1f1300;
+}
+
+body.ppsgen-ui .cesPbGuarantee {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #aeb7d3;
+  font-size: 12.5px;
+}
+
+body.ppsgen-ui .cesPbGuarantee .dashicons {
+  width: 16px;
+  height: 16px;
+  color: #34d399;
+  font-size: 16px;
+}
+
+body.ppsgen-ui .cesPbPlans {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-content: start;
+}
+
+/* the swipe row and its dots are for phones; on wider screens the cards sit in the grid */
+body.ppsgen-ui .cesPbTrack {
+  display: contents;
+}
+
+body.ppsgen-ui .cesPbDots {
+  display: none;
+}
+
+body.ppsgen-ui .cesPbPlan {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 16px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+body.ppsgen-ui .cesPbPlan-life {
+  border-color: rgba(196, 181, 253, 0.7);
+  background: rgba(124, 58, 237, 0.16);
+  box-shadow: 0 0 0 1px rgba(196, 181, 253, 0.25), 0 16px 30px -18px rgba(124, 58, 237, 0.9);
+}
+
+body.ppsgen-ui .cesPbBest {
+  position: absolute;
+  top: -10px;
+  left: 16px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #a78bfa, #7c3aed);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+body.ppsgen-ui .cesPbPlanName {
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+body.ppsgen-ui .cesPbPrice b {
+  color: #ffffff;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+body.ppsgen-ui .cesPbPrice small {
+  color: #aeb7d3;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+body.ppsgen-ui .cesPbNote {
+  flex: 1 1 auto;
+  color: #b8c1dc;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+body.ppsgen-ui .cesPb a.cesPbBuy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  margin-top: 4px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+}
+
+body.ppsgen-ui .cesPb a.cesPbBuy:hover {
+  border-color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+body.ppsgen-ui .cesPb .cesPbPlan-life a.cesPbBuy {
+  border-color: transparent;
+  background: linear-gradient(135deg, #8b5cf6, #4f46e5);
+  box-shadow: 0 10px 22px -12px rgba(124, 58, 237, 0.95);
+}
+
+body.ppsgen-ui .cesPb a.cesPbAlt {
+  color: #c4b5fd;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+
+body.ppsgen-ui .cesPb a.cesPbMore {
+  grid-column: 1 / -1;
+  justify-self: end;
+  color: #c4b5fd;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+@media (max-width: 1280px) {
+  body.ppsgen-ui .cesPbBody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 782px) {
+  /* the collapsed line on a phone: the text wraps next to the chip, the buttons stay on the right, Compare under it */
+  body.ppsgen-ui .cesPbCollapsed .cesPbBar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: start;
+    gap: 6px 8px;
+    padding: 10px 8px 10px 12px;
+  }
+
+  body.ppsgen-ui .cesPbCollapsed .cesPbBar > .cesProChip {
+    margin-top: 2px;
+  }
+
+  body.ppsgen-ui .cesPbCollapsed .cesPbShort {
+    grid-column: 2;
+    grid-row: 1;
+    line-height: 1.4;
+  }
+
+  body.ppsgen-ui .cesPbCollapsed .cesPbLink {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  body.ppsgen-ui .cesPbCollapsed .cesPbToggle {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  body.ppsgen-ui .cesPbCollapsed .cesPbX {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  body.ppsgen-ui .cesPbBody {
+    padding: 0 14px 16px;
+  }
+
+  body.ppsgen-ui .cesPbTitle {
+    font-size: 19px;
+  }
+
+  body.ppsgen-ui .cesPbText {
+    margin-bottom: 10px;
+  }
+
+  /* two benefit chips on a phone */
+  body.ppsgen-ui .cesPbChips {
+    margin-bottom: 12px;
+  }
+
+  body.ppsgen-ui .cesPbChips li:nth-child(n + 3) {
+    display: none;
+  }
+
+  /* the plans: a swipe row, Lifetime first, the next card peeking out */
+  body.ppsgen-ui .cesPbPlans {
+    display: block;
+    margin-top: 2px;
+  }
+
+  body.ppsgen-ui .cesPbTrack {
+    display: flex;
+    gap: 10px;
+    margin: 0 -14px;
+    padding: 12px 14px 4px;
+    overflow-x: auto;
+    scroll-padding: 0 14px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  body.ppsgen-ui .cesPbTrack::-webkit-scrollbar {
+    display: none;
+  }
+
+  body.ppsgen-ui .cesPbTrack > .cesPbPlan {
+    flex: 0 0 80%;
+    scroll-snap-align: start;
+  }
+
+  /* Lifetime first on phones */
+  body.ppsgen-ui .cesPbPlan-life {
+    order: -1;
+  }
+
+  body.ppsgen-ui .cesPbDots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 8px 0 4px;
+  }
+
+  body.ppsgen-ui .cesPbDots i {
+    width: 6px;
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.3);
+    transition: width 0.2s ease, background 0.2s ease;
+  }
+
+  body.ppsgen-ui .cesPbDots i.cesOn {
+    width: 16px;
+    background: #ffffff;
+  }
+
+  body.ppsgen-ui .cesPbDotsNum {
+    margin-left: 6px;
+    color: rgba(255, 255, 255, 0.65);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  body.ppsgen-ui .cesPb a.cesPbMore {
+    display: block;
+    text-align: center;
+  }
+
+  body.ppsgen-ui .cesPb a.cesPbBtn {
+    flex: 1 1 100%;
+  }
+
+  body.ppsgen-ui .cesPb a.cesPbMore {
+    justify-self: center;
+  }
+}
+
+/* the banner keeps its own link colours in the dark theme (Home links turn blue there) */
+.ppsgen-theme-dark .ppsgenHome .cesPb a.cesPbBuy:not(.ppsgenBtnPrimary),
+.ppsgen-theme-dark .ppsgenHome .cesPb a.cesPbBtn:not(.cesPbBtnMain) {
+  color: #ffffff;
+}
+
+.ppsgen-theme-dark .ppsgenHome .cesPb a.cesPbBtnMain:not(.ppsgenBtnPrimary) {
+  color: #1f1300;
+}
+
+.ppsgen-theme-dark .ppsgenHome .cesPb a.cesPbLink:not(.ppsgenBtnPrimary) {
+  color: var(--pb-tone);
+}
+
+.ppsgen-theme-dark .ppsgenHome .cesPb a.cesPbAlt:not(.ppsgenBtnPrimary),
+.ppsgen-theme-dark .ppsgenHome .cesPb a.cesPbMore:not(.ppsgenBtnPrimary) {
+  color: #c4b5fd;
 }

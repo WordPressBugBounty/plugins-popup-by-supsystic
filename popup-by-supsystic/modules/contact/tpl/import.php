@@ -9,7 +9,7 @@ $component->setNamePrefix($prefix);
 
 <div class="ppsgenModulePageTitleWrapper">
   <h2 class="ppsgenModulePageTitle">
-    <span class="dashicons dashicons-database-import"></span> <?php esc_html_e('Import Contacts', 'ppsgen'); ?>
+    <span class="dashicons dashicons-database-import"></span> <?php esc_html_e('Import Contacts', 'popup-by-supsystic'); ?>
   </h2>
 </div>
 

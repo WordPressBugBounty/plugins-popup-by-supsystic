@@ -37,7 +37,9 @@ function base64ToUtf8(str) {
       this.initSortable();
       this.checkContactFieldListBtnToggle();
       if (window.ppsgenLivePreview) {
-        window.ppsgenLivePreview.attach(this, { left: '.ppsgenFormFieldsLeft', right: '.ppsgenFormFieldsRight', builderTab: 'fields', sideTabs: ['design', 'options', 'custom_css', 'conditional_logic'], widths: { pc: 1000, tablet: 820, mobile: 390 }, fullButton: '.ppsgenLoadPreview' });
+        // B210: the desktop preview must be a desktop for the form's CSS (pc widths apply from 1024px): at 1000 it
+        // showed the tablet width of every field (a "Full" email with a tablet width of 6 looked half wide)
+        window.ppsgenLivePreview.attach(this, { left: '.ppsgenFormFieldsLeft', right: '.ppsgenFormFieldsRight', builderTab: 'fields', sideTabs: ['design', 'options', 'custom_css', 'conditional_logic'], widths: { pc: 1100, tablet: 820, mobile: 390 }, fullButton: '.ppsgenLoadPreview' });
       }
     }
 
@@ -159,7 +161,7 @@ function base64ToUtf8(str) {
           try {
             new RegExp(patternValue);
           } catch (err) {
-            this.showPopupNotice('error', 'edit', 'Invalid regular expression');
+            this.showPopupNotice('error', 'edit', ppsgenT('Invalid regular expression'));
             return false;
           }
         }
@@ -232,7 +234,7 @@ function base64ToUtf8(str) {
       $.post(ajaxurl, payload, (response) => {
         $('.ppsgenObjEditSaveBtn').removeAttr('disabled').prop('disabled', false).find('.dashicons').toggleClass('dashicons-yes-alt dashicons-clock');
         if (response?.success) {
-          const msg = response.data?.message || 'Form is successfully saved';
+          const msg = response.data?.message || ppsgenT('Form is successfully saved');
           this.showPopupNotice('success', 'edit', msg);
           const url = response.data?.obj_id && ppsgenAjax?.admin_url ? `${ppsgenAjax.admin_url}?page=ppsgen&tab=form_edit&id=${response.data.obj_id}` : '';
           setTimeout(() => {
@@ -243,12 +245,12 @@ function base64ToUtf8(str) {
             }
           }, 1000);
         } else {
-          const msg = response.data?.message || 'Failed to save form';
+          const msg = response.data?.message || ppsgenT('Failed to save form');
           this.showPopupNotice('error', 'edit', msg);
         }
       }).fail(() => {
         $('.ppsgenObjEditSaveBtn').removeAttr('disabled').prop('disabled', false).find('.dashicons').toggleClass('dashicons-yes-alt dashicons-clock');
-        this.showPopupNotice('error', 'edit', 'There was an error saving the form');
+        this.showPopupNotice('error', 'edit', ppsgenT('There was an error saving the form'));
       });
       return false;
     }
@@ -326,13 +328,13 @@ function base64ToUtf8(str) {
               this.checkContactFieldListBtnToggle();
             } else {
               console.error('Failed to load field settings:', response);
-              this.showPopupNotice('error', 'edit', 'Error loading field settings');
+              this.showPopupNotice('error', 'edit', ppsgenT('Error loading field settings'));
               $btn.show();
             }
           }
         ).fail((xhr, status, error) => {
           console.error('AJAX error in addField:', error);
-          this.showPopupNotice('error', 'edit', 'Error loading field settings');
+          this.showPopupNotice('error', 'edit', ppsgenT('Error loading field settings'));
           $btn.show();
         });
       } else {
@@ -560,7 +562,7 @@ function base64ToUtf8(str) {
           if (isNaN(colSize) || colSize < 1 || colSize > 12) {
             colSize = 12;
             this.fieldOptionsMap[key][colKey] = colSize;
-            this.showPopupNotice('error', 'edit', `Incorrect value for ${colKey}. Set value by default: 12.`);
+            this.showPopupNotice('error', 'edit', ppsgenTf('Incorrect value for %s. Set value by default: 12.', colKey));
           }
 
           //console.log(`Field ${key}: ${colKey}=${colSize}, ${showKey}=${screenOption}`);
@@ -580,7 +582,7 @@ function base64ToUtf8(str) {
     deleteField(e) {
       const $container = $(e.currentTarget).closest('.ppsgenCffOptionContainer');
       const key = $container.find('[name="field_key"]').val();
-      if (!confirm(ppsgenAjax?.confirmDeleteText || 'Are you sure you want to delete this field?')) return;
+      if (!confirm(ppsgenAjax?.confirmDeleteText || ppsgenT('Are you sure you want to delete this field?'))) return;
       const $field = $(`.ppsgen-cf-col[data-field-key="${key}"]`);
       const fType = $field.data('field-type') || '';
       const fId = $field.data('field-id') || 0;
@@ -609,14 +611,14 @@ function base64ToUtf8(str) {
       e.preventDefault();
       const sourceKey = this.currentFieldKey || $(e.currentTarget).closest('.ppsgenCffOptionContainer').find('[name="field_key"]').val();
       if (!sourceKey || !this.fieldOptionsMap[sourceKey]) {
-        this.showPopupNotice('error', 'edit', 'Select field for duplication first');
+        this.showPopupNotice('error', 'edit', ppsgenT('Select field for duplication first'));
         return;
       }
 
       this.fieldOptionsMap[sourceKey] = this.getOptionsFromForm();
       const sourceOptions = $.extend(true, {}, this.fieldOptionsMap[sourceKey]);
       if (parseInt(sourceOptions.field_id || 0, 10) > 0) {
-        this.showPopupNotice('error', 'edit', 'Contact Fields cannot be duplicated here');
+        this.showPopupNotice('error', 'edit', ppsgenT('Contact Fields cannot be duplicated here'));
         return;
       }
       const newKey = this.generateUniqueFieldKey();
@@ -624,7 +626,7 @@ function base64ToUtf8(str) {
 
       const $sourceField = this.fieldsContainer.find(`.ppsgen-cf-col[data-field-key="${sourceKey}"]`);
       if (!$sourceField.length) {
-        this.showPopupNotice('error', 'edit', 'Selected field was not found');
+        this.showPopupNotice('error', 'edit', ppsgenT('Selected field was not found'));
         return;
       }
 

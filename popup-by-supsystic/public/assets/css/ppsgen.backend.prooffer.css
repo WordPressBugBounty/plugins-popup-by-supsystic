@@ -572,3 +572,794 @@
     height: 140px;
   }
 }
+
+/* ===== CES 2.3.0: the one PRO window and the one PRO chip ===== */
+body.ppsgen-ui .cesProChip,
+.cesProChip {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #7c3aed, #4f46e5);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 18px;
+  text-transform: uppercase;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+body.ppsgen-ui .cesPw {
+  position: fixed;
+  z-index: 100200;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(15, 23, 42, 0.5);
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+body.ppsgen-ui .cesPw[hidden] {
+  display: none;
+}
+
+body.ppsgen-ui .cesPw.cesPwOn {
+  opacity: 1;
+}
+
+body.ppsgen-ui .cesPwBox {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 780px;
+  max-height: calc(100vh - 36px);
+  overflow: auto;
+  border-radius: 20px;
+  background: var(--ces-surf, #ffffff);
+  color: var(--ces-tx2, #334155);
+  box-shadow: 0 30px 80px rgba(15, 23, 42, 0.35);
+  transform: translateY(8px) scale(0.985);
+  transition: transform 0.16s ease;
+}
+
+body.ppsgen-ui .cesPw.cesPwOn .cesPwBox {
+  transform: none;
+}
+
+body.ppsgen-ui .cesPwX {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ces-mut, #64748b);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+body.ppsgen-ui .cesPwX:hover {
+  background: var(--ces-surf2, #f1f5f9);
+  color: var(--ces-tx, #0f172a);
+}
+
+body.ppsgen-ui .cesPwMain {
+  padding: 28px 28px 24px;
+}
+
+body.ppsgen-ui .cesPwTitle {
+  margin: 12px 0 6px;
+  padding: 0;
+  color: var(--ces-tx, #0f172a);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+body.ppsgen-ui .cesPwText {
+  margin: 0 0 16px;
+  color: var(--ces-tx2, #334155);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+body.ppsgen-ui .cesPwPic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 132px;
+  margin-bottom: 18px;
+  border-radius: 16px;
+  background:
+    radial-gradient(60% 90% at 85% 10%, rgba(124, 58, 237, 0.28), rgba(124, 58, 237, 0) 70%),
+    radial-gradient(60% 90% at 10% 100%, rgba(79, 70, 229, 0.3), rgba(79, 70, 229, 0) 70%),
+    linear-gradient(150deg, #1f2a44, #141b2e);
+}
+
+body.ppsgen-ui .cesPwPic[hidden] {
+  display: none;
+}
+
+body.ppsgen-ui .cesPwPicIcon.dashicons {
+  width: 64px;
+  height: 64px;
+  color: #c4b5fd;
+  font-size: 64px;
+}
+
+body.ppsgen-ui .cesPwPreview {
+  margin: 0 0 18px;
+}
+
+/* the clicked template, whole: scaled down to the column, never cut at a side */
+body.ppsgen-ui .cesPwPreviewBox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 10px;
+  border: 1px solid var(--ces-line, #e2e8f0);
+  border-radius: 14px;
+  background: var(--ces-surf2, #f1f5f9);
+}
+
+body.ppsgen-ui .cesPwPreviewBox img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 300px;
+  object-fit: contain;
+}
+
+@media (max-width: 700px) {
+  body.ppsgen-ui .cesPwPreviewBox img {
+    max-height: 220px;
+  }
+}
+
+body.ppsgen-ui .cesPwPreview figcaption {
+  margin-top: 6px;
+  color: var(--ces-mut, #64748b);
+  font-size: 12px;
+}
+
+body.ppsgen-ui .cesPwMoreTitle {
+  margin: 0 0 8px;
+  color: var(--ces-tx, #0f172a);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+body.ppsgen-ui .cesPwMore {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+body.ppsgen-ui .cesPwMore li {
+  position: relative;
+  margin: 0 0 7px;
+  padding-left: 22px;
+  color: var(--ces-tx2, #334155);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+body.ppsgen-ui .cesPwMore li::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 2px;
+  width: 9px;
+  height: 5px;
+  border-bottom: 2px solid #7c3aed;
+  border-left: 2px solid #7c3aed;
+  transform: rotate(-45deg);
+}
+
+body.ppsgen-ui .cesPwSide {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px 24px;
+  border-radius: 0 20px 20px 0;
+  background: var(--ces-ic, #eef0ff);
+}
+
+body.ppsgen-ui .cesPwPrice {
+  margin: 0;
+  color: var(--ces-tx, #0f172a);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+body.ppsgen-ui .cesPwLife {
+  margin: 0;
+  color: var(--ces-tx2, #334155);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+body.ppsgen-ui .cesPwGuarantee {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  color: var(--ces-mut, #64748b);
+  font-size: 12.5px;
+}
+
+body.ppsgen-ui .cesPwGuarantee .dashicons {
+  width: 16px;
+  height: 16px;
+  color: #16a34a;
+  font-size: 16px;
+}
+
+body.ppsgen-ui a.cesPwCta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #7c3aed, #4f46e5);
+  box-shadow: 0 10px 22px -10px rgba(79, 70, 229, 0.8);
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+}
+
+body.ppsgen-ui a.cesPwCta:hover,
+body.ppsgen-ui a.cesPwCta:focus-visible {
+  color: #ffffff;
+  filter: brightness(1.07);
+}
+
+body.ppsgen-ui a.cesPwCompare {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  border: 1px solid var(--ces-cl, #cbd5e1);
+  border-radius: 999px;
+  background: var(--ces-surf, #ffffff);
+  color: var(--ces-tx, #0f172a);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+body.ppsgen-ui a.cesPwCompare:hover {
+  border-color: var(--ces-pri, #4f46e5);
+  color: var(--ces-pri, #4f46e5);
+}
+
+@media (max-width: 700px) {
+  body.ppsgen-ui .cesPw {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  body.ppsgen-ui .cesPwBox {
+    grid-template-columns: minmax(0, 1fr);
+    max-height: 92vh;
+    border-radius: 20px 20px 0 0;
+  }
+
+  body.ppsgen-ui .cesPwMain {
+    padding: 24px 20px 16px;
+  }
+
+  body.ppsgen-ui .cesPwPic {
+    height: 104px;
+  }
+
+  body.ppsgen-ui .cesPwSide {
+    padding: 18px 20px 22px;
+    border-radius: 0;
+  }
+}
+
+/* moments of value: a soft note with the PRO window behind "See how" */
+body.ppsgen-ui .cesMoment {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0 16px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, #7c3aed 30%, var(--ces-line, #e2e8f0));
+  border-radius: 14px;
+  background: color-mix(in srgb, #7c3aed 7%, var(--ces-surf, #ffffff));
+  color: var(--ces-tx2, #334155);
+}
+
+body.ppsgen-ui .cesMomentIcon.dashicons {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #8b5cf6, #4f46e5);
+  color: #ffffff;
+  font-size: 18px;
+  line-height: 34px;
+  text-align: center;
+}
+
+body.ppsgen-ui .cesMomentBody {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+body.ppsgen-ui .cesMomentBody strong {
+  color: var(--ces-tx, #0f172a);
+  font-size: 13.5px;
+}
+
+body.ppsgen-ui a.cesMomentMore {
+  flex: 0 0 auto;
+  color: #7c3aed;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+body.ppsgen-ui .cesMomentX {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ces-mut, #64748b);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+body.ppsgen-ui .cesMomentX:hover {
+  background: var(--ces-surf2, #f1f5f9);
+}
+
+@media (max-width: 782px) {
+  body.ppsgen-ui .cesMoment {
+    position: relative;
+    flex-wrap: wrap;
+    padding-right: 40px;
+  }
+
+  body.ppsgen-ui .cesMomentBody {
+    flex-basis: calc(100% - 50px);
+  }
+
+  body.ppsgen-ui .cesMomentX {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+  }
+
+  body.ppsgen-ui a.cesMomentMore {
+    margin-left: 46px;
+  }
+}
+
+body.ppsgen-ui.ppsgen-theme-dark a.cesMomentMore {
+  color: #c4b5fd;
+}
+
+/* the one PRO card (CesProOfferPpsgen::cardHtml): a tab or a screen that is PRO as a whole */
+body.ppsgen-ui .cesProCard {
+  display: flex;
+  gap: 18px;
+  max-width: 760px;
+  margin: 8px 0 16px;
+  padding: 22px;
+  border: 1px solid color-mix(in srgb, #7c3aed 26%, var(--ces-line, #e2e8f0));
+  border-radius: 18px;
+  background: color-mix(in srgb, #7c3aed 5%, var(--ces-surf, #ffffff));
+  color: var(--ces-tx2, #334155);
+}
+
+body.ppsgen-ui .cesProCardIcon.dashicons {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #8b5cf6, #4f46e5);
+  color: #ffffff;
+  font-size: 24px;
+  line-height: 48px;
+  text-align: center;
+}
+
+body.ppsgen-ui .cesProCardBody {
+  min-width: 0;
+}
+
+body.ppsgen-ui .cesProCardTitle {
+  margin: 8px 0 6px;
+  padding: 0;
+  color: var(--ces-tx, #0f172a);
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+body.ppsgen-ui .cesProCardText {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+body.ppsgen-ui .cesProCardList {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+body.ppsgen-ui .cesProCardList li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+body.ppsgen-ui .cesProCardList .dashicons {
+  flex: 0 0 auto;
+  color: #7c3aed;
+}
+
+body.ppsgen-ui .cesProCardActs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+body.ppsgen-ui a.cesProCardCta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #7c3aed, #4f46e5);
+  box-shadow: 0 8px 20px rgba(79, 70, 229, 0.28);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+body.ppsgen-ui a.cesProCardCta:hover {
+  color: #ffffff;
+  filter: brightness(1.06);
+}
+
+body.ppsgen-ui a.cesProCardCompare,
+body.ppsgen-ui a.ppsgenDashboardMailConfigProNoticeCompare {
+  color: #7c3aed;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+body.ppsgen-ui.ppsgen-theme-dark a.cesProCardCompare,
+body.ppsgen-ui.ppsgen-theme-dark a.ppsgenDashboardMailConfigProNoticeCompare {
+  color: #c4b5fd;
+}
+
+body.ppsgen-ui .cesProCardNote {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 0;
+  color: var(--ces-mut, #64748b);
+  font-size: 12.5px;
+}
+
+body.ppsgen-ui .cesProCardNote .dashicons {
+  color: #16a34a;
+}
+
+@media (max-width: 782px) {
+  body.ppsgen-ui .cesProCard {
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+  }
+
+  body.ppsgen-ui a.cesProCardCta {
+    justify-content: center;
+    width: 100%;
+  }
+}
+
+/* A locked colour palette in the PRO window: a small popup painted in it over a tinted page, and its colours */
+body.ppsgen-ui .cesPwPreviewBox .cesPalPrevWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+body.ppsgen-ui .cesPalPrev {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 210px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--pp-bg);
+}
+body.ppsgen-ui .cesPalPrev::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--pp-overlay);
+  opacity: 0.55;
+}
+body.ppsgen-ui .cesPalPrevPage {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+body.ppsgen-ui .cesPalPrevPage i {
+  display: block;
+  height: 9px;
+  border-radius: 5px;
+  background: var(--pp-text);
+  opacity: 0.22;
+}
+body.ppsgen-ui .cesPalPrevPage i:nth-child(1) {
+  width: 46%;
+  height: 12px;
+}
+body.ppsgen-ui .cesPalPrevPage i:nth-child(2) {
+  width: 92%;
+}
+body.ppsgen-ui .cesPalPrevPage i:nth-child(3) {
+  width: 84%;
+}
+body.ppsgen-ui .cesPalPrevPage i:nth-child(4) {
+  width: 64%;
+}
+body.ppsgen-ui .cesPalPrevCard {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  box-sizing: border-box;
+  width: min(80%, 270px);
+  padding: 18px 18px 16px;
+  border: 1px solid var(--pp-border);
+  border-radius: 12px;
+  background: var(--pp-surface);
+  box-shadow: 0 14px 34px var(--pp-shadow);
+  text-align: left;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+body.ppsgen-ui .cesPalPrevX {
+  position: absolute;
+  top: 7px;
+  right: 10px;
+  color: var(--pp-muted);
+  font-size: 17px;
+  line-height: 1;
+}
+body.ppsgen-ui .cesPalPrevTitle {
+  color: var(--pp-heading);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+body.ppsgen-ui .cesPalPrevText {
+  color: var(--pp-text);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+body.ppsgen-ui .cesPalPrevInput {
+  padding: 7px 10px;
+  border: 1px solid var(--pp-border);
+  border-radius: 8px;
+  background: var(--pp-input);
+  color: var(--pp-muted);
+  font-size: 12px;
+}
+body.ppsgen-ui .cesPalPrevBtn {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--pp-accent);
+  color: var(--pp-accent-text);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+body.ppsgen-ui .cesPalPrevDots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+body.ppsgen-ui .cesPalPrevDots em {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14), 0 0 0 2px var(--ces-surf, #fff);
+}
+@media (max-width: 700px) {
+  body.ppsgen-ui .cesPalPrev {
+    height: 190px;
+  }
+}
+
+/* CES 2.3.0: buttons made of links (Get CES PRO, upgrade, renew, licence, notices, module cards) are never
+   underlined by the WP admin link style, in any state, light and dark */
+a.cesProCardCta,
+a.cesProCardCta:link,
+a.cesProCardCta:visited,
+a.cesProCardCta:hover,
+a.cesProCardCta:focus,
+a.cesProCardCta:focus-visible,
+a.cesProCardCta:active,
+a.cesPwCta,
+a.cesPwCta:link,
+a.cesPwCta:visited,
+a.cesPwCta:hover,
+a.cesPwCta:focus,
+a.cesPwCta:focus-visible,
+a.cesPwCta:active,
+a.cesPbBuy,
+a.cesPbBuy:link,
+a.cesPbBuy:visited,
+a.cesPbBuy:hover,
+a.cesPbBuy:focus,
+a.cesPbBuy:focus-visible,
+a.cesPbBuy:active,
+a.cesPbBtn,
+a.cesPbBtn:link,
+a.cesPbBtn:visited,
+a.cesPbBtn:hover,
+a.cesPbBtn:focus,
+a.cesPbBtn:focus-visible,
+a.cesPbBtn:active,
+a.cesLicCta,
+a.cesLicCta:link,
+a.cesLicCta:visited,
+a.cesLicCta:hover,
+a.cesLicCta:focus,
+a.cesLicCta:focus-visible,
+a.cesLicCta:active,
+a.cesCmpCta,
+a.cesCmpCta:link,
+a.cesCmpCta:visited,
+a.cesCmpCta:hover,
+a.cesCmpCta:focus,
+a.cesCmpCta:focus-visible,
+a.cesCmpCta:active,
+a.cesCmpCtaGhost,
+a.cesCmpCtaGhost:link,
+a.cesCmpCtaGhost:visited,
+a.cesCmpCtaGhost:hover,
+a.cesCmpCtaGhost:focus,
+a.cesCmpCtaGhost:focus-visible,
+a.cesCmpCtaGhost:active,
+a.ppsgenModuleBtnActivatePro,
+a.ppsgenModuleBtnActivatePro:link,
+a.ppsgenModuleBtnActivatePro:visited,
+a.ppsgenModuleBtnActivatePro:hover,
+a.ppsgenModuleBtnActivatePro:focus,
+a.ppsgenModuleBtnActivatePro:focus-visible,
+a.ppsgenModuleBtnActivatePro:active,
+a.ppsgenModuleBtnActivate,
+a.ppsgenModuleBtnActivate:link,
+a.ppsgenModuleBtnActivate:visited,
+a.ppsgenModuleBtnActivate:hover,
+a.ppsgenModuleBtnActivate:focus,
+a.ppsgenModuleBtnActivate:focus-visible,
+a.ppsgenModuleBtnActivate:active,
+a.ppsgenModuleBtnDeactivate,
+a.ppsgenModuleBtnDeactivate:link,
+a.ppsgenModuleBtnDeactivate:visited,
+a.ppsgenModuleBtnDeactivate:hover,
+a.ppsgenModuleBtnDeactivate:focus,
+a.ppsgenModuleBtnDeactivate:focus-visible,
+a.ppsgenModuleBtnDeactivate:active,
+a.ppsgenModuleBtnOverview,
+a.ppsgenModuleBtnOverview:link,
+a.ppsgenModuleBtnOverview:visited,
+a.ppsgenModuleBtnOverview:hover,
+a.ppsgenModuleBtnOverview:focus,
+a.ppsgenModuleBtnOverview:focus-visible,
+a.ppsgenModuleBtnOverview:active,
+a.ppsgenDashboardMailConfigProNoticeBtn,
+a.ppsgenDashboardMailConfigProNoticeBtn:link,
+a.ppsgenDashboardMailConfigProNoticeBtn:visited,
+a.ppsgenDashboardMailConfigProNoticeBtn:hover,
+a.ppsgenDashboardMailConfigProNoticeBtn:focus,
+a.ppsgenDashboardMailConfigProNoticeBtn:focus-visible,
+a.ppsgenDashboardMailConfigProNoticeBtn:active,
+a.ppsgenProLicenseStateNoticeBtn,
+a.ppsgenProLicenseStateNoticeBtn:link,
+a.ppsgenProLicenseStateNoticeBtn:visited,
+a.ppsgenProLicenseStateNoticeBtn:hover,
+a.ppsgenProLicenseStateNoticeBtn:focus,
+a.ppsgenProLicenseStateNoticeBtn:focus-visible,
+a.ppsgenProLicenseStateNoticeBtn:active,
+a.ppsgenTemplateProOfferPopupBtn,
+a.ppsgenTemplateProOfferPopupBtn:link,
+a.ppsgenTemplateProOfferPopupBtn:visited,
+a.ppsgenTemplateProOfferPopupBtn:hover,
+a.ppsgenTemplateProOfferPopupBtn:focus,
+a.ppsgenTemplateProOfferPopupBtn:focus-visible,
+a.ppsgenTemplateProOfferPopupBtn:active,
+a.ppsgen-cfi-banner-btn,
+a.ppsgen-cfi-banner-btn:link,
+a.ppsgen-cfi-banner-btn:visited,
+a.ppsgen-cfi-banner-btn:hover,
+a.ppsgen-cfi-banner-btn:focus,
+a.ppsgen-cfi-banner-btn:focus-visible,
+a.ppsgen-cfi-banner-btn:active,
+a.cesProChip,
+a.cesProChip:link,
+a.cesProChip:visited,
+a.cesProChip:hover,
+a.cesProChip:focus,
+a.cesProChip:focus-visible,
+a.cesProChip:active,
+a.ppsgenBtnPrimary,
+a.ppsgenBtnPrimary:link,
+a.ppsgenBtnPrimary:visited,
+a.ppsgenBtnPrimary:hover,
+a.ppsgenBtnPrimary:focus,
+a.ppsgenBtnPrimary:focus-visible,
+a.ppsgenBtnPrimary:active,
+a.ppsgenBtnSecondary,
+a.ppsgenBtnSecondary:link,
+a.ppsgenBtnSecondary:visited,
+a.ppsgenBtnSecondary:hover,
+a.ppsgenBtnSecondary:focus,
+a.ppsgenBtnSecondary:focus-visible,
+a.ppsgenBtnSecondary:active {
+  text-decoration: none !important;
+}
+
+/* the Features card PRO button: white text in every state (the WP a:hover colour made it dark blue on blue) */
+a.ppsgenModuleBtnActivatePro:link,
+a.ppsgenModuleBtnActivatePro:visited,
+a.ppsgenModuleBtnActivatePro:hover,
+a.ppsgenModuleBtnActivatePro:focus,
+a.ppsgenModuleBtnActivatePro:active {
+  color: #ffffff;
+}

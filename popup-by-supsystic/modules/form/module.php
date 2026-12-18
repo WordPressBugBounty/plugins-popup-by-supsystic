@@ -89,13 +89,74 @@ class FormModulePpsgen extends BaseModulePpsgen
         wp_enqueue_style('ppsgen-backend-form-edit');
         wp_register_script('ppsgen-backend-form-edit', $moduleAssetsUrl . 'js/backend.edit.js', ['jquery'], PPSGEN_VERSION, ['in_footer' => true]);
         wp_enqueue_script('ppsgen-backend-form-edit');
+        // Cd: the A/B card on the Submissions tab (the same script as the popup's)
+        wp_enqueue_script('ppsgen-backend-popup-ab', PPSGEN_MODULES_URL . 'popup/assets/js/backend.ab.js', ['jquery'], PPSGEN_VERSION . '.' . (int) @filemtime(PPSGEN_PLUGIN_DIR . 'modules/popup/assets/js/backend.ab.js'), ['in_footer' => true]);
+        wp_localize_script('ppsgen-backend-popup-ab', 'ppsgenAbL10n', [
+          'openNew' => __('The variant is ready, a copy of this form. Open it now to change it?', 'popup-by-supsystic'),
+          'remove' => __('Take this variant out of the test? The form itself stays, switched off.', 'popup-by-supsystic'),
+          'error' => __('Something went wrong. Try again.', 'popup-by-supsystic'),
+        ]);
         $this->enqueueCustomCssEditor();
         $this->getFrame()->core('component')->loadSortable();
         break;
+      // B234: Settings › Spam protection is the same screen as the old Form defaults card
+      case 'settings_spam':
       case 'form_options':
-        wp_register_script('ppsgen-backend-form-options', $moduleAssetsUrl . 'js/backend.options.js', ['jquery'], PPSGEN_VERSION, ['in_footer' => true]);
+        wp_register_script('ppsgen-backend-form-options', $moduleAssetsUrl . 'js/backend.options.js', ['jquery'], PPSGEN_VERSION . '.' . (int) @filemtime(PPSGEN_PLUGIN_DIR . 'modules/form/assets/js/backend.options.js'), ['in_footer' => true]);
         wp_enqueue_script('ppsgen-backend-form-options');
+        wp_localize_script('ppsgen-backend-form-options', 'ppsgenCapAdminL10n', [
+          'checking' => __('Asking the provider…', 'popup-by-supsystic'),
+          'ok' => __('It works.', 'popup-by-supsystic'),
+          'bad' => __('The check did not pass.', 'popup-by-supsystic'),
+          'noAnswer' => __('No answer from the site. Try again.', 'popup-by-supsystic'),
+          'solving' => __('Solving the task in this browser…', 'popup-by-supsystic'),
+          'solved' => __('Solved in %s ms.', 'popup-by-supsystic'),
+          'altchaFail' => __('The task could not run in this browser.', 'popup-by-supsystic'),
+          'keys' => __('Enter both keys first.', 'popup-by-supsystic'),
+          'loading' => __('Loading the check…', 'popup-by-supsystic'),
+          'solve' => __('Complete the check above.', 'popup-by-supsystic'),
+          'blocked' => __("The provider's script did not load (network or a content blocker).", 'popup-by-supsystic'),
+          'badKey' => __('The check could not start: is the site key right for this domain?', 'popup-by-supsystic'),
+        ]);
         break;
+    }
+    // CES 2.3.0: the form inside the popup editor (a card under the form list, Edit form in a side panel) and the form
+    // editor telling the popup editor it saved (in the panel, or in another tab). ppsgen_embed=1 is the panel's
+    // iframe: the same form editor (page, nonce, rights) without the WordPress and CES bars, look only
+    if ($tab === 'popup_edit' || $tab === 'form_edit') {
+      // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only navigation
+      $embed = $tab === 'form_edit' && !empty($_GET['ppsgen_embed']);
+      if ($embed) {
+        add_filter('admin_body_class', function ($classes) {
+          return $classes . ' ppsgen-embed';
+        });
+      }
+      $ver = PPSGEN_VERSION . '.' . (int) @filemtime(PPSGEN_PLUGIN_DIR . 'modules/form/assets/js/backend.form_panel.js');
+      wp_enqueue_style('ppsgen-backend-form-panel', $moduleAssetsUrl . 'css/backend.form_panel.css', [], $ver);
+      wp_enqueue_script('ppsgen-backend-form-panel', $moduleAssetsUrl . 'js/backend.form_panel.js', ['jquery'], $ver, ['in_footer' => true]);
+      wp_localize_script('ppsgen-backend-form-panel', 'ppsgenFormPanel', [
+        'page' => $tab,
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only navigation
+        'id' => absint($_GET['id'] ?? 0),
+        'embed' => $embed,
+        'ajax' => admin_url('admin-ajax.php'),
+        'nonce' => wp_create_nonce('ppsgenAjaxNonce'),
+        'l10n' => [
+          'editForm' => __('Edit form', 'popup-by-supsystic'),
+          'newTab' => __('Open in a new tab', 'popup-by-supsystic'),
+          'refresh' => __('Refresh the preview', 'popup-by-supsystic'),
+          'newForm' => __('New form', 'popup-by-supsystic'),
+          'noForm' => __('Pick a form above, or make a new one.', 'popup-by-supsystic'),
+          'panelTitle' => __('Form: %s', 'popup-by-supsystic'),
+          'close' => __('Close', 'popup-by-supsystic'),
+          'saved' => __('Form updated', 'popup-by-supsystic'),
+          'unsaved' => __('The form has changes that are not saved. Close it anyway?', 'popup-by-supsystic'),
+          'loading' => __('Loading…', 'popup-by-supsystic'),
+          'error' => __('Something went wrong. Try again.', 'popup-by-supsystic'),
+          // the "%s — form" name of a popup's own form (the AI and Plays use it too)
+          'formOf' => __('%s — form', 'popup-by-supsystic'),
+        ],
+      ]);
     }
   }
 
@@ -144,6 +205,7 @@ class FormModulePpsgen extends BaseModulePpsgen
     $pages['form_list'] = [$this->getView(), 'renderFormList'];
     $pages['form_edit'] = [$this->getView(), 'renderFormEdit'];
     $pages['form_options'] = [$this->getView(), 'renderFormOptions'];
+    $pages['settings_spam'] = [$this->getView(), 'renderSpamProtection'];
     return $pages;
   }
 
@@ -153,31 +215,37 @@ class FormModulePpsgen extends BaseModulePpsgen
     $tabs['form_list'] = 'form';
     $tabs['form_edit'] = 'form';
     $tabs['form_options'] = 'form';
+    $tabs['settings_spam'] = 'form';
     return $tabs;
   }
 
   public function registerModulePageMeta($data)
   {
     $data['form_overview'] = [
-      'page_title' => __('Forms Overview', 'ppsgen'),
-      'admin_title' => __('Forms Overview', 'ppsgen'),
-      'menu_title' => __('Overview', 'ppsgen'),
+      'page_title' => __('Forms Overview', 'popup-by-supsystic'),
+      'admin_title' => __('Forms Overview', 'popup-by-supsystic'),
+      'menu_title' => __('Overview', 'popup-by-supsystic'),
     ];
     $data['form_list'] = [
-      'page_title' => __('Forms', 'ppsgen'),
-      'admin_title' => __('Forms', 'ppsgen'),
-      'menu_title' => __('Forms', 'ppsgen'),
+      'page_title' => __('Forms', 'popup-by-supsystic'),
+      'admin_title' => __('Forms', 'popup-by-supsystic'),
+      'menu_title' => __('Forms', 'popup-by-supsystic'),
     ];
     $data['form_edit'] = [
-      'page_title' => __('Form', 'ppsgen'),
+      'page_title' => __('Form', 'popup-by-supsystic'),
       'page_title_callback' => [$this, 'getFormEditPageTitle'],
       'admin_title_callback' => [$this, 'getFormEditPageTitle'],
-      'menu_title' => __('Create New', 'ppsgen'),
+      'menu_title' => __('Create New', 'popup-by-supsystic'),
+    ];
+    $data['settings_spam'] = [
+      'page_title' => __('Spam protection', 'popup-by-supsystic'),
+      'admin_title' => __('Spam protection', 'popup-by-supsystic'),
+      'menu_title' => __('Spam protection', 'popup-by-supsystic'),
     ];
     $data['form_options'] = [
-      'page_title' => __('Form Options', 'ppsgen'),
-      'admin_title' => __('Form Options', 'ppsgen'),
-      'menu_title' => __('Options', 'ppsgen'),
+      'page_title' => __('Form Options', 'popup-by-supsystic'),
+      'admin_title' => __('Form Options', 'popup-by-supsystic'),
+      'menu_title' => __('Options', 'popup-by-supsystic'),
     ];
     return $data;
   }
@@ -190,13 +258,13 @@ class FormModulePpsgen extends BaseModulePpsgen
       if (!empty($form['name'])) {
         return sprintf(
           /* translators: %s: form name */
-          __('Edit Form: %s', 'ppsgen'),
+          __('Edit Form: %s', 'popup-by-supsystic'),
           (string) $form['name']
         );
       }
-      return __('Edit Form', 'ppsgen');
+      return __('Edit Form', 'popup-by-supsystic');
     }
-    return __('Create New Form', 'ppsgen');
+    return __('Create New Form', 'popup-by-supsystic');
   }
 
   public function renderFormShortcode($atts)

@@ -66,7 +66,7 @@ class ClassicImportLinksPpsgen
         foreach (['text', 'content'] as $prop) {
           if (isset($widget[$prop]) && is_string($widget[$prop]) && preg_match('/ppsShowPopUp|supsystic-show-popup|\[supsystic-popup|ppsCheckShowPopup/i', $widget[$prop])) {
             $out['option:' . $option . ':' . $num . ':' . $prop] = ['kind' => 'option', 'id' => (int) $num, 'key' => $option . ':' . $prop,
-              'title' => sprintf(__('Widget "%s"', 'ppsgen'), !empty($widget['title']) ? $widget['title'] : $option . ' #' . $num), 'type' => 'widget', 'content' => $widget[$prop]];
+              'title' => sprintf(__('Widget "%s"', 'popup-by-supsystic'), !empty($widget['title']) ? $widget['title'] : $option . ' #' . $num), 'type' => 'widget', 'content' => $widget[$prop]];
           }
         }
       }
@@ -78,7 +78,7 @@ class ClassicImportLinksPpsgen
   {
     $item = get_post($itemId);
     $title = $item && $item->post_title !== '' ? $item->post_title : '#' . $itemId;
-    return sprintf(__('Menu item "%s"', 'ppsgen'), $title);
+    return sprintf(__('Menu item "%s"', 'popup-by-supsystic'), $title);
   }
 
   /**

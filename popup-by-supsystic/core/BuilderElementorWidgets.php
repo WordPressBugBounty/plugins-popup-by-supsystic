@@ -33,17 +33,17 @@ abstract class PpsgenElementorObjectWidget extends \Elementor\Widget_Base
   protected function register_controls()
   {
     $type = $this->objectType();
-    $options = ['' => $type === 'popup' ? __('— Select a popup —', 'ppsgen') : __('— Select a form —', 'ppsgen')];
+    $options = ['' => $type === 'popup' ? __('— Select a popup —', 'popup-by-supsystic') : __('— Select a form —', 'popup-by-supsystic')];
     foreach (PpsgenBuilderBlocks::objects($type) as $item) {
       $label = $item['name'] . ' (#' . $item['id'] . ')';
       if (empty($item['active'])) {
-        $label .= ' — ' . __('turned off', 'ppsgen');
+        $label .= ' — ' . __('turned off', 'popup-by-supsystic');
       }
       $options[(string) $item['id']] = $label;
     }
-    $this->start_controls_section('ppsgen_content', ['label' => $type === 'popup' ? __('Popup', 'ppsgen') : __('Form', 'ppsgen')]);
+    $this->start_controls_section('ppsgen_content', ['label' => $type === 'popup' ? __('Popup', 'popup-by-supsystic') : __('Form', 'popup-by-supsystic')]);
     $this->add_control('object_id', [
-      'label' => $type === 'popup' ? __('Popup', 'ppsgen') : __('Form', 'ppsgen'),
+      'label' => $type === 'popup' ? __('Popup', 'popup-by-supsystic') : __('Form', 'popup-by-supsystic'),
       'type' => \Elementor\Controls_Manager::SELECT,
       'options' => $options,
       'default' => '',
@@ -52,19 +52,19 @@ abstract class PpsgenElementorObjectWidget extends \Elementor\Widget_Base
       // The stored default stays "embed" (widgets saved before keep it); a new widget gets "popup" from the editor
       // script (PpsgenBuilderBlocks::elementorEditorScript)
       $this->add_control('display', [
-        'label' => __('Display', 'ppsgen'),
+        'label' => __('Display', 'popup-by-supsystic'),
         'type' => \Elementor\Controls_Manager::SELECT,
         'options' => [
-          'popup' => __('Display by popup rules', 'ppsgen'),
-          'embed' => __('Display as embedded element', 'ppsgen'),
+          'popup' => __('Display by popup rules', 'popup-by-supsystic'),
+          'embed' => __('Display as embedded element', 'popup-by-supsystic'),
         ],
         'default' => 'embed',
-        'description' => __('By popup rules: the popup shows as set in the popup itself (trigger, pages, frequency, devices); nothing is added to the content. Embedded: the popup content is shown right here, without overlay or trigger.', 'ppsgen'),
+        'description' => __('By popup rules: the popup shows as set in the popup itself (trigger, pages, frequency, devices); nothing is added to the content. Embedded: the popup content is shown right here, without overlay or trigger.', 'popup-by-supsystic'),
       ]);
     }
     if (current_user_can('manage_options')) {
-      $links = '<a href="' . esc_url(admin_url('admin.php?page=ppsgen&tab=' . ($type === 'popup' ? 'popup_list' : 'form_list'))) . '" target="_blank">' . esc_html($type === 'popup' ? __('Open popups in CES', 'ppsgen') : __('Open forms in CES', 'ppsgen')) . '</a>'
-        . ' · <a href="' . esc_url(admin_url('admin.php?page=ppsgen&tab=template_add&template_type=' . $type)) . '" target="_blank">' . esc_html($type === 'popup' ? __('Create a popup', 'ppsgen') : __('Create a form', 'ppsgen')) . '</a>';
+      $links = '<a href="' . esc_url(admin_url('admin.php?page=ppsgen&tab=' . ($type === 'popup' ? 'popup_list' : 'form_list'))) . '" target="_blank">' . esc_html($type === 'popup' ? __('Open popups in CES', 'popup-by-supsystic') : __('Open forms in CES', 'popup-by-supsystic')) . '</a>'
+        . ' · <a href="' . esc_url(admin_url('admin.php?page=ppsgen&tab=template_add&template_type=' . $type)) . '" target="_blank">' . esc_html($type === 'popup' ? __('Create a popup', 'popup-by-supsystic') : __('Create a form', 'popup-by-supsystic')) . '</a>';
       $this->add_control('ppsgen_links', [
         'type' => \Elementor\Controls_Manager::RAW_HTML,
         'raw' => $links,
@@ -97,21 +97,21 @@ abstract class PpsgenElementorObjectWidget extends \Elementor\Widget_Base
     }
     $box = 'style="font:13px/1.5 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;"';
     if (!$found) {
-      $text = $id ? ($type === 'popup' ? __('The selected popup no longer exists. Choose another one in the panel.', 'ppsgen') : __('The selected form no longer exists. Choose another one in the panel.', 'ppsgen'))
-        : ($type === 'popup' ? __('CES Popup: choose a popup in the panel on the left.', 'ppsgen') : __('CES Form: choose a form in the panel on the left.', 'ppsgen'));
+      $text = $id ? ($type === 'popup' ? __('The selected popup no longer exists. Choose another one in the panel.', 'popup-by-supsystic') : __('The selected form no longer exists. Choose another one in the panel.', 'popup-by-supsystic'))
+        : ($type === 'popup' ? __('CES Popup: choose a popup in the panel on the left.', 'popup-by-supsystic') : __('CES Form: choose a form in the panel on the left.', 'popup-by-supsystic'));
       echo '<div class="ppsgen-builder-placeholder" ' . $box . '><div style="padding:24px;border:1px dashed #c3c4c7;border-radius:4px;text-align:center;color:#50575e;background:#fff;">' . esc_html($text) . '</div></div>';
       return;
     }
     $notes = [];
     if (empty($found['active'])) {
-      $notes[] = $type === 'popup' ? __('This popup is turned off in CES, so the site does not show it.', 'ppsgen') : __('This form is turned off in CES, so the site does not show it.', 'ppsgen');
+      $notes[] = $type === 'popup' ? __('This popup is turned off in CES, so the site does not show it.', 'popup-by-supsystic') : __('This form is turned off in CES, so the site does not show it.', 'popup-by-supsystic');
     }
     echo '<div class="ppsgen-builder-preview" ' . $box . '>';
     if ($type === 'popup' && $display === 'popup') {
       // "Display by popup rules": a card of the popup with what decides its showing (it never opens in the editor)
       // translators: %s - the popup trigger, e.g. "When page loads"
       echo '<div class="ppsgen-builder-badge" style="display:inline-flex;align-items:center;gap:6px;margin:0 0 6px;padding:4px 8px;font-size:12px;line-height:18px;color:#1d2327;background:#e6fbfb;border:1px solid #4ae8ea;border-radius:4px;">'
-        . esc_html(sprintf(__('Shown by its rules: %s', 'ppsgen'), $found['trigger'] ?? '')) . '</div>';
+        . esc_html(sprintf(__('Shown by its rules: %s', 'popup-by-supsystic'), $found['trigger'] ?? '')) . '</div>';
     }
     // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_url / esc_attr
     echo PpsgenBuilderBlocks::previewIframe($type, $id);
@@ -138,7 +138,7 @@ class PpsgenElementorFormWidget extends PpsgenElementorObjectWidget
 
   public function get_title()
   {
-    return __('CES Form', 'ppsgen');
+    return __('CES Form', 'popup-by-supsystic');
   }
 
   public function get_icon()
@@ -166,7 +166,7 @@ class PpsgenElementorPopupWidget extends PpsgenElementorObjectWidget
 
   public function get_title()
   {
-    return __('CES Popup', 'ppsgen');
+    return __('CES Popup', 'popup-by-supsystic');
   }
 
   public function get_icon()

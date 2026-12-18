@@ -168,22 +168,22 @@ class CfImportConverterPpsgen
       $html = (string) ($f['html'] ?? '');
       $types[$html] = true;
     }
-    foreach (['file' => __('file upload', 'ppsgen'), 'rating' => __('rating', 'ppsgen'), 'recaptcha_v3' => 'reCAPTCHA v3', 'hcaptcha' => 'hCaptcha', 'turnstile' => 'Turnstile', 'wptextarea' => __('WordPress editor', 'ppsgen'), 'address' => __('address search', 'ppsgen'), 'checkboxsubscribe' => __('subscribe checkbox', 'ppsgen'), 'wpcategories' => __('categories list', 'ppsgen'), 'wooattrs' => __('Woo attributes', 'ppsgen')] as $type => $label) {
+    foreach (['file' => __('file upload', 'popup-by-supsystic'), 'rating' => __('rating', 'popup-by-supsystic'), 'recaptcha_v3' => 'reCAPTCHA v3', 'hcaptcha' => 'hCaptcha', 'turnstile' => 'Turnstile', 'wptextarea' => __('WordPress editor', 'popup-by-supsystic'), 'address' => __('address search', 'popup-by-supsystic'), 'checkboxsubscribe' => __('subscribe checkbox', 'popup-by-supsystic'), 'wpcategories' => __('categories list', 'popup-by-supsystic'), 'wooattrs' => __('Woo attributes', 'popup-by-supsystic')] as $type => $label) {
       if (isset($types[$type])) {
         $pro[] = $label;
       }
     }
     if (!empty($params['cl']) || !empty($params['cl2'])) {
-      $pro[] = __('conditional logic', 'ppsgen');
+      $pro[] = __('conditional logic', 'popup-by-supsystic');
     }
     if (!empty($tpl['enb_subscribe'])) {
-      $pro[] = __('subscription', 'ppsgen');
+      $pro[] = __('subscription', 'popup-by-supsystic');
     }
     if (!empty($tpl['enb_reg'])) {
-      $pro[] = __('registration', 'ppsgen');
+      $pro[] = __('registration', 'popup-by-supsystic');
     }
     if (!empty($tpl['enb_publish'])) {
-      $pro[] = __('publish as post', 'ppsgen');
+      $pro[] = __('publish as post', 'popup-by-supsystic');
     }
     $count = 0;
     foreach ($fields as $f) {
@@ -242,24 +242,24 @@ class CfImportConverterPpsgen
         continue;
       }
       if ($html === 'reset' || $html === 'button') {
-        $this->skip(sprintf(__('The "%s" button: CES forms have one Submit button only.', 'ppsgen'), $label !== '' ? $label : $html));
+        $this->skip(sprintf(__('The "%s" button: CES forms have one Submit button only.', 'popup-by-supsystic'), $label !== '' ? $label : $html));
         continue;
       }
       if ($html === 'googlemap') {
-        $this->skip(__('The Google Map field: add the map shortcode to the page next to the form.', 'ppsgen'));
+        $this->skip(__('The Google Map field: add the map shortcode to the page next to the form.', 'popup-by-supsystic'));
         continue;
       }
       if ($html === 'file' && empty($this->env['isPro'])) {
-        $this->skipPro(sprintf(__('The file upload field "%s": file uploads are in CES PRO.', 'ppsgen'), $title));
+        $this->skipPro(sprintf(__('The file upload field "%s": file uploads are in CES PRO.', 'popup-by-supsystic'), $title));
         continue;
       }
       if ($html === 'wooattrs' && empty($this->env['isPro'])) {
-        $this->skipPro(sprintf(__('The Woo attribute field "%s": it is in CES PRO.', 'ppsgen'), $title));
+        $this->skipPro(sprintf(__('The Woo attribute field "%s": it is in CES PRO.', 'popup-by-supsystic'), $title));
         continue;
       }
       $cesType = $this->cesType($html);
       if ($cesType === '') {
-        $this->skip(sprintf(__('The field "%1$s" (%2$s): CES has no field of this type.', 'ppsgen'), $title, $html));
+        $this->skip(sprintf(__('The field "%1$s" (%2$s): CES has no field of this type.', 'popup-by-supsystic'), $title, $html));
         continue;
       }
       $fkey = 'cf' . substr(md5($form['id'] . '|' . $order . '|' . $name . '|' . $html), 0, 10);
@@ -305,7 +305,7 @@ class CfImportConverterPpsgen
 
       switch ($cesType) {
         case 'submit':
-          $settings['submit_text'] = $label !== '' ? $label : __('Send', 'ppsgen');
+          $settings['submit_text'] = $label !== '' ? $label : __('Send', 'popup-by-supsystic');
           $settings['label'] = '';
           $settings['hide_label'] = '1';
           $hasSubmit = true;
@@ -321,7 +321,7 @@ class CfImportConverterPpsgen
           $settings['label'] = '';
           $settings['hide_label'] = '1';
           if ($html !== 'recaptcha') {
-            $this->skip(sprintf(__('%s: CES protects forms with reCAPTCHA v2, invisible reCAPTCHA or a honeypot (Settings › Forms). The form uses that protection instead.', 'ppsgen'), $html === 'hcaptcha' ? 'hCaptcha' : ($html === 'turnstile' ? 'Cloudflare Turnstile' : 'reCAPTCHA v3')));
+            $this->skip(sprintf(__('%s: CES protects forms with reCAPTCHA v2, invisible reCAPTCHA or a honeypot (Settings › Spam protection). The form uses that protection instead.', 'popup-by-supsystic'), $html === 'hcaptcha' ? 'hCaptcha' : ($html === 'turnstile' ? 'Cloudflare Turnstile' : 'reCAPTCHA v3')));
           }
           break;
         default:
@@ -332,7 +332,7 @@ class CfImportConverterPpsgen
       if ($want !== null) {
         $resolved = call_user_func($this->resolver, $want);
         if (empty($resolved['slug'])) {
-          $this->skip(sprintf(__('The field "%s": its contact field could not be created.', 'ppsgen'), $title));
+          $this->skip(sprintf(__('The field "%s": its contact field could not be created.', 'popup-by-supsystic'), $title));
           continue;
         }
         $settings['field_slug'] = $resolved['slug'];
@@ -346,16 +346,16 @@ class CfImportConverterPpsgen
           $emailRequired = $settings['required'] === '1';
         }
         if (!empty($f['add_styles'])) {
-          $this->skip(sprintf(__('The inline styles of the field "%s": the look comes from the template you choose in CES.', 'ppsgen'), $title));
+          $this->skip(sprintf(__('The inline styles of the field "%s": the look comes from the template you choose in CES.', 'popup-by-supsystic'), $title));
         }
         if (!empty($f['add_attr'])) {
-          $this->skip(sprintf(__('Extra HTML attributes of the field "%s".', 'ppsgen'), $title));
+          $this->skip(sprintf(__('Extra HTML attributes of the field "%s".', 'popup-by-supsystic'), $title));
         }
         if (!empty($f['vn_equal'])) {
-          $this->skip(sprintf(__('"%1$s must match %2$s": CES has no such check.', 'ppsgen'), $title, (string) $f['vn_equal']));
+          $this->skip(sprintf(__('"%1$s must match %2$s": CES has no such check.', 'popup-by-supsystic'), $title, (string) $f['vn_equal']));
         }
         if (!empty($f['value_preset'])) {
-          $this->skip(sprintf(__('The dynamic default value of "%s" (%s): the field keeps an empty default.', 'ppsgen'), $title, (string) $f['value_preset']));
+          $this->skip(sprintf(__('The dynamic default value of "%s" (%s): the field keeps an empty default.', 'popup-by-supsystic'), $title, (string) $f['value_preset']));
         }
         $counts['fields']++;
       }
@@ -378,19 +378,19 @@ class CfImportConverterPpsgen
       $fields[] = [
         'cf_id' => 0,
         'fkey' => $fkey,
-        'settings' => ['field_key' => $fkey, 'field_type' => 'submit', 'field_id' => '0', 'order_index' => (string) ($order + 1), 'field_slug' => '', 'required' => '0', 'col_mob' => '12', 'col_tab' => '12', 'col_pc' => '12', 'show_mob' => '1', 'show_tab' => '1', 'show_pc' => '1', 'class' => '', 'id' => '', 'label' => '', 'hide_label' => '1', 'submit_text' => __('Send', 'ppsgen')],
+        'settings' => ['field_key' => $fkey, 'field_type' => 'submit', 'field_id' => '0', 'order_index' => (string) ($order + 1), 'field_slug' => '', 'required' => '0', 'col_mob' => '12', 'col_tab' => '12', 'col_pc' => '12', 'show_mob' => '1', 'show_tab' => '1', 'show_pc' => '1', 'class' => '', 'id' => '', 'label' => '', 'hide_label' => '1', 'submit_text' => __('Send', 'popup-by-supsystic')],
         'options' => [],
         'order_index' => $order + 1,
       ];
     }
-    $this->move(sprintf(_n('%d field with its settings and order', '%d fields with their settings and order', $counts['fields'], 'ppsgen'), $counts['fields']));
+    $this->move(sprintf(_n('%d field with its settings and order', '%d fields with their settings and order', $counts['fields'], 'popup-by-supsystic'), $counts['fields']));
 
     // Form type: a contact is created when the form always gets an email
     $formType = $emailSlug !== '' && $emailRequired ? 'create_contact' : 'submit';
     if ($formType === 'create_contact') {
-      $this->move(__('Every submission adds the person to Contacts (tag "contact-form")', 'ppsgen'));
+      $this->move(__('Every submission adds the person to Contacts (tag "contact-form")', 'popup-by-supsystic'));
     } elseif ($emailSlug !== '') {
-      $this->move(__('Submissions are saved in CES. The email field is optional, so the form does not add contacts: make it required in CES to build your list', 'ppsgen'));
+      $this->move(__('Submissions are saved in CES. The email field is optional, so the form does not add contacts: make it required in CES to build your list', 'popup-by-supsystic'));
     }
 
     // Settings: messages, emails, subscriptions
@@ -402,7 +402,7 @@ class CfImportConverterPpsgen
     $design = [];
 
     if ($hasCaptcha) {
-      $this->move(__('Spam protection: a captcha field', 'ppsgen'));
+      $this->move(__('Spam protection: a captcha field', 'popup-by-supsystic'));
     }
 
     // Conditional logic
@@ -431,7 +431,7 @@ class CfImportConverterPpsgen
   protected function formName(array $form): string
   {
     $label = trim((string) ($form['label'] ?? ''));
-    return $label !== '' ? $label : sprintf(__('Contact Form #%d', 'ppsgen'), (int) $form['id']);
+    return $label !== '' ? $label : sprintf(__('Contact Form #%d', 'popup-by-supsystic'), (int) $form['id']);
   }
 
   protected function move(string $text): void
@@ -596,17 +596,17 @@ class CfImportConverterPpsgen
       $settings['icon_class'] = (preg_match('/-o$/', $icon) ? 'ppsgen-fa-regular fa-' . preg_replace('/-o$/', '', $icon) : 'ppsgen-fa-solid fa-' . $icon);
       $settings['icon_position'] = 'input_left';
       if (empty($this->env['isPro'])) {
-        $this->skipPro(sprintf(__('The icon of the field "%s": field icons show in CES PRO.', 'ppsgen'), $settings['label'] !== '' ? $settings['label'] : $settings['placeholder']));
+        $this->skipPro(sprintf(__('The icon of the field "%s": field icons show in CES PRO.', 'popup-by-supsystic'), $settings['label'] !== '' ? $settings['label'] : $settings['placeholder']));
       }
     }
     if (in_array($html, ['month', 'week', 'time', 'color', 'url', 'address'], true) && empty($this->env['isPro'])) {
-      $this->skipPro(sprintf(__('The %1$s field "%2$s" is a text field in CES Free (CES PRO has this field type).', 'ppsgen'), $html, $settings['label'] !== '' ? $settings['label'] : $settings['placeholder']));
+      $this->skipPro(sprintf(__('The %1$s field "%2$s" is a text field in CES Free (CES PRO has this field type).', 'popup-by-supsystic'), $html, $settings['label'] !== '' ? $settings['label'] : $settings['placeholder']));
     }
     if ($html === 'wptextarea') {
-      $this->skip(sprintf(__('The WordPress editor field "%s" is a plain text area in CES.', 'ppsgen'), $settings['label'] !== '' ? $settings['label'] : $settings['placeholder']));
+      $this->skip(sprintf(__('The WordPress editor field "%s" is a plain text area in CES.', 'popup-by-supsystic'), $settings['label'] !== '' ? $settings['label'] : $settings['placeholder']));
     }
     if ($html === 'checkboxsubscribe') {
-      $this->skip(__('The subscribe checkbox is an ordinary checkbox in CES: everyone who sends the form is added to Contacts.', 'ppsgen'));
+      $this->skip(__('The subscribe checkbox is an ordinary checkbox in CES: everyone who sends the form is added to Contacts.', 'popup-by-supsystic'));
     }
     if ($html === 'date' && $value !== '') {
       $ts = strtotime($value);
@@ -665,26 +665,26 @@ class CfImportConverterPpsgen
     // After sending
     $msg = trim((string) ($tpl['form_sent_msg'] ?? ''));
     if ($msg === '') {
-      $msg = __('Thank you for contacting us!', 'ppsgen');
+      $msg = __('Thank you for contacting us!', 'popup-by-supsystic');
     }
     $settings['html_success_msg'] = '<p>' . wp_kses_post($msg) . '</p>';
-    $this->move(__('The message shown after sending', 'ppsgen'));
+    $this->move(__('The message shown after sending', 'popup-by-supsystic'));
     $redirect = trim((string) ($tpl['redirect_on_submit'] ?? ''));
     if ($redirect !== '') {
       $settings['redirect_link'] = esc_url_raw($redirect);
-      $this->move(__('The redirect after sending', 'ppsgen'));
+      $this->move(__('The redirect after sending', 'popup-by-supsystic'));
       if (!empty($tpl['redirect_on_submit_new_wnd'])) {
-        $this->skip(__('Opening the redirect page in a new window: CES opens it in the same window.', 'ppsgen'));
+        $this->skip(__('Opening the redirect page in a new window: CES opens it in the same window.', 'popup-by-supsystic'));
       }
     }
     if (isset($tpl['hide_on_submit']) && !$tpl['hide_on_submit']) {
-      $this->skip(__('"Keep the fields after sending": CES shows the message in place of the fields.', 'ppsgen'));
+      $this->skip(__('"Keep the fields after sending": CES shows the message in place of the fields.', 'popup-by-supsystic'));
     }
     if (!empty($tpl['field_error_invalid'])) {
-      $this->skip(__('Your own text for invalid fields: CES shows its standard messages.', 'ppsgen'));
+      $this->skip(__('Your own text for invalid fields: CES shows its standard messages.', 'popup-by-supsystic'));
     }
     if (isset($tpl['save_contacts']) && !$tpl['save_contacts']) {
-      $this->skip(__('"Do not save submissions": CES keeps every submission (you can delete them).', 'ppsgen'));
+      $this->skip(__('"Do not save submissions": CES keeps every submission (you can delete them).', 'popup-by-supsystic'));
     }
 
     // Emails
@@ -698,25 +698,25 @@ class CfImportConverterPpsgen
         $settings['contact_email_confirmation'] = '1';
         $settings['contact_email_confirmation_subject'] = $this->convertText((string) ($tpl['sub_txt_confirm_mail_subject'] ?? ''), $replace, true);
         $settings['html_contact_email_confirmation_text'] = $this->convertText((string) ($tpl['sub_txt_confirm_mail_message'] ?? ''), $replace + ['[confirm_link]' => '[activation_link]']);
-        $this->move(__('Double opt-in: the confirmation email of the subscription', 'ppsgen'));
+        $this->move(__('Double opt-in: the confirmation email of the subscription', 'popup-by-supsystic'));
       }
       if ($dest === 'wp_subscribe' || $dest === '') {
-        $this->skip(__('Subscribers became WordPress users in Contact Form. In CES they are contacts (tag "contact-form"): no user account is created.', 'ppsgen'));
+        $this->skip(__('Subscribers became WordPress users in Contact Form. In CES they are contacts (tag "contact-form"): no user account is created.', 'popup-by-supsystic'));
       } else {
-        $this->skip(sprintf(__('Sending subscribers to %s: CES keeps the list itself (Contacts, tag "contact-form"), so the connection to that service is not moved. Email them from CES Campaigns or export the contacts.', 'ppsgen'), $this->serviceName($dest)));
+        $this->skip(sprintf(__('Sending subscribers to %s: CES keeps the list itself (Contacts, tag "contact-form"), so the connection to that service is not moved. Email them from CES Campaigns or export the contacts.', 'popup-by-supsystic'), $this->serviceName($dest)));
       }
     }
     if (!empty($tpl['enb_reg'])) {
-      $this->skip(__('Registration of WordPress users: CES does this with a Sign up form (Forms › Add › Sign up), the moved form only saves the contact.', 'ppsgen'));
+      $this->skip(__('Registration of WordPress users: CES does this with a Sign up form (Forms › Add › Sign up), the moved form only saves the contact.', 'popup-by-supsystic'));
     }
     if (!empty($tpl['enb_publish'])) {
-      $this->skip(__('Publishing submissions as posts: CES has no such option.', 'ppsgen'));
+      $this->skip(__('Publishing submissions as posts: CES has no such option.', 'popup-by-supsystic'));
     }
     if (!empty($tpl['enb_fb_convert'])) {
-      $this->skip(__('The Facebook conversion: add your pixel event to the page in CES (Custom JS in PRO) or in your theme.', 'ppsgen'));
+      $this->skip(__('The Facebook conversion: add your pixel event to the page in CES (Custom JS in PRO) or in your theme.', 'popup-by-supsystic'));
     }
     if (!empty($params['enableForMembership'])) {
-      $this->skip(__('Membership by Supsystic integration.', 'ppsgen'));
+      $this->skip(__('Membership by Supsystic integration.', 'popup-by-supsystic'));
     }
     return $settings;
   }
@@ -785,7 +785,7 @@ class CfImportConverterPpsgen
         }
       }
       if ($hasPlaceholder) {
-        $this->skip(__('A notification sent to an address taken from the form (for example a chosen department): CES sends the owner email to fixed addresses.', 'ppsgen'));
+        $this->skip(__('A notification sent to an address taken from the form (for example a chosen department): CES sends the owner email to fixed addresses.', 'popup-by-supsystic'));
       }
       if (!empty($s['enb_cc']) && !empty($s['cc'])) {
         foreach (preg_split('/[,;]/', (string) $s['cc']) as $cc) {
@@ -794,7 +794,7 @@ class CfImportConverterPpsgen
             $recipients[] = $cc;
           }
         }
-        $this->skip(__('Cc: the copy addresses get the email as ordinary recipients.', 'ppsgen'));
+        $this->skip(__('Cc: the copy addresses get the email as ordinary recipients.', 'popup-by-supsystic'));
       }
       if (empty($recipients)) {
         continue;
@@ -812,7 +812,7 @@ class CfImportConverterPpsgen
       $from = strtolower(trim((string) ($s['from'] ?? '')));
       $senders = array_map('strtolower', (array) $this->env['senders']);
       if (($from !== '' && !in_array($from, $senders, true)) || trim((string) ($s['reply'] ?? '')) !== '') {
-        $this->skip(__('The From and Reply-To addresses of the notifications: CES sends from the address in Settings › Email sending.', 'ppsgen'));
+        $this->skip(__('The From and Reply-To addresses of the notifications: CES sends from the address in Settings › Email sending.', 'popup-by-supsystic'));
       }
     }
     if (!empty($admin)) {
@@ -820,17 +820,17 @@ class CfImportConverterPpsgen
       $settings['send_admin_email'] = implode(', ', $admin['to']);
       $settings['send_admin_subject'] = $this->convertText((string) ($admin['subject'] ?? ''), $replace, true);
       $settings['html_send_admin_text'] = $this->convertText((string) ($admin['msg'] ?? ''), $replace);
-      $this->move(sprintf(__('The notification email to %s', 'ppsgen'), $settings['send_admin_email']));
+      $this->move(sprintf(__('The notification email to %s', 'popup-by-supsystic'), $settings['send_admin_email']));
     }
     if ($contact !== null) {
       $settings['send_contact'] = '1';
       $settings['send_contact_email_field'] = $contact['slug'];
       $settings['send_contact_subject'] = $this->convertText((string) ($contact['subject'] ?? ''), $replace, true);
       $settings['html_send_contact_text'] = $this->convertText((string) ($contact['msg'] ?? ''), $replace);
-      $this->move(__('The email to the person who sent the form', 'ppsgen'));
+      $this->move(__('The email to the person who sent the form', 'popup-by-supsystic'));
     }
     if ($extraTexts > 0) {
-      $this->skip(sprintf(_n('%d more notification with its own text: CES sends one owner email (now to all the addresses) and one email to the sender.', '%d more notifications with their own texts: CES sends one owner email (now to all the addresses) and one email to the sender.', $extraTexts, 'ppsgen'), $extraTexts));
+      $this->skip(sprintf(_n('%d more notification with its own text: CES sends one owner email (now to all the addresses) and one email to the sender.', '%d more notifications with their own texts: CES sends one owner email (now to all the addresses) and one email to the sender.', $extraTexts, 'popup-by-supsystic'), $extraTexts));
     }
   }
 
@@ -881,10 +881,10 @@ class CfImportConverterPpsgen
             if (count($langs) === 1) {
               $c = ['type' => 'user', 'subType' => 'Language', 'operator' => 'Equal', 'value' => strtolower(substr((string) $langs[0], 0, 2))];
             } else {
-              $lost[] = __('a condition on several visitor languages', 'ppsgen');
+              $lost[] = __('a condition on several visitor languages', 'popup-by-supsystic');
             }
           } else {
-            $lost[] = __('a condition on the visitor\'s country', 'ppsgen');
+            $lost[] = __('a condition on the visitor\'s country', 'popup-by-supsystic');
           }
         }
         if ($c === null) {
@@ -903,7 +903,7 @@ class CfImportConverterPpsgen
         if ($lType === 'field') {
           $op = ['show' => 'Show', 'hide' => 'Hide', 'prefill' => 'Set Value', 'add' => 'Add Value', 'substruct' => 'Subtract Value'][(string) ($l['field_act'] ?? '')] ?? '';
           if ($op === '') {
-            $lost[] = __('adding or subtracting a currency value', 'ppsgen');
+            $lost[] = __('adding or subtracting a currency value', 'popup-by-supsystic');
             continue;
           }
           foreach ((array) ($l['fields'] ?? []) as $name) {
@@ -919,7 +919,7 @@ class CfImportConverterPpsgen
         } elseif ($lType === 'redirect' && !empty($l['redirect_url'])) {
           $acts[] = ['type' => 'redirect', 'value' => esc_url_raw((string) $l['redirect_url']), 'afterSubmit' => !empty($l['redirect_after_submit'])];
         } elseif ($lType === 'sendto') {
-          $lost[] = __('sending the email to another address by a condition', 'ppsgen');
+          $lost[] = __('sending the email to another address by a condition', 'popup-by-supsystic');
         }
       }
       if (!empty($acts)) {
@@ -927,12 +927,12 @@ class CfImportConverterPpsgen
       }
     }
     foreach (array_unique($lost) as $text) {
-      $this->skip(sprintf(__('Conditional logic: %s (CES has no such rule).', 'ppsgen'), $text));
+      $this->skip(sprintf(__('Conditional logic: %s (CES has no such rule).', 'popup-by-supsystic'), $text));
     }
     if (empty($logics) && empty($hidden)) {
       return null;
     }
-    $this->move(sprintf(_n('Conditional logic: %d rule', 'Conditional logic: %d rules', count($logics), 'ppsgen'), count($logics)));
+    $this->move(sprintf(_n('Conditional logic: %d rule', 'Conditional logic: %d rules', count($logics), 'popup-by-supsystic'), count($logics)));
     return ['logic_data' => wp_json_encode($logics, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'hidden_fields' => array_values(array_unique($hidden))];
   }
 

@@ -1,0 +1,361 @@
+/* CES AI: Settings › AI & MCP (light and dark through the CES theme tokens) */
+body.ppsgen-ui .cesAiCard {
+  margin: 0 0 16px;
+}
+
+body.ppsgen-ui .cesAiHead {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+}
+
+body.ppsgen-ui .cesAiHead h3,
+body.ppsgen-ui .cesAiConnsHead h3 {
+  margin: 0 0 4px;
+  color: var(--ces-tx);
+  font-size: 16px;
+}
+
+body.ppsgen-ui .cesAiHead p {
+  margin: 0;
+  color: var(--ces-tx2);
+}
+
+body.ppsgen-ui .cesAiIco {
+  display: inline-grid;
+  place-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--ces-ic);
+  color: var(--ces-pri);
+  font-size: 22px;
+}
+
+body.ppsgen-ui .cesAiSwitch {
+  white-space: nowrap;
+}
+
+body.ppsgen-ui .cesAiSwitch .ppsgenEditorLiveText {
+  font-weight: 700;
+}
+
+body.ppsgen-ui .cesAiNote {
+  margin: 12px 0 0;
+  color: var(--ces-mut);
+}
+
+body.ppsgen-ui .cesAiUrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 8px;
+}
+
+body.ppsgen-ui .cesAiUrlLabel {
+  color: var(--ces-tx2);
+  font-weight: 600;
+}
+
+/* the address stays on one line: it scrolls inside its box, Copy sits next to it */
+body.ppsgen-ui .cesAiUrlCode {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 8px 12px;
+  overflow-x: auto;
+  border: 1px solid var(--ces-cl);
+  border-radius: 10px;
+  background: var(--ces-surf2);
+  color: var(--ces-tx);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+body.ppsgen-ui .cesAiUrl .cesAiCopy {
+  flex: none;
+}
+
+body.ppsgen-ui .cesAiSteps {
+  margin: 8px 0 12px 18px;
+  color: var(--ces-tx2);
+}
+
+body.ppsgen-ui .cesAiSteps li {
+  margin: 4px 0;
+}
+
+body.ppsgen-ui .cesAiCopy .dashicons,
+body.ppsgen-ui .cesAiCheckBtn .dashicons {
+  margin-right: 4px;
+}
+
+body.ppsgen-ui .cesAiCheckList {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+body.ppsgen-ui .cesAiCheckList li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 4px 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--ces-line);
+}
+
+body.ppsgen-ui .cesAiCheckList li::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  margin: 6px 0 0 4px;
+  border-radius: 50%;
+  background: #16a34a;
+}
+
+body.ppsgen-ui .cesAiCheckList li[data-state='warn']::before {
+  background: #d97706;
+}
+
+body.ppsgen-ui .cesAiCheckList li[data-state='bad']::before {
+  background: #dc2626;
+}
+
+body.ppsgen-ui .cesAiCheckList b {
+  color: var(--ces-tx);
+}
+
+body.ppsgen-ui .cesAiCheckList span {
+  grid-column: 2;
+  color: var(--ces-mut);
+  font-size: 12.5px;
+}
+
+body.ppsgen-ui .cesAiConnsHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+body.ppsgen-ui .cesAiTable {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+}
+
+body.ppsgen-ui .cesAiTable th,
+body.ppsgen-ui .cesAiTable td {
+  padding: 9px 8px;
+  border-top: 1px solid var(--ces-line);
+  color: var(--ces-tx2);
+  text-align: left;
+  vertical-align: middle;
+}
+
+body.ppsgen-ui .cesAiTable th {
+  border-top: 0;
+  color: var(--ces-mut);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+body.ppsgen-ui .cesAiHost {
+  display: block;
+  color: var(--ces-mut);
+  font-size: 12px;
+}
+
+body.ppsgen-ui .cesAiActs {
+  text-align: right;
+}
+
+body.ppsgen-ui .cesAiModal {
+  position: fixed;
+  z-index: 100100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(14, 16, 32, 0.55);
+}
+
+body.ppsgen-ui .cesAiModal[hidden] {
+  display: none;
+}
+
+body.ppsgen-ui .cesAiModalBox {
+  width: min(540px, 92vw);
+  padding: 24px 26px 20px;
+  border: 1px solid var(--ces-line);
+  border-radius: 18px;
+  background: var(--ces-surf);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+}
+
+body.ppsgen-ui .cesAiModalBox h3 {
+  margin: 0 0 10px;
+  color: var(--ces-tx);
+  font-size: 18px;
+}
+
+body.ppsgen-ui .cesAiModalBox ul {
+  margin: 0 0 6px 18px;
+  color: var(--ces-tx2);
+  list-style: disc;
+}
+
+body.ppsgen-ui .cesAiModalBox li {
+  margin: 6px 0;
+}
+
+body.ppsgen-ui .cesAiModalActs {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+@media (max-width: 782px) {
+  body.ppsgen-ui .cesAiHead {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  body.ppsgen-ui .cesAiSwitch {
+    grid-column: 1 / -1;
+  }
+
+  /* the label on its own line, then the address (scrolls inside) and Copy side by side */
+  body.ppsgen-ui .cesAiUrl {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 8px;
+  }
+
+  body.ppsgen-ui .cesAiUrlLabel {
+    grid-column: 1 / -1;
+  }
+
+  body.ppsgen-ui .cesAiTable thead {
+    display: none;
+  }
+
+  body.ppsgen-ui .cesAiTable td {
+    display: block;
+    border-top: 0;
+    padding: 2px 0;
+  }
+
+  body.ppsgen-ui .cesAiTable tr {
+    display: block;
+    padding: 10px 0;
+    border-top: 1px solid var(--ces-line);
+  }
+
+  body.ppsgen-ui .cesAiActs {
+    text-align: left;
+  }
+}
+
+/* Who pays for the answers: MCP apps use the person's own plan; the assistant bills the provider API key */
+body.ppsgen-ui .cesAiCost {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(22, 163, 74, 0.28);
+  border-radius: 12px;
+  background: rgba(22, 163, 74, 0.08);
+}
+
+/* AI keys on WordPress older than 7.0: what is missing and the two ways (MCP now, or update WordPress) */
+body.ppsgen-ui .cesAiWpNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 16px 18px;
+  border: 1px solid var(--ces-cl);
+  border-radius: 14px;
+  background: var(--ces-pri-soft);
+}
+
+body.ppsgen-ui .cesAiWpIco {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  color: var(--ces-pri);
+  font-size: 20px;
+}
+
+body.ppsgen-ui .cesAiWpNote p {
+  margin: 0;
+  color: var(--ces-tx);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+body.ppsgen-ui .cesAiWpActs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+body.ppsgen-ui .cesAiWpActs a {
+  display: inline-flex;
+  text-decoration: none;
+}
+
+/* above the shell's dark rule for links in cards (.ppsgen-theme-dark .ppsgenSettingsCard a) */
+body.ppsgen-ui .cesAiWpNote .cesAiWpActs a.ppsgenBtnPrimary {
+  color: var(--ces-prit);
+}
+
+body.ppsgen-ui .cesAiWpNote .cesAiWpActs a.ppsgenBtnSecondary {
+  color: var(--ces-tx2);
+}
+
+body.ppsgen-ui .cesAiCost p {
+  margin: 0;
+  color: var(--ces-tx2);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+body.ppsgen-ui .cesAiCost b {
+  display: block;
+  margin: 0 0 2px;
+  color: var(--ces-tx);
+  font-size: 14px;
+}
+
+body.ppsgen-ui .cesAiCostIco {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  color: #15803d;
+  font-size: 20px;
+}
+
+body.ppsgen-ui .cesAiCostWarn {
+  border-color: rgba(217, 119, 6, 0.32);
+  background: rgba(217, 119, 6, 0.08);
+}
+
+body.ppsgen-ui .cesAiCostWarn .cesAiCostIco {
+  color: #b45309;
+}
+
+body.ppsgen-ui.ppsgen-theme-dark .cesAiCostIco {
+  color: #4ade80;
+}
+
+body.ppsgen-ui.ppsgen-theme-dark .cesAiCostWarn .cesAiCostIco {
+  color: #fbbf24;
+}

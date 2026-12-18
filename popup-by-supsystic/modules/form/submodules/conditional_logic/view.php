@@ -12,7 +12,7 @@ class ConditionalLogicSubmoduleViewPpsgen extends BaseViewPpsgen
     $options = !empty($params['options']) ? $params['options'] : [];
     $this->assign('options', $params);
     $cl_data = $this->getModel()->getFormConditionalLogic($options['obj_id']);
-    $logic_data = !empty($cl_data['logic_data']) ? $this->getModel()->_prepareValueFromStore(stripslashes($cl_data['logic_data']), 'json') : [];
+    $logic_data = !empty($cl_data['logic_data']) ? $this->getModel()->decodeLogicData($cl_data['logic_data']) : [];
     $hidden_fields = !empty($cl_data['hidden_fields']) ? $cl_data['hidden_fields'] : [];
     $this->assign('cl_data', $cl_data);
     $this->assign('logic_data', $logic_data);
@@ -21,7 +21,7 @@ class ConditionalLogicSubmoduleViewPpsgen extends BaseViewPpsgen
     // The real tab replaces the Free promo tab
     unset($tabs['conditional_logic_pro']);
     $tabs['conditional_logic'] = [
-      'title' => __('Conditional Logic', 'ppsgen'),
+      'title' => __('Conditional Logic', 'popup-by-supsystic'),
       'content' => $html,
     ];
     wp_localize_script('ppsgen-backend-form-edit', 'ppsgenFormDataConditionaLogic', [
@@ -38,7 +38,7 @@ class ConditionalLogicSubmoduleViewPpsgen extends BaseViewPpsgen
   {
     $cl_data = $this->getModel()->getFormConditionalLogic($form_id);
     if (!empty($cl_data)) {
-      $logic_data = !empty($cl_data['logic_data']) ? $this->getModel()->_prepareValueFromStore(stripslashes($cl_data['logic_data']), 'json') : [];
+      $logic_data = !empty($cl_data['logic_data']) ? $this->getModel()->decodeLogicData($cl_data['logic_data']) : [];
       $hidden_fields = !empty($cl_data['hidden_fields']) ? $cl_data['hidden_fields'] : [];
       $acceptLang = $this->getFrame()->core('request')->getServerVar('HTTP_ACCEPT_LANGUAGE');
       $userLangs = array_map('trim', explode(',', $acceptLang));
@@ -60,7 +60,7 @@ class ConditionalLogicSubmoduleViewPpsgen extends BaseViewPpsgen
     if (empty($clData)) {
       return '';
     }
-    $logicData = !empty($clData['logic_data']) ? $this->getModel()->_prepareValueFromStore(stripslashes($clData['logic_data']), 'json') : [];
+    $logicData = !empty($clData['logic_data']) ? $this->getModel()->decodeLogicData($clData['logic_data']) : [];
     $acceptLang = (string) $this->getFrame()->core('request')->getServerVar('HTTP_ACCEPT_LANGUAGE');
     $userLangs = array_map('trim', explode(',', $acceptLang));
     $data = [

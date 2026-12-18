@@ -134,13 +134,13 @@ jQuery(document).ready(function () {
     if (data && data.smtp) {
       html += '<div style="margin-top:8px;"><strong>SMTP:</strong> ' + (data.smtp.message || '') + '</div>';
       if (data.smtp.debug) {
-        html += '<div style="margin-top:4px;font-size:11px;line-height:1.5;word-break:break-word;"><strong>SMTP Debug:</strong> ' + data.smtp.debug + '</div>';
+        html += '<div style="margin-top:4px;font-size:11px;line-height:1.5;word-break:break-word;"><strong>' + ppsgenT('SMTP Debug:') + '</strong> ' + data.smtp.debug + '</div>';
       }
     }
     if (data && data.imap) {
       html += '<div style="margin-top:6px;"><strong>IMAP:</strong> ' + (data.imap.message || '') + '</div>';
       if (data.imap.debug) {
-        html += '<div style="margin-top:4px;font-size:11px;line-height:1.5;word-break:break-word;"><strong>IMAP Debug:</strong> ' + data.imap.debug + '</div>';
+        html += '<div style="margin-top:4px;font-size:11px;line-height:1.5;word-break:break-word;"><strong>' + ppsgenT('IMAP Debug:') + '</strong> ' + data.imap.debug + '</div>';
       }
     }
     if (data && data.api) {
@@ -153,6 +153,15 @@ jQuery(document).ready(function () {
       .show();
   }
 
+  // A row counts as shown when its toggle shows it. The rows under the CES 2.3.0 Provider list (cesMailLegacy) are
+  // always hidden by CSS but still carry their values (mail_method), so only the toggle's own display counts there.
+  function rowShown(row) {
+    if (row.hasClass('cesMailLegacy')) {
+      return row[0].style.display !== 'none';
+    }
+    return row.is(':visible');
+  }
+
   function syncHiddenToggleInputs(form) {
     form.find('.ppsgenComponentRow[data-toggle-name]').each(function () {
       var row = jQuery(this);
@@ -160,7 +169,7 @@ jQuery(document).ready(function () {
       if (!inputs.length) {
         return;
       }
-      if (row.is(':visible')) {
+      if (rowShown(row)) {
         inputs.removeAttr('disabled').prop('disabled', false);
       } else {
         inputs.attr('disabled', 'disabled').prop('disabled', true);
@@ -186,7 +195,7 @@ jQuery(document).ready(function () {
     var provider = form.find('[name="' + providerFieldName + '"]').val();
     form.find('.ppsgenComponentRow[data-toggle-name="' + providerFieldName + '"]').each(function () {
       var row = jQuery(this);
-      if (toggleValsInclude(row, provider) && row.is(':visible')) {
+      if (toggleValsInclude(row, provider) && rowShown(row)) {
         row.find(':input').removeAttr('disabled').prop('disabled', false);
       }
     });
@@ -247,7 +256,7 @@ jQuery(document).ready(function () {
     }).fail(function () {
       btn.removeAttr('disabled').prop('disabled', false);
       btn.find('.dashicons').removeClass('dashicons-clock').addClass('dashicons-update-alt');
-      renderMailConfigTestResult({ data: { message: 'Connection check request failed.' } }, false);
+      renderMailConfigTestResult({ data: { message: ppsgenT('Connection check request failed.') } }, false);
     });
     return false;
   });
@@ -360,4 +369,91 @@ jQuery(document).on('change', '.ppsgenSmtpPreset', function () {
   $help.find('.ppsgenSmtpPresetHelpText').text(preset.help || '');
   $help.find('.ppsgenSmtpPresetHelpLink').attr('href', preset.url || '#').toggle(!!preset.url);
   $help.show();
+});
+
+// CES 2.3.0: one Provider list over the stored provider_type, mail_method and SMTP preset. On load it only reads the
+// saved values (nothing is filled in); picking an item sets those fields, and for a mailbox the preset fills in the
+// server details as before. The SMTP / IMAP settings themselves are untouched.
+jQuery(function ($) {
+  const $form = $('#ppsgenDashboardMailConfigForm');
+  const $pick = $form.find('.cesMailPick');
+  if (!$pick.length) return;
+  const $how = $form.find('.cesMailHow');
+  const $help = $form.find('.cesMailPickHelp');
+  const api = $pick.data('api') || {};
+  const $provider = $form.find('[name="data[mail_config][settings][provider_type]"]');
+  const $method = $form.find('[name="data[mail_config][settings][mail_method]"]');
+  const $preset = $form.find('.ppsgenSmtpPreset');
+  const presets = $preset.data('presets') || {};
+  const PRESET = { gmail: 'gmail', microsoft: 'microsoft', zoho: 'zoho', yahoo: 'yahoo', fastmail: 'fastmail', host: 'host', other: '' };
+  const field = (name) => String($form.find('[name="data[mail_config][settings][' + name + ']"]').val() || '');
+
+  // the saved config → the item it is (no change to any field)
+  function detect() {
+    const provider = String($provider.val() || 'custom_smtp_imap');
+    for (const key in api) {
+      if (api[key].provider === provider) return { item: key, how: 'api' };
+    }
+    if (provider !== 'custom_smtp_imap') return { item: provider, how: '' };
+    if (String($method.val() || 'mail') !== 'smtp') return { item: 'web', how: '' };
+    const host = field('smtp_server_name').toLowerCase();
+    let item = 'other';
+    if (/gmail|googlemail|google\.com/.test(host)) item = 'gmail';
+    else if (/office365|outlook|hotmail|live\.com|microsoft/.test(host)) item = 'microsoft';
+    else if (/zoho/.test(host)) item = 'zoho';
+    else if (/yahoo/.test(host)) item = 'yahoo';
+    else if (/fastmail/.test(host)) item = 'fastmail';
+    else if (presets.host && host && host === String(presets.host.smtp || '').toLowerCase()) item = 'host';
+    return { item, how: 'app' };
+  }
+
+  function paint(item, how) {
+    const apiItem = api[item];
+    $how.prop('hidden', !apiItem);
+    if (apiItem) {
+      // the provider's own way, with the PRO chip (no "(PRO)" in the button text)
+      $how.find('.cesMailHowApi').text(String(apiItem.label).replace(/\s*\(PRO\)\s*$/, ''));
+      $how.find('.cesMailHowApi + .cesProChip').remove();
+      if (apiItem.pro) $how.find('.cesMailHowApi').after(' <span class="cesProChip">PRO</span>');
+      $how.find('.cesMailHowBtn').each(function () {
+        const on = $(this).data('how') === (how || 'app');
+        $(this).toggleClass('cesOn', on).attr('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    const p = PRESET[item] !== undefined && how !== 'api' ? presets[PRESET[item]] : null;
+    $help.prop('hidden', !(p && p.help));
+    if (p && p.help) {
+      $help.find('.cesMailPickHelpText').text(p.help);
+      $help.find('.cesMailPickHelpLink').attr('href', p.url || '#').toggle(!!p.url);
+    }
+  }
+
+  // the item the user picked → the stored fields (a mailbox preset fills the server details)
+  function apply(item, how) {
+    const apiItem = api[item];
+    if (apiItem && how === 'api') {
+      $provider.val(apiItem.provider).trigger('change');
+    } else if (item === 'web') {
+      $provider.val('custom_smtp_imap').trigger('change');
+      $method.val('mail').trigger('change');
+    } else if (PRESET[item] !== undefined) {
+      $provider.val('custom_smtp_imap').trigger('change');
+      $method.val('smtp').trigger('change');
+      if (PRESET[item]) $preset.val(PRESET[item]).trigger('change');
+    } else {
+      $provider.val(item).trigger('change');
+    }
+    paint(item, how);
+  }
+
+  const start = detect();
+  $pick.val(start.item);
+  paint(start.item, start.how);
+
+  $pick.on('change', function () {
+    apply(String($pick.val()), 'app');
+  });
+  $how.on('click', '.cesMailHowBtn', function () {
+    apply(String($pick.val()), String($(this).data('how')));
+  });
 });

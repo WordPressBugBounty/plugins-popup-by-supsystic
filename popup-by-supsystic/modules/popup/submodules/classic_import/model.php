@@ -99,11 +99,11 @@ class ClassicImportSubmoduleModelPpsgen extends BaseModelPpsgen
   protected function typeLabel(int $type): string
   {
     $labels = [
-      1 => __('Common', 'ppsgen'), 2 => __('Facebook Like', 'ppsgen'), 3 => __('Video', 'ppsgen'), 4 => __('iFrame', 'ppsgen'),
-      5 => __('Simple HTML', 'ppsgen'), 6 => __('PDF', 'ppsgen'), 7 => __('Age Verification', 'ppsgen'), 8 => __('Full Screen', 'ppsgen'),
-      9 => __('Login / Registration', 'ppsgen'), 10 => __('Notification Bar', 'ppsgen'), 11 => __('Christmas', 'ppsgen'),
+      1 => __('Common', 'popup-by-supsystic'), 2 => __('Facebook Like', 'popup-by-supsystic'), 3 => __('Video', 'popup-by-supsystic'), 4 => __('iFrame', 'popup-by-supsystic'),
+      5 => __('Simple HTML', 'popup-by-supsystic'), 6 => __('PDF', 'popup-by-supsystic'), 7 => __('Age Verification', 'popup-by-supsystic'), 8 => __('Full Screen', 'popup-by-supsystic'),
+      9 => __('Login / Registration', 'popup-by-supsystic'), 10 => __('Notification Bar', 'popup-by-supsystic'), 11 => __('Christmas', 'popup-by-supsystic'),
     ];
-    return $labels[$type] ?? __('Popup', 'ppsgen');
+    return $labels[$type] ?? __('Popup', 'popup-by-supsystic');
   }
 
   protected function subscribersCount(int $id): int
@@ -204,16 +204,15 @@ class ClassicImportSubmoduleModelPpsgen extends BaseModelPpsgen
     if (!empty($uploads['error'])) {
       return $url;
     }
-    $source = WP_PLUGIN_DIR . '/popup-by-supsystic/' . $path;
-    // Popups made with Classic 1.13.x keep URLs of its own files, which live under legacy/ since CES 2.0
-    if (!is_file($source) && is_file(WP_PLUGIN_DIR . '/popup-by-supsystic/legacy/' . $path)) {
-      $path = 'legacy/' . $path;
-      $source = WP_PLUGIN_DIR . '/popup-by-supsystic/' . $path;
-    }
-    if (!is_file($source)) {
+    // Popups made with Classic 1.13.x keep URLs of its own files: since CES 2.3.0 their copies live in
+    // public/assets/classic/
+    require_once __DIR__ . '/converter.php';
+    $source = ClassicImportConverterPpsgen::pluginFile($path);
+    if ($source === '') {
       return $url;
     }
-    // The Media Library first: the copy keeps working when the plugin's legacy/ folder goes away
+    $path = ltrim(substr($source, strlen(WP_PLUGIN_DIR . '/popup-by-supsystic/')), '/');
+    // The Media Library first: the copy keeps working whatever the plugin ships later
     $media = $this->mediaAsset($source);
     if ($media !== '') {
       return $media;
@@ -251,7 +250,7 @@ class ClassicImportSubmoduleModelPpsgen extends BaseModelPpsgen
       require_once ABSPATH . 'wp-admin/includes/image.php';
       $tmp = wp_tempnam(basename($source));
       if ($tmp && @copy($source, $tmp)) {
-        $id = media_handle_sideload(['name' => basename($source), 'tmp_name' => $tmp], 0, sprintf(__('Classic popup image: %s', 'ppsgen'), pathinfo($source, PATHINFO_FILENAME)));
+        $id = media_handle_sideload(['name' => basename($source), 'tmp_name' => $tmp], 0, sprintf(__('Classic popup image: %s', 'popup-by-supsystic'), pathinfo($source, PATHINFO_FILENAME)));
         if (is_wp_error($id)) {
           @unlink($tmp);
         } else {
@@ -375,7 +374,7 @@ class ClassicImportSubmoduleModelPpsgen extends BaseModelPpsgen
     if (!$template) {
       return ['cesId' => 0];
     }
-    $name = $converted['name'] !== '' ? $converted['name'] : sprintf(__('Classic popup #%d', 'ppsgen'), (int) $classic['id']);
+    $name = $converted['name'] !== '' ? $converted['name'] : sprintf(__('Classic popup #%d', 'popup-by-supsystic'), (int) $classic['id']);
     $created = $template->getModel()->installTemplate($converted['package'], $name);
     $cesId = is_array($created) ? (int) ($created['popup_id'] ?? 0) : 0;
     if (!$cesId) {
@@ -384,7 +383,7 @@ class ClassicImportSubmoduleModelPpsgen extends BaseModelPpsgen
     // Starts switched off: the Classic popup keeps showing until "Use the CES copy" (no popup shows twice)
     $wpdb->update("{$wpdb->prefix}ppsgen_popups", ['active' => 0], ['id' => $cesId]);
     if (!empty($created['form_id'])) {
-      $wpdb->update("{$wpdb->prefix}ppsgen_forms", ['name' => $name . ' — ' . __('form', 'ppsgen')], ['id' => (int) $created['form_id']]);
+      $wpdb->update("{$wpdb->prefix}ppsgen_forms", ['name' => $name . ' — ' . __('form', 'popup-by-supsystic')], ['id' => (int) $created['form_id']]);
     }
     // View totals of the Classic popup
     $popupModel = $this->getFrame()->getModule('popup')->getModel();
@@ -393,10 +392,10 @@ class ClassicImportSubmoduleModelPpsgen extends BaseModelPpsgen
         $popupModel->updateOption($option, 'stats', $value, $cesId, 'popup', 'json');
       }
     }
-    $converted['moved'][] = __('View statistics (totals)', 'ppsgen');
+    $converted['moved'][] = __('View statistics (totals)', 'popup-by-supsystic');
     $contacts = $withSubscribers ? $this->importSubscribers((int) $classic['id']) : ['created' => 0, 'linked' => 0, 'limit' => false];
     if ($contacts['created'] || $contacts['linked']) {
-      $converted['moved'][] = sprintf(__('Subscribers → CES contacts (tag "%s")', 'ppsgen'), self::TAG);
+      $converted['moved'][] = sprintf(__('Subscribers → CES contacts (tag "%s")', 'popup-by-supsystic'), self::TAG);
     }
     return ['cesId' => $cesId, 'formId' => (int) ($created['form_id'] ?? 0), 'moved' => $converted['moved'], 'skipped' => $converted['skipped'], 'pro' => $converted['pro'] ?? [], 'contacts' => $contacts, 'cesEditUrl' => admin_url('admin.php?page=ppsgen&tab=popup_edit&id=' . $cesId)];
   }

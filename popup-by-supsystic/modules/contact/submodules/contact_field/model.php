@@ -43,7 +43,8 @@ class ContactFieldSubmoduleModelPpsgen extends BaseModelPpsgen
           'only_form' => 0,
           'is_default' => 0,
           'settings' => $this->getDefaultFieldSettings('agreement'),
-          'options' => '[{"key_927319622":{"value":"user_agreement","label":"' . __('Agree to all the terms described in the User Agreement.', 'ppsgen') . '","checked":"0","disabled":"0"}}]',
+          // CES 2.3.0: one "key => option" map (older installs wrapped it in a list; ppsgen_field_options reads both)
+          'options' => (string) wp_json_encode(['key_927319622' => ['value' => 'user_agreement', 'label' => __('Agree to all the terms described in the User Agreement.', 'popup-by-supsystic'), 'checked' => '0', 'disabled' => '0']], JSON_UNESCAPED_UNICODE),
         ],
         ['slug' => 'user_login', 'label' => 'User Login', 'field_type' => 'text', 'is_default' => 1, 'settings' => $this->getDefaultFieldSettings('user_login'), 'only_form' => 1],
         ['slug' => 'password', 'label' => 'Password', 'field_type' => 'password', 'is_default' => 1, 'settings' => $this->getDefaultFieldSettings('password'), 'only_form' => 1],
@@ -123,7 +124,7 @@ class ContactFieldSubmoduleModelPpsgen extends BaseModelPpsgen
         $settings = $this->_prepareValueFromStore($res['settings']);
         $settings['label'] = !empty($res['label']) ? $res['label'] : '';
         if (!empty($res['options'])) {
-          $settings['options'] = $this->_prepareValueFromStore($res['options']);
+          $settings['options'] = ppsgen_field_options($this->_prepareValueFromStore($res['options']));
         }
         return $settings;
       }
@@ -303,7 +304,7 @@ class ContactFieldSubmoduleModelPpsgen extends BaseModelPpsgen
       $fieldType = !empty($contactFieldData['field_type']) ? (string) $contactFieldData['field_type'] : '';
       if ($this->isWooObjectFieldType($fieldType) && !$this->isWooCommerceActive()) {
         $this->setStatus('error');
-        $this->setMessage(esc_html__('WooCommerce must be active to use this field type.', 'ppsgen'));
+        $this->setMessage(esc_html__('WooCommerce must be active to use this field type.', 'popup-by-supsystic'));
         return false;
       }
       if (!empty($contactFieldData['options'])) {
@@ -327,7 +328,7 @@ class ContactFieldSubmoduleModelPpsgen extends BaseModelPpsgen
             ->getModel()
             ->changeFormFieldData($obj_id, ['type' => $contactFieldData['field_type'], 'slug' => $contactFieldData['slug']]);
           $this->setStatus('success');
-          $this->setMessage(esc_html__('Contact Field is updated.', 'ppsgen'));
+          $this->setMessage(esc_html__('Contact Field is updated.', 'popup-by-supsystic'));
           return $res;
         }
       } else {
@@ -335,12 +336,12 @@ class ContactFieldSubmoduleModelPpsgen extends BaseModelPpsgen
           $res = $wpdb->insert("{$wpdb->prefix}ppsgen_contact_fields", $contactFieldData);
           if (!empty($res)) {
             $this->setStatus('success');
-            $this->setMessage(esc_html__('Contact Field is added.', 'ppsgen'));
+            $this->setMessage(esc_html__('Contact Field is added.', 'popup-by-supsystic'));
             return $wpdb->insert_id;
           }
         } else {
           $this->setStatus('error');
-          $this->setMessage(esc_html__('Error! Contact Field Slug is duplicated.', 'ppsgen'));
+          $this->setMessage(esc_html__('Error! Contact Field Slug is duplicated.', 'popup-by-supsystic'));
           return false;
         }
       }
@@ -400,7 +401,7 @@ class ContactFieldSubmoduleModelPpsgen extends BaseModelPpsgen
   {
     return [
       'post' => [
-        'label' => __('Posts List', 'ppsgen'),
+        'label' => __('Posts List', 'popup-by-supsystic'),
         'source' => 'post_type',
         'post_type' => 'post',
         'hierarchical' => false,
@@ -409,49 +410,49 @@ class ContactFieldSubmoduleModelPpsgen extends BaseModelPpsgen
         'source_parent_mode' => 'taxonomy_root',
       ],
       'pages' => [
-        'label' => __('Pages List', 'ppsgen'),
+        'label' => __('Pages List', 'popup-by-supsystic'),
         'source' => 'post_type',
         'post_type' => 'page',
         'hierarchical' => true,
         'requires_woo' => false,
       ],
       'categories' => [
-        'label' => __('Categories List', 'ppsgen'),
+        'label' => __('Categories List', 'popup-by-supsystic'),
         'source' => 'taxonomy',
         'taxonomy' => 'category',
         'hierarchical' => true,
         'requires_woo' => false,
       ],
       'tags' => [
-        'label' => __('Tags List', 'ppsgen'),
+        'label' => __('Tags List', 'popup-by-supsystic'),
         'source' => 'taxonomy',
         'taxonomy' => 'post_tag',
         'hierarchical' => false,
         'requires_woo' => false,
       ],
       'woocategories' => [
-        'label' => __('Woo Categories', 'ppsgen'),
+        'label' => __('Woo Categories', 'popup-by-supsystic'),
         'source' => 'taxonomy',
         'taxonomy' => 'product_cat',
         'hierarchical' => true,
         'requires_woo' => true,
       ],
       'wootags' => [
-        'label' => __('Woo Tags', 'ppsgen'),
+        'label' => __('Woo Tags', 'popup-by-supsystic'),
         'source' => 'taxonomy',
         'taxonomy' => 'product_tag',
         'hierarchical' => false,
         'requires_woo' => true,
       ],
       'wooattributes' => [
-        'label' => __('Woo Attributes', 'ppsgen'),
+        'label' => __('Woo Attributes', 'popup-by-supsystic'),
         'source' => 'woo_attributes',
         'hierarchical' => true,
         'requires_woo' => true,
         'source_parent_mode' => 'woo_attribute_root',
       ],
       'wooproducts' => [
-        'label' => __('Woo Products', 'ppsgen'),
+        'label' => __('Woo Products', 'popup-by-supsystic'),
         'source' => 'post_type',
         'post_type' => 'product',
         'hierarchical' => false,
@@ -562,10 +563,10 @@ class ContactFieldSubmoduleModelPpsgen extends BaseModelPpsgen
       return [];
     }
     if (!empty($config['source_parent_mode']) && $config['source_parent_mode'] === 'taxonomy_root') {
-      return ['' => __('All Parent Categories', 'ppsgen')] + $this->getRootTermOptions((string) ($config['source_parent_taxonomy'] ?? ''), $settings);
+      return ['' => __('All Parent Categories', 'popup-by-supsystic')] + $this->getRootTermOptions((string) ($config['source_parent_taxonomy'] ?? ''), $settings);
     }
     if (!empty($config['source_parent_mode']) && $config['source_parent_mode'] === 'woo_attribute_root') {
-      return ['' => __('All Attributes', 'ppsgen')] + $this->getWooAttributeTaxonomyOptions();
+      return ['' => __('All Attributes', 'popup-by-supsystic')] + $this->getWooAttributeTaxonomyOptions();
     }
     return [];
   }
@@ -992,27 +993,29 @@ class ContactFieldSubmoduleModelPpsgen extends BaseModelPpsgen
     $namePattern = substr((string) wp_json_encode(ppsgen_name_pattern_stored()), 1, -1);
     $settings['first_name'] =
       '{"required":"0","placeholder":"' .
-      __('First name', 'ppsgen') .
+      __('First name', 'popup-by-supsystic') .
       '","show_tooltip":"1","title":"' .
-      __('Enter your first name', 'ppsgen') .
+      __('Enter your first name', 'popup-by-supsystic') .
       '","min_length":"0","max_length":"255","pattern":"' .
       $namePattern .
       '","autocomplete":"1"}';
     $settings['last_name'] =
       '{"required":"0","placeholder":"' .
-      __('Last name', 'ppsgen') .
+      __('Last name', 'popup-by-supsystic') .
       '","show_tooltip":"1","title":"' .
-      __('Enter your last name', 'ppsgen') .
+      __('Enter your last name', 'popup-by-supsystic') .
       '","min_length":"0","max_length":"255","pattern":"' .
       $namePattern .
       '","autocomplete":"1"}';
-    $settings['email'] = '{"required":"1","placeholder":"' . __('Email', 'ppsgen') . '","show_tooltip":"1","title":"' . __('Enter your email', 'ppsgen') . '","min_length":"0","max_length":"255","pattern":"' . $namePattern . '","autocomplete":"1"}';
-    $settings['phone'] = '{"required":"0","placeholder":"' . __('Phone number', 'ppsgen') . '","show_tooltip":"1","title":"' . __('Enter your phone number', 'ppsgen') . '","min_length":"0","max_length":"255","mask":"+42(099)999-99-99","autocomplete":"1"}';
+    $settings['email'] = '{"required":"1","placeholder":"' . __('Email', 'popup-by-supsystic') . '","show_tooltip":"1","title":"' . __('Enter your email', 'popup-by-supsystic') . '","min_length":"0","max_length":"255","pattern":"' . $namePattern . '","autocomplete":"1"}';
+    // CES 2.3.0: no country mask for new installs (any international number: digits, +, spaces, dashes, brackets);
+    // a site's existing phone field keeps its mask
+    $settings['phone'] = '{"required":"0","placeholder":"' . __('Phone number', 'popup-by-supsystic') . '","show_tooltip":"1","title":"' . __('Enter your phone number', 'popup-by-supsystic') . '","min_length":"0","max_length":"40","mask":"","pattern":"^\\\\+?[0-9 \\\\(\\\\)\\\\-.]{5,30}$","autocomplete":"1"}';
     $settings['additional_info'] =
-      '{"required":"0","placeholder":"' . __('Additional info', 'ppsgen') . '","show_tooltip":"1","title":"' . __('You can enter here additional info', 'ppsgen') . '","min_length":"0","max_length":"255","max_length_textarea":"9999999"}';
-    $settings['agreement'] = '{"required":"0","placeholder":"","show_tooltip":"0","title":"' . __('User Agreement', 'ppsgen') . '"}';
-    $settings['user_login'] = '{"required":"0","placeholder":"' . __('User Login', 'ppsgen') . '","show_tooltip":"1","title":"' . __('Enter your User Login name from 1 to 255 symbols', 'ppsgen') . '","min_length":"0","max_length":"255"}';
-    $settings['password'] = '{"required":"0","placeholder":"' . __('Password', 'ppsgen') . '","show_tooltip":"1","title":"' . __('Enter your User Password from 1 to 255 symbols', 'ppsgen') . '","min_length":"0","max_length":"255"}';
+      '{"required":"0","placeholder":"' . __('Additional info', 'popup-by-supsystic') . '","show_tooltip":"1","title":"' . __('You can enter here additional info', 'popup-by-supsystic') . '","min_length":"0","max_length":"255","max_length_textarea":"9999999"}';
+    $settings['agreement'] = '{"required":"0","placeholder":"","show_tooltip":"0","title":"' . __('User Agreement', 'popup-by-supsystic') . '"}';
+    $settings['user_login'] = '{"required":"0","placeholder":"' . __('User Login', 'popup-by-supsystic') . '","show_tooltip":"1","title":"' . __('Enter your User Login name from 1 to 255 symbols', 'popup-by-supsystic') . '","min_length":"0","max_length":"255"}';
+    $settings['password'] = '{"required":"0","placeholder":"' . __('Password', 'popup-by-supsystic') . '","show_tooltip":"1","title":"' . __('Enter your User Password from 1 to 255 symbols', 'popup-by-supsystic') . '","min_length":"0","max_length":"255"}';
     return !empty($settings[$field_slug]) ? $settings[$field_slug] : '';
   }
 }

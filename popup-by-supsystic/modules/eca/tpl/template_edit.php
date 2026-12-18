@@ -12,15 +12,15 @@ $component->setNamePrefix($prefix);
   <h2 class="ppsgenModulePageTitle">
     <?php if ($objId) { ?>
     <span class="dashicons dashicons-admin-appearance"></span>
-    <?php esc_html_e('Email templates', 'ppsgen'); ?> /
-    <span class="ppsgenModulePageTitleName"><?php echo esc_html(!empty($options['name']) ? $options['name'] : __('Untitled', 'ppsgen')); ?></span>
+    <?php esc_html_e('Email templates', 'popup-by-supsystic'); ?> /
+    <span class="ppsgenModulePageTitleName"><?php echo esc_html(!empty($options['name']) ? $options['name'] : __('Untitled', 'popup-by-supsystic')); ?></span>
     <?php } else { ?>
-    <span class="dashicons dashicons-admin-appearance"></span> <?php esc_html_e('Add New Template', 'ppsgen'); ?>
+    <span class="dashicons dashicons-admin-appearance"></span> <?php esc_html_e('Add New Template', 'popup-by-supsystic'); ?>
     <?php } ?>
   </h2>
   <div>
-    <button class="ppsgenSaveBtn ppsgenLoadTemplatePreview"><span class="dashicons dashicons-visibility"></span><?php esc_html_e('Full preview', 'ppsgen'); ?></button>
-    <button class="ppsgenSaveBtn ppsgenObjEditSaveBtn"><span class="dashicons dashicons-yes-alt"></span><?php esc_html_e('Save', 'ppsgen'); ?></button>
+    <button class="ppsgenSaveBtn ppsgenLoadTemplatePreview"><span class="dashicons dashicons-visibility"></span><?php esc_html_e('Full preview', 'popup-by-supsystic'); ?></button>
+    <button class="ppsgenSaveBtn ppsgenObjEditSaveBtn"><span class="dashicons dashicons-yes-alt"></span><?php esc_html_e('Save', 'popup-by-supsystic'); ?></button>
   </div>
 </div>
 <form method="POST" id="ppsgenEditObjFormTemplate">
@@ -62,7 +62,7 @@ $component->setNamePrefix($prefix);
 <div id="ppsgenPreviewPopup">
   <div class="ppsgen-popup-inner">
     <div class="ppsgen-popup-header">
-      <strong><span class="dashicons dashicons-visibility"></span> <?php esc_html_e('Preview', 'ppsgen'); ?></strong>
+      <strong><span class="dashicons dashicons-visibility"></span> <?php esc_html_e('Preview', 'popup-by-supsystic'); ?></strong>
       <button id="ppsgenPreviewClose">✕</button>
     </div>
     <iframe id="ppsgenPreviewFrame"></iframe>

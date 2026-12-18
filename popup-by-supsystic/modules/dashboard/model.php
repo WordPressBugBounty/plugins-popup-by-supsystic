@@ -128,12 +128,12 @@ class DashboardModelPpsgen extends BaseModelPpsgen
   public function getMailConfigAutoBounceIntervalOptions(): array
   {
     return [
-      1 => __('Every minute', 'ppsgen'),
-      5 => __('Every 5 minutes', 'ppsgen'),
-      10 => __('Every 10 minutes', 'ppsgen'),
-      15 => __('Every 15 minutes', 'ppsgen'),
-      30 => __('Every 30 minutes', 'ppsgen'),
-      60 => __('Every hour', 'ppsgen'),
+      1 => __('Every minute', 'popup-by-supsystic'),
+      5 => __('Every 5 minutes', 'popup-by-supsystic'),
+      10 => __('Every 10 minutes', 'popup-by-supsystic'),
+      15 => __('Every 15 minutes', 'popup-by-supsystic'),
+      30 => __('Every 30 minutes', 'popup-by-supsystic'),
+      60 => __('Every hour', 'popup-by-supsystic'),
     ];
   }
 
@@ -141,18 +141,18 @@ class DashboardModelPpsgen extends BaseModelPpsgen
   {
     $this->getFrame()->core('helper')->bootProMailProviders();
     $options = [
-      'custom_smtp_imap' => __('Custom SMTP / IMAP', 'ppsgen'),
-      'google_workspace' => __('Google Workspace (PRO)', 'ppsgen'),
-      'zoho_mail' => __('Zoho Mail (PRO)', 'ppsgen'),
-      'fastmail' => __('Fastmail (PRO)', 'ppsgen'),
-      'sendgrid' => __('SendGrid (PRO)', 'ppsgen'),
-      'mailgun' => __('Mailgun (PRO)', 'ppsgen'),
-      'brevo' => __('Brevo (PRO)', 'ppsgen'),
-      'postmark' => __('Postmark (PRO)', 'ppsgen'),
-      'smtp2go' => __('SMTP2GO (PRO)', 'ppsgen'),
-      'resend' => __('Resend (PRO)', 'ppsgen'),
-      'amazon_ses' => __('Amazon SES (PRO)', 'ppsgen'),
-      'microsoft_365' => __('Microsoft 365 (PRO)', 'ppsgen'),
+      'custom_smtp_imap' => __('Custom SMTP / IMAP', 'popup-by-supsystic'),
+      'google_workspace' => __('Google Workspace (PRO)', 'popup-by-supsystic'),
+      'zoho_mail' => __('Zoho Mail (PRO)', 'popup-by-supsystic'),
+      'fastmail' => __('Fastmail (PRO)', 'popup-by-supsystic'),
+      'sendgrid' => __('SendGrid (PRO)', 'popup-by-supsystic'),
+      'mailgun' => __('Mailgun (PRO)', 'popup-by-supsystic'),
+      'brevo' => __('Brevo (PRO)', 'popup-by-supsystic'),
+      'postmark' => __('Postmark (PRO)', 'popup-by-supsystic'),
+      'smtp2go' => __('SMTP2GO (PRO)', 'popup-by-supsystic'),
+      'resend' => __('Resend (PRO)', 'popup-by-supsystic'),
+      'amazon_ses' => __('Amazon SES (PRO)', 'popup-by-supsystic'),
+      'microsoft_365' => __('Microsoft 365 (PRO)', 'popup-by-supsystic'),
     ];
     return $this->getFrame()->core('eventDispatcher')->applyFilters('dashboard.mail_config.provider_options', $options);
   }
@@ -201,7 +201,7 @@ class DashboardModelPpsgen extends BaseModelPpsgen
     }
     $now = current_time('mysql');
     $wpdb->insert($table, [
-      'name' => __('Primary Mail Config', 'ppsgen'),
+      'name' => __('Primary Mail Config', 'popup-by-supsystic'),
       'settings' => $this->_prepareValueToStore($legacy, 'json'),
       'created_at' => $now,
       'updated_at' => $now,
@@ -263,7 +263,7 @@ class DashboardModelPpsgen extends BaseModelPpsgen
     foreach ($this->getMailConfigs() as $row) {
       $label = (string) ($row['name'] ?? ('#' . (int) ($row['id'] ?? 0)));
       if (!empty($row['is_default'])) {
-        $label .= ' (' . __('Default', 'ppsgen') . ')';
+        $label .= ' (' . __('Default', 'popup-by-supsystic') . ')';
       }
       $options[(int) $row['id']] = $label;
     }
@@ -402,7 +402,7 @@ class DashboardModelPpsgen extends BaseModelPpsgen
     $settings = is_array($normalized['settings'] ?? null) ? $normalized['settings'] : [];
     if ($name === '') {
       $this->setStatus('error');
-      $this->setMessage(__('Config name is required.', 'ppsgen'));
+      $this->setMessage(__('Config name is required.', 'popup-by-supsystic'));
       return 0;
     }
     $isDefault = !empty($normalized['is_default']);
@@ -414,14 +414,14 @@ class DashboardModelPpsgen extends BaseModelPpsgen
       $res = $wpdb->update($this->getMailConfigTable(), $row, ['id' => $configId]);
       if ($res === false) {
         $this->setStatus('error');
-        $this->setMessage(__('Mail config was not updated.', 'ppsgen'));
+        $this->setMessage(__('Mail config was not updated.', 'popup-by-supsystic'));
         return 0;
       }
     } else {
       $res = $wpdb->insert($this->getMailConfigTable(), $row);
       if (empty($res)) {
         $this->setStatus('error');
-        $this->setMessage(__('Mail config was not created.', 'ppsgen'));
+        $this->setMessage(__('Mail config was not created.', 'popup-by-supsystic'));
         return 0;
       }
       $configId = (int) $wpdb->insert_id;
@@ -430,7 +430,7 @@ class DashboardModelPpsgen extends BaseModelPpsgen
       $this->updateOption('default_mail_config_id', 'options', $configId, 0, 'dashboard', 'json');
     }
     $this->setStatus('success');
-    $this->setMessage(__('Mail config is saved.', 'ppsgen'));
+    $this->setMessage(__('Mail config is saved.', 'popup-by-supsystic'));
     return $configId;
   }
 
@@ -449,20 +449,20 @@ class DashboardModelPpsgen extends BaseModelPpsgen
       return [
         'status' => 'error',
         'message' => sprintf(
-          __('%s integration is available in the PRO version. Save this config as a placeholder here, then complete provider connection in PRO.', 'ppsgen'),
+          __('%s integration is available in the PRO version. Save this config as a placeholder here, then complete provider connection in PRO.', 'popup-by-supsystic'),
           $providerLabel
         ),
-        'smtp' => ['status' => 'info', 'message' => __('Provider-specific sending is handled in PRO.', 'ppsgen')],
-        'imap' => ['status' => 'info', 'message' => in_array($providerType, ['google_workspace', 'microsoft_365', 'zoho_mail', 'fastmail'], true) ? __('Mailbox reading and thread sync are handled in PRO.', 'ppsgen') : __('This provider is send-only in PRO.', 'ppsgen')],
+        'smtp' => ['status' => 'info', 'message' => __('Provider-specific sending is handled in PRO.', 'popup-by-supsystic')],
+        'imap' => ['status' => 'info', 'message' => in_array($providerType, ['google_workspace', 'microsoft_365', 'zoho_mail', 'fastmail'], true) ? __('Mailbox reading and thread sync are handled in PRO.', 'popup-by-supsystic') : __('This provider is send-only in PRO.', 'popup-by-supsystic')],
       ];
     }
     $mailMethod = (string) ($settings['mail_method'] ?? 'mail');
     if ($mailMethod !== 'smtp') {
       return [
         'status' => 'success',
-        'message' => __('PHP mail() is selected. SMTP / IMAP connection test is not required for this config.', 'ppsgen'),
-        'smtp' => ['status' => 'info', 'message' => __('SMTP is disabled for this config.', 'ppsgen')],
-        'imap' => ['status' => 'info', 'message' => __('IMAP is disabled for this config.', 'ppsgen')],
+        'message' => __('PHP mail() is selected. SMTP / IMAP connection test is not required for this config.', 'popup-by-supsystic'),
+        'smtp' => ['status' => 'info', 'message' => __('SMTP is disabled for this config.', 'popup-by-supsystic')],
+        'imap' => ['status' => 'info', 'message' => __('IMAP is disabled for this config.', 'popup-by-supsystic')],
       ];
     }
     $smtpResult = $this->testSmtpConnection($settings);
@@ -471,8 +471,8 @@ class DashboardModelPpsgen extends BaseModelPpsgen
     return [
       'status' => $isSuccess ? 'success' : 'error',
       'message' => $isSuccess
-        ? __('SMTP and IMAP connections are working correctly.', 'ppsgen')
-        : __('Connection check finished with errors. See details below.', 'ppsgen'),
+        ? __('SMTP and IMAP connections are working correctly.', 'popup-by-supsystic')
+        : __('Connection check finished with errors. See details below.', 'popup-by-supsystic'),
       'smtp' => $smtpResult,
       'imap' => $imapResult,
     ];
@@ -493,7 +493,7 @@ class DashboardModelPpsgen extends BaseModelPpsgen
       }
     }
     if (!class_exists('\PHPMailer\PHPMailer\PHPMailer')) {
-      return ['status' => 'error', 'message' => __('PHPMailer is not available.', 'ppsgen')];
+      return ['status' => 'error', 'message' => __('PHPMailer is not available.', 'popup-by-supsystic')];
     }
     $host = (string) ($settings['smtp_server_name'] ?? '');
     $user = (string) ($settings['smtp_login'] ?? '');
@@ -515,7 +515,7 @@ class DashboardModelPpsgen extends BaseModelPpsgen
     if ($host === '' || $user === '' || $pass === '' || $port <= 0) {
       return [
         'status' => 'error',
-        'message' => __('SMTP settings are incomplete.', 'ppsgen'),
+        'message' => __('SMTP settings are incomplete.', 'popup-by-supsystic'),
         'debug' => $debugConfig,
       ];
     }
@@ -543,13 +543,13 @@ class DashboardModelPpsgen extends BaseModelPpsgen
         $phpmailer->smtpClose();
         return [
           'status' => 'success',
-          'message' => sprintf(__('SMTP connected successfully to %1$s:%2$d.', 'ppsgen'), $host, $port),
+          'message' => sprintf(__('SMTP connected successfully to %1$s:%2$d.', 'popup-by-supsystic'), $host, $port),
           'debug' => $this->appendMailConfigDebugTranscript($debugConfig, $debugLines),
         ];
       }
       $smtpError = method_exists($phpmailer->getSMTPInstance(), 'getError') ? $phpmailer->getSMTPInstance()->getError() : [];
       $errorCode = !empty($smtpError['smtp_code']) ? ' #' . $smtpError['smtp_code'] : '';
-      $errorMessage = !empty($phpmailer->ErrorInfo) ? $phpmailer->ErrorInfo : __('SMTP connection failed.', 'ppsgen');
+      $errorMessage = !empty($phpmailer->ErrorInfo) ? $phpmailer->ErrorInfo : __('SMTP connection failed.', 'popup-by-supsystic');
       return [
         'status' => 'error',
         'message' => $errorMessage . $errorCode,
@@ -568,7 +568,7 @@ class DashboardModelPpsgen extends BaseModelPpsgen
   protected function testImapConnection(array $settings): array
   {
     if (!function_exists('imap_open')) {
-      return ['status' => 'error', 'message' => __('IMAP extension is not available on this server.', 'ppsgen')];
+      return ['status' => 'error', 'message' => __('IMAP extension is not available on this server.', 'popup-by-supsystic')];
     }
     $host = (string) ($settings['imap_server_name'] ?? '');
     $user = (string) ($settings['smtp_login'] ?? '');
@@ -588,7 +588,7 @@ class DashboardModelPpsgen extends BaseModelPpsgen
     if ($host === '' || $user === '' || $pass === '' || $port <= 0) {
       return [
         'status' => 'error',
-        'message' => __('IMAP settings are incomplete.', 'ppsgen'),
+        'message' => __('IMAP settings are incomplete.', 'popup-by-supsystic'),
         'debug' => $debugConfig,
       ];
     }
@@ -600,15 +600,15 @@ class DashboardModelPpsgen extends BaseModelPpsgen
       $error = function_exists('imap_last_error') ? (string) imap_last_error() : '';
       return [
         'status' => 'error',
-        'message' => $error !== '' ? $error : __('IMAP connection failed.', 'ppsgen'),
-        'debug' => $debugConfig . ' | ' . sprintf(__('Mailbox: %s', 'ppsgen'), $mailbox),
+        'message' => $error !== '' ? $error : __('IMAP connection failed.', 'popup-by-supsystic'),
+        'debug' => $debugConfig . ' | ' . sprintf(__('Mailbox: %s', 'popup-by-supsystic'), $mailbox),
       ];
     }
     imap_close($imap);
     return [
       'status' => 'success',
-      'message' => sprintf(__('IMAP connected successfully to %1$s:%2$d.', 'ppsgen'), $host, $port),
-      'debug' => $debugConfig . ' | ' . sprintf(__('Mailbox: %s', 'ppsgen'), $mailbox),
+      'message' => sprintf(__('IMAP connected successfully to %1$s:%2$d.', 'popup-by-supsystic'), $host, $port),
+      'debug' => $debugConfig . ' | ' . sprintf(__('Mailbox: %s', 'popup-by-supsystic'), $mailbox),
     ];
   }
 
@@ -646,7 +646,7 @@ class DashboardModelPpsgen extends BaseModelPpsgen
     }
     return [
       'id' => 0,
-      'name' => __('Legacy Mail Settings', 'ppsgen'),
+      'name' => __('Legacy Mail Settings', 'popup-by-supsystic'),
       'settings' => $this->getLegacyMailConfigSettings(),
       'source' => 'legacy',
     ];
@@ -677,16 +677,16 @@ class DashboardModelPpsgen extends BaseModelPpsgen
   {
     $parts = [
       strtoupper($type),
-      sprintf(__('provider: %s', 'ppsgen'), (string) ($data['provider_debug_type'] ?? $data['provider_type'] ?? '')),
-      sprintf(__('mode: %s', 'ppsgen'), (string) ($data['mail_method'] ?? '')),
-      sprintf(__('host: %s', 'ppsgen'), (string) ($data['host'] ?? '')),
-      sprintf(__('login: %s', 'ppsgen'), (string) ($data['login'] ?? '')),
-      sprintf(__('password: %s', 'ppsgen'), !empty($data['password_set']) ? __('set', 'ppsgen') : __('empty', 'ppsgen')),
-      sprintf(__('port: %d', 'ppsgen'), (int) ($data['port'] ?? 0)),
-      sprintf(__('encryption: %s', 'ppsgen'), (string) ($data['secure'] ?? '')),
+      sprintf(__('provider: %s', 'popup-by-supsystic'), (string) ($data['provider_debug_type'] ?? $data['provider_type'] ?? '')),
+      sprintf(__('mode: %s', 'popup-by-supsystic'), (string) ($data['mail_method'] ?? '')),
+      sprintf(__('host: %s', 'popup-by-supsystic'), (string) ($data['host'] ?? '')),
+      sprintf(__('login: %s', 'popup-by-supsystic'), (string) ($data['login'] ?? '')),
+      sprintf(__('password: %s', 'popup-by-supsystic'), !empty($data['password_set']) ? __('set', 'popup-by-supsystic') : __('empty', 'popup-by-supsystic')),
+      sprintf(__('port: %d', 'popup-by-supsystic'), (int) ($data['port'] ?? 0)),
+      sprintf(__('encryption: %s', 'popup-by-supsystic'), (string) ($data['secure'] ?? '')),
     ];
     if (isset($data['timeout'])) {
-      $parts[] = sprintf(__('timeout: %d', 'ppsgen'), (int) $data['timeout']);
+      $parts[] = sprintf(__('timeout: %d', 'popup-by-supsystic'), (int) $data['timeout']);
     }
     return implode(' | ', $parts);
   }
@@ -765,7 +765,7 @@ class DashboardModelPpsgen extends BaseModelPpsgen
       if (($legacy['mail_method'] ?? 'mail') === 'smtp') {
         $configs[] = [
           'id' => 0,
-          'name' => __('Legacy Mail Settings', 'ppsgen'),
+          'name' => __('Legacy Mail Settings', 'popup-by-supsystic'),
           'settings' => $legacy,
           'source' => 'legacy',
         ];
@@ -920,8 +920,8 @@ class DashboardModelPpsgen extends BaseModelPpsgen
     $eca = $this->getFrame()->getModule('eca');
     $parts = [];
     foreach ([
-      [$count('popups'), _n('%d popup', '%d popups', $count('popups'), 'ppsgen')],
-      [$count('forms'), _n('%d form', '%d forms', $count('forms'), 'ppsgen')],
+      [$count('popups'), _n('%d popup', '%d popups', $count('popups'), 'popup-by-supsystic')],
+      [$count('forms'), _n('%d form', '%d forms', $count('forms'), 'popup-by-supsystic')],
     ] as [$number, $label]) {
       if ($number > 0) {
         $parts[] = sprintf($label, $number);
@@ -929,14 +929,14 @@ class DashboardModelPpsgen extends BaseModelPpsgen
     }
     $automations = $eca ? (int) $eca->getModel()->getAutomationLimitSummary()['total'] : 0;
     if ($automations > 0) {
-      $parts[] = sprintf(_n('%d automation', '%d automations', $automations, 'ppsgen'), $automations);
+      $parts[] = sprintf(_n('%d automation', '%d automations', $automations, 'popup-by-supsystic'), $automations);
     }
     return [
       'state' => 'expiring',
       'date_end' => date_i18n($dateFormat, $dateEnd),
       'days_left' => $daysLeft,
       'milestone' => $milestoneKey,
-      'items' => empty($parts) ? __('your PRO items', 'ppsgen') : (count($parts) > 1 ? sprintf(__('%1$s and %2$s', 'ppsgen'), implode(', ', array_slice($parts, 0, -1)), end($parts)) : $parts[0]),
+      'items' => empty($parts) ? __('your PRO items', 'popup-by-supsystic') : (count($parts) > 1 ? sprintf(__('%1$s and %2$s', 'popup-by-supsystic'), implode(', ', array_slice($parts, 0, -1)), end($parts)) : $parts[0]),
       'item_locked' => false,
       'renew_url' => ppsgen_get_pro_renew_url(),
       'license_url' => admin_url('admin.php?page=ppsgen&tab=license_overview'),
@@ -946,57 +946,6 @@ class DashboardModelPpsgen extends BaseModelPpsgen
   public function dismissProLicenseExpiryNotice(string $milestone): bool
   {
     return update_option('ppsgen_license_expiry_notice_dismissed', sanitize_text_field($milestone), false);
-  }
-
-  public function saveProOfferNoticeAction(string $action): bool
-  {
-    $allowed = ['submit', 'already', 'remind'];
-    if (empty($action) || !in_array($action, $allowed, true)) {
-      return false;
-    }
-    $now = current_time('timestamp');
-    switch ($action) {
-      case 'submit':
-        update_option('ppsgen_pro_offer_submit', $now, false);
-        return true;
-      case 'already':
-        update_option('ppsgen_pro_offer_already', $now, false);
-        return true;
-      case 'remind':
-        update_option('ppsgen_pro_offer_remind', $now + WEEK_IN_SECONDS, false);
-        return true;
-    }
-    return false;
-  }
-
-  public function getProOfferNoticeData(): array
-  {
-    $show = false;
-    $offerUrl = 'https://supsystic.com/plugins/wordpress-popup-plugin/?utm_source=ces_plugin&utm_medium=feature&utm_campaign=dashboard_pro';
-    $startedAt = (int) get_option('ppsgen_pro_offer_started_at');
-    $now = current_time('timestamp');
-    if ($startedAt <= 0) {
-      $startedAt = $now;
-      update_option('ppsgen_pro_offer_started_at', $startedAt, false);
-    }
-    $daysUsing = max(1, (int) floor(($now - $startedAt) / DAY_IN_SECONDS));
-    if (!$this->isProAddonActive()) {
-      $submitAt = (int) get_option('ppsgen_pro_offer_submit');
-      $alreadyAt = (int) get_option('ppsgen_pro_offer_already');
-      $remindAt = (int) get_option('ppsgen_pro_offer_remind');
-      $show = $daysUsing >= 1;
-      if (!empty($submitAt) || !empty($alreadyAt)) {
-        $show = false;
-      }
-      if (!empty($remindAt) && $now < $remindAt) {
-        $show = false;
-      }
-    }
-    return [
-      'show' => $show,
-      'days_using' => $daysUsing,
-      'offer_url' => $offerUrl,
-    ];
   }
 
   public function getModulesInfo()
@@ -1009,9 +958,9 @@ class DashboardModelPpsgen extends BaseModelPpsgen
         'short_description' => 'Control center for modules, mail configs, and global plugin settings',
         'description' => 'The Dashboard is the main control panel of Supsystic. Manage enabled modules, configure mail delivery, access global options, and keep your CRM and email workflows organized from one admin area.',
         'highlights' => [
-          __('One place to manage modules, options, and mail configs.', 'ppsgen'),
-          __('Quick access to Contacts, Forms, Popups, and Email Campaigns & Automations.', 'ppsgen'),
-          __('Built to keep the modules connected instead of splitting setup across multiple plugins.', 'ppsgen'),
+          __('One place to manage modules, options, and mail configs.', 'popup-by-supsystic'),
+          __('Quick access to Contacts, Forms, Popups, and Email Campaigns & Automations.', 'popup-by-supsystic'),
+          __('Built to keep the modules connected instead of splitting setup across multiple plugins.', 'popup-by-supsystic'),
         ],
         'icon' => 'dashicons dashicons-admin-home',
         'order' => 1,
@@ -1023,10 +972,10 @@ class DashboardModelPpsgen extends BaseModelPpsgen
         'short_description' => 'Build contact profiles, custom fields, tags, and segmentation inside WordPress',
         'description' => 'Store and manage contact records directly in WordPress. Create custom fields, organize tags, review contact activity, and use this data across Forms, Popups, and Email Campaigns & Automations.',
         'highlights' => [
-          __('Create and manage contact profiles with custom fields and tags.', 'ppsgen'),
-          __('Use contact data for segmentation, automation entry rules, and follow-up logic.', 'ppsgen'),
-          __('Prepare your CRM for richer WordPress and WooCommerce-connected data structures as your setup grows.', 'ppsgen'),
-          __('Import, export, and grow a WordPress-based CRM without relying on external SaaS storage.', 'ppsgen'),
+          __('Create and manage contact profiles with custom fields and tags.', 'popup-by-supsystic'),
+          __('Use contact data for segmentation, automation entry rules, and follow-up logic.', 'popup-by-supsystic'),
+          __('Prepare your CRM for richer WordPress and WooCommerce-connected data structures as your setup grows.', 'popup-by-supsystic'),
+          __('Import, export, and grow a WordPress-based CRM without relying on external SaaS storage.', 'popup-by-supsystic'),
         ],
         'icon' => 'dashicons dashicons-admin-users',
         'order' => 2,
@@ -1038,10 +987,10 @@ class DashboardModelPpsgen extends BaseModelPpsgen
         'short_description' => 'Create lead capture, registration, login, and contact forms with CRM mapping',
         'description' => 'Build simple or advanced forms with field controls, validation, email notifications, styling options, and direct mapping into contact profiles. Forms are designed to capture leads and feed the rest of the system.',
         'highlights' => [
-          __('Create custom forms using contact fields and reusable field logic.', 'ppsgen'),
-          __('Send admin/contact notifications and capture submits in a dedicated panel.', 'ppsgen'),
-          __('Support WooCommerce-oriented lead capture scenarios when combined with advanced CRM field types in PRO.', 'ppsgen'),
-          __('Use forms for lead capture, registration, login/logout flows, and contact verification workflows.', 'ppsgen'),
+          __('Create custom forms using contact fields and reusable field logic.', 'popup-by-supsystic'),
+          __('Send admin/contact notifications and capture submits in a dedicated panel.', 'popup-by-supsystic'),
+          __('Support WooCommerce-oriented lead capture scenarios when combined with advanced CRM field types in PRO.', 'popup-by-supsystic'),
+          __('Use forms for lead capture, registration, login/logout flows, and contact verification workflows.', 'popup-by-supsystic'),
         ],
         'icon' => 'dashicons dashicons-format-aside',
         'order' => 3,
@@ -1053,9 +1002,9 @@ class DashboardModelPpsgen extends BaseModelPpsgen
         'short_description' => 'Launch targeted popups with triggers, behavior rules, and embedded forms',
         'description' => 'Design popups for promotions, lead capture, announcements, and conversion flows. Control when they appear with timing, scroll, exit intent, and visitor behavior rules, and combine them with embedded forms.',
         'highlights' => [
-          __('Show or hide popups using behavioral and display conditions.', 'ppsgen'),
-          __('Embed Supsystic forms directly inside popup flows for higher conversions.', 'ppsgen'),
-          __('Track views, interactions, and popup submits from one system.', 'ppsgen'),
+          __('Show or hide popups using behavioral and display conditions.', 'popup-by-supsystic'),
+          __('Embed CES forms directly inside popup flows for higher conversions.', 'popup-by-supsystic'),
+          __('Track views, interactions, and popup submits from one system.', 'popup-by-supsystic'),
         ],
         'icon' => 'dashicons dashicons-testimonial',
         'order' => 4,
@@ -1067,9 +1016,9 @@ class DashboardModelPpsgen extends BaseModelPpsgen
         'short_description' => 'Send campaigns, run automations, and manage contact-driven email flows',
       'description' => 'Create one-time email campaigns, reusable templates, and automated campaigns powered by contact segmentation, tags, and field conditions. This module is fully integrated with the Contacts CRM and mail config system.',
         'highlights' => [
-        __('Build email templates, campaigns, and flow-based follow-up logic.', 'ppsgen'),
-          __('Trigger automation using contact tags, fields, and segmentation conditions.', 'ppsgen'),
-          __('Process sending through queue-based workflows with event tracking and logs.', 'ppsgen'),
+        __('Build email templates, campaigns, and flow-based follow-up logic.', 'popup-by-supsystic'),
+          __('Trigger automation using contact tags, fields, and segmentation conditions.', 'popup-by-supsystic'),
+          __('Process sending through queue-based workflows with event tracking and logs.', 'popup-by-supsystic'),
         ],
         'icon' => 'dashicons dashicons-email-alt',
         'order' => 5,
@@ -1090,10 +1039,10 @@ class DashboardModelPpsgen extends BaseModelPpsgen
         'short_description' => 'Extend the CRM with advanced field types, richer profiles, and more structured contact data',
         'description' => 'Unlock advanced CRM field types and richer profile management for deeper segmentation and data collection. PRO expands the base Contacts module with additional field controls and more flexible data structures.',
         'highlights' => [
-          __('Advanced contact field types such as files, time, color, address search and more (date, range and rating are free).', 'ppsgen'),
-          __('WooCommerce-aware field types for products, product categories, product tags, and attributes.', 'ppsgen'),
-          __('Richer customer profiles for segmentation, form mapping, and automation logic.', 'ppsgen'),
-          __('Extended CRM flexibility for teams that need more than basic lead records.', 'ppsgen'),
+          __('Advanced contact field types such as files, time, color, address search and more (date, range and rating are free).', 'popup-by-supsystic'),
+          __('WooCommerce-aware field types for products, product categories, product tags, and attributes.', 'popup-by-supsystic'),
+          __('Richer customer profiles for segmentation, form mapping, and automation logic.', 'popup-by-supsystic'),
+          __('Extended CRM flexibility for teams that need more than basic lead records.', 'popup-by-supsystic'),
         ],
         'icon' => 'dashicons dashicons-admin-users',
         'order' => 20,
@@ -1106,9 +1055,9 @@ class DashboardModelPpsgen extends BaseModelPpsgen
         'short_description' => 'Extend forms with richer field behavior and advanced workflows',
         'description' => 'PRO adds support for advanced CRM field types and custom code. Conditional logic is included in the free version.',
         'highlights' => [
-          __('Use WooCommerce-connected CRM field types inside forms for product-interest and catalog-driven lead capture.', 'ppsgen'),
-          __('Use advanced CRM field types directly inside form workflows.', 'ppsgen'),
-          __('Create more dynamic lead capture, qualification, and submit flows.', 'ppsgen'),
+          __('Use WooCommerce-connected CRM field types inside forms for product-interest and catalog-driven lead capture.', 'popup-by-supsystic'),
+          __('Use advanced CRM field types directly inside form workflows.', 'popup-by-supsystic'),
+          __('Create more dynamic lead capture, qualification, and submit flows.', 'popup-by-supsystic'),
         ],
         'icon' => 'dashicons dashicons-format-aside',
         'order' => 30,
@@ -1121,9 +1070,9 @@ class DashboardModelPpsgen extends BaseModelPpsgen
         'short_description' => 'Extend popups with advanced display logic, action rules, and conversion-focused behavior',
         'description' => 'PRO expands popup targeting and action control, giving you more precise visibility rules, conversion scenarios, and integrated tracking behavior for lead capture campaigns.',
         'highlights' => [
-          __('Advanced conditions for showing or hiding popups.', 'ppsgen'),
-          __('More precise trigger logic for targeted conversion campaigns.', 'ppsgen'),
-          __('Custom form actions and richer integration/tracking scenarios.', 'ppsgen'),
+          __('Advanced conditions for showing or hiding popups.', 'popup-by-supsystic'),
+          __('More precise trigger logic for targeted conversion campaigns.', 'popup-by-supsystic'),
+          __('Custom form actions and richer integration/tracking scenarios.', 'popup-by-supsystic'),
         ],
         'icon' => 'dashicons dashicons-testimonial',
         'order' => 40,
@@ -1136,10 +1085,10 @@ class DashboardModelPpsgen extends BaseModelPpsgen
         'short_description' => 'Manage uploaded files linked to contacts, forms, users, and submits',
         'description' => 'The Files module gives you a dedicated place to review, organize, and manage uploaded assets connected to CRM records and form activity. It is especially useful for upload-based workflows and support teams.',
         'highlights' => [
-          __('Browse files attached to contacts, forms, users, and submits.', 'ppsgen'),
-          __('Filter, inspect, download, and clean up uploaded files from one panel.', 'ppsgen'),
-          __('Helpful for richer WooCommerce-related forms and product inquiry workflows that collect supporting documents.', 'ppsgen'),
-          __('Useful for file upload fields, application flows, and support handoff scenarios.', 'ppsgen'),
+          __('Browse files attached to contacts, forms, users, and submits.', 'popup-by-supsystic'),
+          __('Filter, inspect, download, and clean up uploaded files from one panel.', 'popup-by-supsystic'),
+          __('Helpful for richer WooCommerce-related forms and product inquiry workflows that collect supporting documents.', 'popup-by-supsystic'),
+          __('Useful for file upload fields, application flows, and support handoff scenarios.', 'popup-by-supsystic'),
         ],
         'icon' => 'dashicons dashicons-media-archive',
         'order' => 45,
@@ -1152,11 +1101,11 @@ class DashboardModelPpsgen extends BaseModelPpsgen
         'short_description' => 'Extend email campaigns with deeper logic, more flexibility, and unlimited automation scale',
       'description' => 'PRO removes important automation limits and adds more advanced entry and exit logic for campaigns and steps. This is built for teams that need deeper lifecycle flows and larger campaign structures.',
         'highlights' => [
-        __('Additional entry and exit logic for campaigns and steps.', 'ppsgen'),
-          __('Dynamic WooCommerce content blocks for email templates and step templates, including Woo Categories and Woo Products.', 'ppsgen'),
-          __('Build product and category sections inside emails with images, titles, prices, descriptions, and call-to-action buttons.', 'ppsgen'),
-        __('Unlimited numbers of campaigns and steps for larger lifecycle automation.', 'ppsgen'),
-          __('More advanced contact journey control across campaigns and automations.', 'ppsgen'),
+        __('Additional entry and exit logic for campaigns and steps.', 'popup-by-supsystic'),
+          __('Dynamic WooCommerce content blocks for email templates and step templates, including Woo Categories and Woo Products.', 'popup-by-supsystic'),
+          __('Build product and category sections inside emails with images, titles, prices, descriptions, and call-to-action buttons.', 'popup-by-supsystic'),
+        __('Unlimited numbers of campaigns and steps for larger lifecycle automation.', 'popup-by-supsystic'),
+          __('More advanced contact journey control across campaigns and automations.', 'popup-by-supsystic'),
         ],
         'icon' => 'dashicons dashicons-email-alt',
         'order' => 50,
@@ -1169,11 +1118,11 @@ class DashboardModelPpsgen extends BaseModelPpsgen
         'short_description' => 'Connect mailbox-style and API-based providers for delivery, inbox reading, and Email Chat workflows',
         'description' => 'PRO adds modern provider integrations for both send-only delivery and full mailbox-style communication. Use built-in SMTP / IMAP, connect full send-and-read mailbox providers, or combine a delivery provider with a separate mailbox config for reply reading in Email Chat.',
         'highlights' => [
-          __('Built-in support for classic custom SMTP / IMAP mailbox workflows.', 'ppsgen'),
-          __('Mailbox-style providers: Google Workspace, Zoho Mail, Fastmail, and Microsoft 365.', 'ppsgen'),
-          __('Send-only API providers: SendGrid, Mailgun, Brevo, Postmark, SMTP2GO, Resend, and Amazon SES.', 'ppsgen'),
-          __('Split delivery and reply-reading into separate configs when needed.', 'ppsgen'),
-          __('Support real contact conversations, sent-message sync, reply flows, and provider-specific connection strategies.', 'ppsgen'),
+          __('Built-in support for classic custom SMTP / IMAP mailbox workflows.', 'popup-by-supsystic'),
+          __('Mailbox-style providers: Google Workspace, Zoho Mail, Fastmail, and Microsoft 365.', 'popup-by-supsystic'),
+          __('Send-only API providers: SendGrid, Mailgun, Brevo, Postmark, SMTP2GO, Resend, and Amazon SES.', 'popup-by-supsystic'),
+          __('Split delivery and reply-reading into separate configs when needed.', 'popup-by-supsystic'),
+          __('Support real contact conversations, sent-message sync, reply flows, and provider-specific connection strategies.', 'popup-by-supsystic'),
         ],
         'icon' => 'dashicons dashicons-email-alt2',
         'order' => 55,
@@ -1182,13 +1131,13 @@ class DashboardModelPpsgen extends BaseModelPpsgen
         'default' => false,
         'is_ready' => true,
         'is_pro_upsell' => true,
-        'title' => 'GeoLite',
-        'short_description' => 'Standalone country-by-IP addon for local detection without external API calls',
-        'description' => 'GeoLite PRO is a standalone addon that enables fast IP-to-country detection directly inside your environment. It is built for privacy-conscious conditional logic and location-aware conversion flows.',
+        'title' => 'GeoLite country database',
+        'short_description' => 'More precise country-by-IP detection, included in CES PRO',
+        'description' => 'Countries work in Free with the database built into CES. CES PRO adds the MaxMind GeoLite2 Country database for more precise IP-to-country detection, on your own server with no external API calls.',
         'highlights' => [
-          __('Run IP-to-country detection locally without external API dependencies.', 'ppsgen'),
-          __('Useful for popup targeting, localization logic, and geo-aware workflows.', 'ppsgen'),
-          __('Designed for speed, privacy, and predictable availability.', 'ppsgen'),
+          __('Run IP-to-country detection locally without external API dependencies.', 'popup-by-supsystic'),
+          __('Useful for popup targeting, localization logic, and geo-aware workflows.', 'popup-by-supsystic'),
+          __('Designed for speed, privacy, and predictable availability.', 'popup-by-supsystic'),
         ],
         'icon' => 'dashicons dashicons-location-alt',
         'order' => 60,
@@ -1196,41 +1145,15 @@ class DashboardModelPpsgen extends BaseModelPpsgen
     ];
   }
 
+  // CES 2.3.0: the one PRO card (CesProOfferPpsgen::cardHtml)
   public function getProModulesOfferHtml(): string
   {
-    $url = 'https://supsystic.com/plugins/wordpress-popup-plugin/?utm_source=ces_plugin&utm_medium=feature&utm_campaign=modules_pro';
-    return '<div class="ppsgenProOfferNotice ppsgenProOfferNoticeTab">'
-      . '<div class="ppsgenProOfferNoticeHero">'
-      . '<div class="ppsgenProOfferNoticeEyebrow">' . esc_html__('Unlock every PRO module', 'ppsgen') . '</div>'
-      . '<div class="ppsgenProOfferNoticeBadges">'
-      . '<span class="ppsgenProOfferNoticeBadge">CRM</span>'
-      . '<span class="ppsgenProOfferNoticeBadge">FORM</span>'
-      . '<span class="ppsgenProOfferNoticeBadge">POPUP</span>'
-      . '<span class="ppsgenProOfferNoticeBadge">EMAIL AUTOMATIONS</span>'
-      . '</div>'
-      . '<h3 class="ppsgenProOfferNoticeTitle">' . esc_html__('Activate the full CES PRO stack', 'ppsgen') . '</h3>'
-      . '<p class="ppsgenProOfferNoticeText">' . esc_html__('Get every premium module in one purchase: advanced CRM fields, WooCommerce-powered field types, files manager, GeoLite country targeting, email delivery services and unlimited automation power.', 'ppsgen') . '</p>'
-      . '<div class="ppsgenProOfferNoticeCouponLabel">' . esc_html__('Yearly licence · 1 site', 'ppsgen') . '</div>'
-      . '<div class="ppsgenProOfferNoticeCoupon"><span><strong>$99</strong> / year</span></div>'
-      . '<div class="ppsgenProOfferNoticeSubtext">' . esc_html__('$99 stays $99 when you renew · No contact-based pricing · 30-day money-back guarantee', 'ppsgen') . '</div>'
-      . '<div class="ppsgenProOfferNoticeActions">'
-      . '<a class="ppsgenProOfferNoticeBtn ppsgenProOfferNoticeBtnPrimary" href="' . esc_url($url) . '" target="_blank" rel="noopener noreferrer">' . esc_html__('Get PRO for $99 a year', 'ppsgen') . '</a>'
-      . '</div>'
-      . '</div>'
-      . '<div class="ppsgenProOfferNoticeFeatures">'
-      . '<div class="ppsgenProOfferNoticeFeaturesTitle">' . esc_html__('Included PRO modules', 'ppsgen') . '</div>'
-      . '<ul class="ppsgenProOfferNoticeFeatureList">'
-      . '<li>' . esc_html__('Contacts (CRM) PRO with advanced custom field types and richer profile data', 'ppsgen') . '</li>'
-      . '<li>' . esc_html__('Form Builder PRO with richer field controls and custom code', 'ppsgen') . '</li>'
-      . '<li>' . esc_html__('Popup Builder PRO with countdown timers, multi-step popups and country targeting', 'ppsgen') . '</li>'
-      . '<li>' . esc_html__('Files manager for uploads linked to contacts, users, and submits', 'ppsgen') . '</li>'
-        . '<li>' . esc_html__('Email Campaigns & Automations PRO with unlimited campaigns and deeper logic', 'ppsgen') . '</li>'
-      . '<li>' . esc_html__('WooCommerce field types: products, categories, tags, and attributes inside CRM fields', 'ppsgen') . '</li>'
-      . '<li>' . esc_html__('Future-ready expansion for advanced field types in Email Campaigns', 'ppsgen') . '</li>'
-      . '<li>' . esc_html__('GeoLite PRO plus license updates and premium support', 'ppsgen') . '</li>'
-      . '</ul>'
-      . '</div>'
-      . '</div>';
+    require_once __DIR__ . '/pro_offer.php';
+    return CesProOfferPpsgen::cardHtml('general', 'features', __('Every PRO module in one licence', 'popup-by-supsystic'), __('Advanced CRM fields, WooCommerce fields, files manager, email services and every automation at once.', 'popup-by-supsystic'), [
+      __('Contacts (CRM): advanced field types and no 500-contact limit', 'popup-by-supsystic'),
+      __('Popups and forms: countdowns, multi-step popups, popup chains, A/B tests, custom JS', 'popup-by-supsystic'),
+      __('Emails: every automation at once, the winning subject, premium email services', 'popup-by-supsystic'),
+    ]);
   }
 
   // Top bar health pill: how CES sends email right now
@@ -1243,23 +1166,23 @@ class DashboardModelPpsgen extends BaseModelPpsgen
     if ($providerType !== '' && $this->isProMailConfigProvider($providerType)) {
       return [
         'state' => 'ok',
-        'label' => sprintf(__('Email sending: %s', 'ppsgen'), $this->getMailConfigProviderLabel($providerType)),
-        'hint' => __('Emails are sent through your email delivery service.', 'ppsgen'),
+        'label' => sprintf(__('Email sending: %s', 'popup-by-supsystic'), $this->getMailConfigProviderLabel($providerType)),
+        'hint' => __('Emails are sent through your email delivery service.', 'popup-by-supsystic'),
         'url' => $url,
       ];
     }
     if (($settings['mail_method'] ?? 'mail') === 'smtp') {
       return [
         'state' => 'ok',
-        'label' => __('Email sending: SMTP', 'ppsgen'),
-        'hint' => __('Emails are sent through your own email account.', 'ppsgen'),
+        'label' => __('Email sending: SMTP', 'popup-by-supsystic'),
+        'hint' => __('Emails are sent through your own email account.', 'popup-by-supsystic'),
         'url' => $url,
       ];
     }
     return [
       'state' => 'warn',
-      'label' => __('Email sending: website mail', 'ppsgen'),
-      'hint' => __('Your website\'s own mail often lands in spam. Set up SMTP so enquiry alerts and follow-ups arrive.', 'ppsgen'),
+      'label' => __('Email sending: website mail', 'popup-by-supsystic'),
+      'hint' => __('Your website\'s own mail often lands in spam. Set up SMTP so enquiry alerts and follow-ups arrive.', 'popup-by-supsystic'),
       'url' => $url,
     ];
   }
@@ -1281,13 +1204,13 @@ class DashboardModelPpsgen extends BaseModelPpsgen
     $items = [];
     $freeMailboxes = ['gmail.com', 'googlemail.com', 'yahoo.com', 'ymail.com', 'outlook.com', 'hotmail.com', 'live.com', 'msn.com', 'icloud.com', 'me.com', 'aol.com', 'gmx.com', 'gmx.de', 'proton.me', 'protonmail.com', 'zoho.com', 'yandex.ru', 'yandex.com', 'mail.ru', 'ukr.net'];
     if ($domain === '') {
-      $items[] = ['ok' => false, 'title' => __('No sender address', 'ppsgen'), 'text' => __('Set a "From" email address in your email settings.', 'ppsgen')];
+      $items[] = ['ok' => false, 'title' => __('No sender address', 'popup-by-supsystic'), 'text' => __('Set a "From" email address in your email settings.', 'popup-by-supsystic')];
     } elseif (in_array($domain, $freeMailboxes, true)) {
       $items[] = $method === 'mail'
-        ? ['ok' => false, 'title' => sprintf(__('Sending as @%s from your website', 'ppsgen'), $domain), 'text' => sprintf(__('%s rejects or spams mail that claims to be from its addresses but comes from your website. Set up SMTP with that mailbox, or send from an address on your own domain.', 'ppsgen'), $domain)]
-        : ['ok' => true, 'title' => sprintf(__('Sending through your @%s mailbox', 'ppsgen'), $domain), 'text' => __('The mailbox provider signs your emails, so no domain records are needed.', 'ppsgen')];
+        ? ['ok' => false, 'title' => sprintf(__('Sending as @%s from your website', 'popup-by-supsystic'), $domain), 'text' => sprintf(__('%s rejects or spams mail that claims to be from its addresses but comes from your website. Set up SMTP with that mailbox, or send from an address on your own domain.', 'popup-by-supsystic'), $domain)]
+        : ['ok' => true, 'title' => sprintf(__('Sending through your @%s mailbox', 'popup-by-supsystic'), $domain), 'text' => __('The mailbox provider signs your emails, so no domain records are needed.', 'popup-by-supsystic')];
     } elseif (!function_exists('dns_get_record')) {
-      $items[] = ['ok' => null, 'title' => __('Domain records could not be checked', 'ppsgen'), 'text' => __('This server cannot look up DNS records.', 'ppsgen')];
+      $items[] = ['ok' => null, 'title' => __('Domain records could not be checked', 'popup-by-supsystic'), 'text' => __('This server cannot look up DNS records.', 'popup-by-supsystic')];
     } else {
       $txt = static function (string $host): ?array {
         $records = @dns_get_record($host, DNS_TXT);
@@ -1303,23 +1226,23 @@ class DashboardModelPpsgen extends BaseModelPpsgen
         return stripos(trim($t), 'v=spf1') === 0;
       }));
       if ($spf === null) {
-        $items[] = ['ok' => null, 'key' => 'spf', 'title' => __('SPF record could not be checked', 'ppsgen'), 'text' => __('The DNS lookup failed. Try again later.', 'ppsgen')];
+        $items[] = ['ok' => null, 'key' => 'spf', 'title' => __('SPF record could not be checked', 'popup-by-supsystic'), 'text' => __('The DNS lookup failed. Try again later.', 'popup-by-supsystic')];
       } elseif (count($spf) === 0) {
-        $items[] = ['ok' => false, 'key' => 'spf', 'title' => sprintf(__('No SPF record for %s', 'ppsgen'), $domain), 'text' => __('Without SPF, inboxes cannot tell your emails from fakes and often send them to spam. Ask your host or email provider for the SPF record to add to your domain\'s DNS.', 'ppsgen')];
+        $items[] = ['ok' => false, 'key' => 'spf', 'title' => sprintf(__('No SPF record for %s', 'popup-by-supsystic'), $domain), 'text' => __('Without SPF, inboxes cannot tell your emails from fakes and often send them to spam. Ask your host or email provider for the SPF record to add to your domain\'s DNS.', 'popup-by-supsystic')];
       } elseif (count($spf) > 1) {
-        $items[] = ['ok' => false, 'key' => 'spf', 'title' => sprintf(__('%s has more than one SPF record', 'ppsgen'), $domain), 'text' => __('Only one SPF record is allowed, so all of them are ignored. Merge them into one.', 'ppsgen')];
+        $items[] = ['ok' => false, 'key' => 'spf', 'title' => sprintf(__('%s has more than one SPF record', 'popup-by-supsystic'), $domain), 'text' => __('Only one SPF record is allowed, so all of them are ignored. Merge them into one.', 'popup-by-supsystic')];
       } else {
-        $items[] = ['ok' => true, 'key' => 'spf', 'title' => __('SPF record found', 'ppsgen'), 'text' => $spf[0]];
+        $items[] = ['ok' => true, 'key' => 'spf', 'title' => __('SPF record found', 'popup-by-supsystic'), 'text' => $spf[0]];
       }
       $dmarcTxt = $txt('_dmarc.' . $domain);
       $dmarc = $dmarcTxt === null ? [] : array_values(array_filter($dmarcTxt, static function ($t) {
         return stripos(trim($t), 'v=DMARC1') === 0;
       }));
       $items[] = !empty($dmarc)
-        ? ['ok' => true, 'key' => 'dmarc', 'title' => __('DMARC record found', 'ppsgen'), 'text' => $dmarc[0]]
-        : ['ok' => false, 'key' => 'dmarc', 'title' => sprintf(__('No DMARC record for %s', 'ppsgen'), $domain), 'text' => __('Gmail and Yahoo expect a DMARC record from senders. A basic one is enough: a TXT record named _dmarc with the value v=DMARC1; p=none;', 'ppsgen')];
+        ? ['ok' => true, 'key' => 'dmarc', 'title' => __('DMARC record found', 'popup-by-supsystic'), 'text' => $dmarc[0]]
+        : ['ok' => false, 'key' => 'dmarc', 'title' => sprintf(__('No DMARC record for %s', 'popup-by-supsystic'), $domain), 'text' => __('Gmail and Yahoo expect a DMARC record from senders. A basic one is enough: a TXT record named _dmarc with the value v=DMARC1; p=none;', 'popup-by-supsystic')];
       if ($method === 'mail') {
-        $items[] = ['ok' => null, 'key' => 'method', 'title' => __('Sent by your website\'s own mail', 'ppsgen'), 'text' => __('Even with SPF and DMARC, mail from a shared web server often lands in spam. SMTP through your email account is more reliable.', 'ppsgen')];
+        $items[] = ['ok' => null, 'key' => 'method', 'title' => __('Sent by your website\'s own mail', 'popup-by-supsystic'), 'text' => __('Even with SPF and DMARC, mail from a shared web server often lands in spam. SMTP through your email account is more reliable.', 'popup-by-supsystic')];
       }
     }
     $result = [
@@ -1371,9 +1294,9 @@ class DashboardModelPpsgen extends BaseModelPpsgen
       $prev = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$prefix}form_submits WHERE created_date >= %s AND created_date < %s", $twoWeeksAgo, $weekAgo));
       $diff = $week - $prev;
       $data['cards'][] = [
-        'label' => __('New enquiries', 'ppsgen'),
+        'label' => __('New enquiries', 'popup-by-supsystic'),
         'value' => number_format_i18n($week),
-        'sub' => sprintf(__('%s vs previous 7 days', 'ppsgen'), ($diff >= 0 ? '+' : '') . number_format_i18n($diff)),
+        'sub' => sprintf(__('%s vs previous 7 days', 'popup-by-supsystic'), ($diff >= 0 ? '+' : '') . number_format_i18n($diff)),
         'url' => admin_url('admin.php?page=ppsgen&tab=report_forms'),
       ];
       $rows = $wpdb->get_results(
@@ -1396,7 +1319,7 @@ class DashboardModelPpsgen extends BaseModelPpsgen
           'name' => $name,
           'email' => $email,
           'source' => (string) ($row['form_name'] ?? ''),
-          'when' => sprintf(__('%s ago', 'ppsgen'), human_time_diff(strtotime($row['created_date']), $now)),
+          'when' => sprintf(__('%s ago', 'popup-by-supsystic'), human_time_diff(strtotime($row['created_date']), $now)),
           'url' => $contactId > 0 ? admin_url('admin.php?page=ppsgen&tab=contact_edit&id=' . $contactId) : admin_url('admin.php?page=ppsgen&tab=form_edit&id=' . (int) $row['form_id']),
         ];
       }
@@ -1407,11 +1330,11 @@ class DashboardModelPpsgen extends BaseModelPpsgen
       $week = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$prefix}contacts WHERE deleted_at IS NULL AND created_at >= %s", $weekAgo));
       $limitStatus = function_exists('ppsgen_get_contact_limit_status') ? ppsgen_get_contact_limit_status() : [];
       $data['cards'][] = [
-        'label' => __('New contacts', 'ppsgen'),
+        'label' => __('New contacts', 'popup-by-supsystic'),
         'value' => number_format_i18n($week),
         'sub' => !empty($limitStatus['applies'])
-          ? sprintf(__('%1$s / %2$s on Free', 'ppsgen'), number_format_i18n($total), number_format_i18n($limitStatus['limit']))
-          : sprintf(__('%s contacts in total', 'ppsgen'), number_format_i18n($total)),
+          ? sprintf(__('%1$s / %2$s on Free', 'popup-by-supsystic'), number_format_i18n($total), number_format_i18n($limitStatus['limit']))
+          : sprintf(__('%s contacts in total', 'popup-by-supsystic'), number_format_i18n($total)),
         'url' => admin_url('admin.php?page=ppsgen&tab=contact_list'),
       ];
     }
@@ -1420,9 +1343,9 @@ class DashboardModelPpsgen extends BaseModelPpsgen
       $opens = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$prefix}eca_step_events WHERE event_type = 'open' AND is_suspicious = 0 AND created_at >= %s", $weekAgo));
       $clicks = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$prefix}eca_step_events WHERE event_type = 'click' AND is_suspicious = 0 AND created_at >= %s", $weekAgo));
       $data['cards'][] = [
-        'label' => __('Emails opened', 'ppsgen'),
+        'label' => __('Emails opened', 'popup-by-supsystic'),
         'value' => number_format_i18n($opens),
-        'sub' => sprintf(__('%s link clicks', 'ppsgen'), number_format_i18n($clicks)),
+        'sub' => sprintf(__('%s link clicks', 'popup-by-supsystic'), number_format_i18n($clicks)),
         'url' => admin_url('admin.php?page=ppsgen&tab=eca_step_events'),
       ];
     }
@@ -1450,9 +1373,9 @@ class DashboardModelPpsgen extends BaseModelPpsgen
       }
       // Same formula as the popup Stats tab: interactions per unique view
       $data['cards'][] = [
-        'label' => __('Popup conversion', 'ppsgen'),
+        'label' => __('Popup conversion', 'popup-by-supsystic'),
         'value' => $uniqueViews > 0 ? number_format_i18n($conversions / $uniqueViews * 100, 1) . '%' : '—',
-        'sub' => sprintf(__('Seen %s times · all time', 'ppsgen'), number_format_i18n($views)),
+        'sub' => sprintf(__('Seen %s times · all time', 'popup-by-supsystic'), number_format_i18n($views)),
         'url' => admin_url('admin.php?page=ppsgen&tab=report_popups'),
       ];
     }
@@ -1463,20 +1386,21 @@ class DashboardModelPpsgen extends BaseModelPpsgen
         ppsgen_track_gateway('contact_limit');
       }
       $data['attention'][] = [
-        'title' => sprintf(__('You’re at %1$s of %2$s contacts', 'ppsgen'), number_format_i18n($limitStatus['total']), number_format_i18n($limitStatus['limit'])),
+        'title' => sprintf(__('You’re at %1$s of %2$s contacts', 'popup-by-supsystic'), number_format_i18n($limitStatus['total']), number_format_i18n($limitStatus['limit'])),
         'text' => !empty($limitStatus['over'])
-          ? sprintf(__('%s contacts are saved but can’t be emailed on Free. Automations and newsletters reach the first 500.', 'ppsgen'), number_format_i18n($limitStatus['over']))
-          : __('New contacts are always saved. Free can email up to 500.', 'ppsgen'),
-        'link' => __('See your options →', 'ppsgen'),
+          ? sprintf(__('%s contacts are saved but can’t be emailed on Free. Automations and newsletters reach the first 500.', 'popup-by-supsystic'), number_format_i18n($limitStatus['over']))
+          : __('New contacts are always saved. Free can email up to 500.', 'popup-by-supsystic'),
+        'link' => ppsgen_pro_cta_text(),
         'url' => admin_url('admin.php?page=ppsgen&tab=settings_pro'),
+        'pro' => 'contacts_limit',
       ];
     }
     $emailStatus = $this->getEmailSendingStatus();
     if ($emailStatus['state'] !== 'ok' && ($data['modules']['form'] || $data['modules']['eca'])) {
       $data['attention'][] = [
-        'title' => __('Emails are sent with your website\'s own mail', 'ppsgen'),
-        'text' => __('This often lands in spam. Every enquiry is still saved in CES, but alerts and follow-ups may not arrive.', 'ppsgen'),
-        'link' => __('Set up email sending →', 'ppsgen'),
+        'title' => __('Emails are sent with your website\'s own mail', 'popup-by-supsystic'),
+        'text' => __('This often lands in spam. Every enquiry is still saved in CES, but alerts and follow-ups may not arrive.', 'popup-by-supsystic'),
+        'link' => __('Set up email sending →', 'popup-by-supsystic'),
         'url' => $emailStatus['url'],
       ];
     }
@@ -1489,32 +1413,33 @@ class DashboardModelPpsgen extends BaseModelPpsgen
         $data['attention'][] = [
           'title' => $firstProblem['title'],
           'text' => $firstProblem['text'],
-          'link' => __('Check your email domain →', 'ppsgen'),
+          'link' => __('Check your email domain →', 'popup-by-supsystic'),
           'url' => admin_url('admin.php?page=ppsgen&tab=dashboard_mail_configs'),
         ];
       }
     }
     if ($data['modules']['popup'] && $livePopups === 0) {
       $data['attention'][] = [
-        'title' => __('No popup is live', 'ppsgen'),
-        'text' => __('Visitors only see the forms you placed on pages yourself.', 'ppsgen'),
-        'link' => __('Create a popup →', 'ppsgen'),
+        'title' => __('No popup is live', 'popup-by-supsystic'),
+        'text' => __('Visitors only see the forms you placed on pages yourself.', 'popup-by-supsystic'),
+        'link' => __('Create a popup →', 'popup-by-supsystic'),
         'url' => admin_url('admin.php?page=ppsgen&tab=template_add&template_type=popup'),
       ];
     }
     if (!empty($data['automations']['held_ids'])) {
       $data['attention'][] = [
-        'title' => sprintf(_n('%d automation is switched on but waiting', '%d automations are switched on but waiting', count($data['automations']['held_ids']), 'ppsgen'), count($data['automations']['held_ids'])),
+        'title' => sprintf(_n('%d automation is switched on but waiting', '%d automations are switched on but waiting', count($data['automations']['held_ids']), 'popup-by-supsystic'), count($data['automations']['held_ids'])),
         'text' => sprintf(ppsgen_automation_limit_text('home_held'), $data['automations']['running_name']),
         'link' => ppsgen_automation_limit_text('home_link'),
         'url' => ppsgen_automation_limit_url(),
+        'pro' => ppsgen_automation_limit_pro(),
       ];
     }
     if ($data['modules']['eca'] && $data['automations']['total'] > 0 && $data['automations']['running'] === 0) {
       $data['attention'][] = [
-        'title' => __('No automation is running', 'ppsgen'),
-        'text' => __('New contacts are saved, but nobody gets a follow-up email.', 'ppsgen'),
-        'link' => __('Open automations →', 'ppsgen'),
+        'title' => __('No automation is running', 'popup-by-supsystic'),
+        'text' => __('New contacts are saved, but nobody gets a follow-up email.', 'popup-by-supsystic'),
+        'link' => __('Open automations →', 'popup-by-supsystic'),
         'url' => admin_url('admin.php?page=ppsgen&tab=eca_chains'),
       ];
     }
@@ -1531,7 +1456,7 @@ class DashboardModelPpsgen extends BaseModelPpsgen
     $lastEnd = min(strtotime($thisStart), strtotime($lastStart) + ($now + 1 - strtotime($thisStart)));
     return [
       'this_label' => date_i18n('F', $now),
-      'last_label' => sprintf(__('%1$s 1–%2$s', 'ppsgen'), date_i18n('M', strtotime('first day of last month', $now)), min((int) gmdate('j', $now), (int) gmdate('t', strtotime('first day of last month', $now)))),
+      'last_label' => sprintf(__('%1$s 1–%2$s', 'popup-by-supsystic'), date_i18n('M', strtotime('first day of last month', $now)), min((int) gmdate('j', $now), (int) gmdate('t', strtotime('first day of last month', $now)))),
       'rows' => $this->countPeriodMetrics($thisStart, gmdate('Y-m-d H:i:s', $now + 1), $lastStart, gmdate('Y-m-d H:i:s', $lastEnd)),
     ];
   }
@@ -1542,11 +1467,11 @@ class DashboardModelPpsgen extends BaseModelPpsgen
     global $wpdb;
     $p = $wpdb->prefix . 'ppsgen_';
     $metrics = [
-      ['contacts', __('New contacts', 'ppsgen'), 'contacts', 'created_at', 'deleted_at IS NULL'],
-      ['form', __('Form submissions', 'ppsgen'), 'form_submits', 'created_date', '1 = 1'],
-      ['popup', __('Popup sign-ups and clicks', 'ppsgen'), 'popup_submits', 'created_at', '1 = 1'],
-      ['eca', __('Emails sent by campaigns', 'ppsgen'), 'eca_flow_logs', 'run_at', "status IN ('success', 'success_finished')"],
-      ['eca', __('Emails opened', 'ppsgen'), 'eca_step_events', 'created_at', "event_type = 'open' AND is_suspicious = 0"],
+      ['contacts', __('New contacts', 'popup-by-supsystic'), 'contacts', 'created_at', 'deleted_at IS NULL'],
+      ['form', __('Form submissions', 'popup-by-supsystic'), 'form_submits', 'created_date', '1 = 1'],
+      ['popup', __('Popup sign-ups and clicks', 'popup-by-supsystic'), 'popup_submits', 'created_at', '1 = 1'],
+      ['eca', __('Emails sent by campaigns', 'popup-by-supsystic'), 'eca_flow_logs', 'run_at', "status IN ('success', 'success_finished')"],
+      ['eca', __('Emails opened', 'popup-by-supsystic'), 'eca_step_events', 'created_at', "event_type = 'open' AND is_suspicious = 0"],
     ];
     $rows = [];
     foreach ($metrics as [$module, $label, $table, $dateColumn, $where]) {
@@ -1578,9 +1503,32 @@ class DashboardModelPpsgen extends BaseModelPpsgen
     $settings = is_array($settings) ? $settings : [];
     return [
       'enabled' => !empty($settings['enabled']),
-      'to' => is_email($settings['to'] ?? '') ? (string) $settings['to'] : (string) get_bloginfo('admin_email'),
+      'to' => is_email($settings['to'] ?? '') ? (string) $settings['to'] : $this->monthlyReportFallbackRecipient(),
       'last_sent' => (string) ($settings['last_sent'] ?? ''),
     ];
+  }
+
+  /**
+   * B238: who gets the summary when no address was saved: the site's admin email, else the admin who is looking, else
+   * the first administrator (a site whose admin email is empty showed "(to )" and could not send)
+   */
+  protected function monthlyReportFallbackRecipient(): string
+  {
+    $admin = (string) get_bloginfo('admin_email');
+    if (is_email($admin)) {
+      return $admin;
+    }
+    $user = wp_get_current_user();
+    if ($user && $user->exists() && user_can($user, 'manage_options') && is_email($user->user_email)) {
+      return (string) $user->user_email;
+    }
+    $admins = get_users(['role' => 'administrator', 'orderby' => 'ID', 'order' => 'ASC', 'number' => 5, 'fields' => ['user_email']]);
+    foreach ((array) $admins as $a) {
+      if (is_email($a->user_email ?? '')) {
+        return (string) $a->user_email;
+      }
+    }
+    return '';
   }
 
   public function setMonthlyReportEnabled(bool $enabled): void
@@ -1588,6 +1536,13 @@ class DashboardModelPpsgen extends BaseModelPpsgen
     $settings = get_option('ppsgen_monthly_report', []);
     $settings = is_array($settings) ? $settings : [];
     $settings['enabled'] = $enabled;
+    // B238: the address it goes to is kept from the moment it is switched on (WP-Cron has no current user)
+    if ($enabled && !is_email($settings['to'] ?? '')) {
+      $to = $this->monthlyReportFallbackRecipient();
+      if ($to !== '') {
+        $settings['to'] = $to;
+      }
+    }
     // Switching it on mid-month does not send last month's report straight away
     if ($enabled && empty($settings['last_sent'])) {
       $settings['last_sent'] = gmdate('Y-m', strtotime('first day of last month', current_time('timestamp')));
@@ -1608,7 +1563,7 @@ class DashboardModelPpsgen extends BaseModelPpsgen
     $tips = [];
     $base = admin_url('admin.php?page=ppsgen');
     if ($this->getEmailSendingStatus()['state'] !== 'ok') {
-      $tips[] = ['text' => __('Your emails go out through your website\'s own mail and may land in spam. Setting up SMTP takes about five minutes.', 'ppsgen'), 'url' => $base . '&tab=dashboard_mail_configs', 'link' => __('Set up email sending', 'ppsgen')];
+      $tips[] = ['text' => __('Your emails go out through your website\'s own mail and may land in spam. Setting up SMTP takes about five minutes.', 'popup-by-supsystic'), 'url' => $base . '&tab=dashboard_mail_configs', 'link' => __('Set up email sending', 'popup-by-supsystic')];
     }
     $livePopups = 0;
     global $wpdb;
@@ -1616,10 +1571,10 @@ class DashboardModelPpsgen extends BaseModelPpsgen
       $livePopups = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_popups WHERE active = 1");
     }
     if ($livePopups === 0) {
-      $tips[] = ['text' => __('No popup is live, so visitors only see the forms you placed yourself. The "Get more enquiries" play sets one up in about three minutes.', 'ppsgen'), 'url' => $base . '&tab=plays', 'link' => __('Start a play', 'ppsgen')];
+      $tips[] = ['text' => __('No popup is live, so visitors only see the forms you placed yourself. The "Get more enquiries" play sets one up in about three minutes.', 'popup-by-supsystic'), 'url' => $base . '&tab=plays', 'link' => __('Start a play', 'popup-by-supsystic')];
     }
     if ($eca && $runningAutomations === 0) {
-      $tips[] = ['text' => __('No automation is running, so new contacts get no follow-up. A short welcome series keeps them warm.', 'ppsgen'), 'url' => $base . '&tab=plays', 'link' => __('Welcome new leads', 'ppsgen')];
+      $tips[] = ['text' => __('No automation is running, so new contacts get no follow-up. A short welcome series keeps them warm.', 'popup-by-supsystic'), 'url' => $base . '&tab=plays', 'link' => __('Welcome new leads', 'popup-by-supsystic')];
     }
     return [
       'month' => date_i18n('F Y', $monthStart),
@@ -1637,9 +1592,9 @@ class DashboardModelPpsgen extends BaseModelPpsgen
     $report = $this->buildMonthlyReport($now);
     $to = $to ?: $this->getMonthlyReportSettings()['to'];
     $byKey = array_column($report['rows'], 'this', 'label');
-    $contacts = (int) ($byKey[__('New contacts', 'ppsgen')] ?? 0);
-    $submissions = (int) ($byKey[__('Form submissions', 'ppsgen')] ?? 0);
-    $subject = sprintf(__('Your %1$s results: %2$s new contacts, %3$s form submissions', 'ppsgen'), $report['month_short'], number_format_i18n($contacts), number_format_i18n($submissions));
+    $contacts = (int) ($byKey[__('New contacts', 'popup-by-supsystic')] ?? 0);
+    $submissions = (int) ($byKey[__('Form submissions', 'popup-by-supsystic')] ?? 0);
+    $subject = sprintf(__('Your %1$s results: %2$s new contacts, %3$s form submissions', 'popup-by-supsystic'), $report['month_short'], number_format_i18n($contacts), number_format_i18n($submissions));
     $rowsHtml = '';
     foreach ($report['rows'] as $row) {
       $change = $row['change'] === null ? '—' : (($row['change'] > 0 ? '+' : '') . $row['change'] . '%');
@@ -1654,17 +1609,22 @@ class DashboardModelPpsgen extends BaseModelPpsgen
       $tipsHtml .= '<p style="margin:0 0 10px;">' . esc_html($tip['text']) . ' <a href="' . esc_url($tip['url']) . '">' . esc_html($tip['link']) . ' &rarr;</a></p>';
     }
     $html = '<div style="font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Arial,sans-serif;font-size:15px;line-height:1.5;color:#1c1f2e;max-width:560px;">'
-      . '<h2 style="font-size:20px;margin:0 0 4px;">' . esc_html(sprintf(__('%s at a glance', 'ppsgen'), $report['month'])) . '</h2>'
-      . '<p style="margin:0 0 16px;color:#5e6378;">' . esc_html(sprintf(__('%1$s, from Customer Engagement on %2$s.', 'ppsgen'), wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES), wp_parse_url(home_url(), PHP_URL_HOST))) . '</p>'
+      . '<h2 style="font-size:20px;margin:0 0 4px;">' . esc_html(sprintf(__('%s at a glance', 'popup-by-supsystic'), $report['month'])) . '</h2>'
+      . '<p style="margin:0 0 16px;color:#5e6378;">' . esc_html(sprintf(__('%1$s, from Customer Engagement on %2$s.', 'popup-by-supsystic'), wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES), wp_parse_url(home_url(), PHP_URL_HOST))) . '</p>'
       . '<table style="border-collapse:collapse;width:100%;margin:0 0 20px;"><tr><th></th>'
       . '<th style="padding:8px 12px;text-align:right;color:#5e6378;font-weight:normal;">' . esc_html($report['month_short']) . '</th>'
       . '<th style="padding:8px 12px;text-align:right;color:#5e6378;font-weight:normal;">' . esc_html($report['prev']) . '</th><th></th></tr>' . $rowsHtml . '</table>'
-      . ($tipsHtml !== '' ? '<h3 style="font-size:16px;margin:0 0 8px;">' . esc_html__('Ideas for this month', 'ppsgen') . '</h3>' . $tipsHtml : '')
-      . '<p style="margin:20px 0;"><a href="' . esc_url($report['url']) . '" style="display:inline-block;padding:10px 18px;background:#3f51b5;color:#ffffff;text-decoration:none;border-radius:6px;">' . esc_html__('Open your dashboard', 'ppsgen') . '</a></p>'
-      . '<p style="margin:0;color:#888888;font-size:12px;">' . esc_html__('You get this because the monthly summary is switched on in Customer Engagement (Home › This month). Untick it there to stop.', 'ppsgen') . '</p>'
+      . ($tipsHtml !== '' ? '<h3 style="font-size:16px;margin:0 0 8px;">' . esc_html__('Ideas for this month', 'popup-by-supsystic') . '</h3>' . $tipsHtml : '')
+      . '<p style="margin:20px 0;"><a href="' . esc_url($report['url']) . '" style="display:inline-block;padding:10px 18px;background:#3f51b5;color:#ffffff;text-decoration:none;border-radius:6px;">' . esc_html__('Open your dashboard', 'popup-by-supsystic') . '</a></p>'
+      . '<p style="margin:0;color:#888888;font-size:12px;">' . esc_html__('You get this because the monthly summary is switched on in Customer Engagement (Home › This month). Untick it there to stop.', 'popup-by-supsystic') . '</p>'
       . '</div>';
     $helper = $this->getFrame()->core('helper');
-    $sent = (bool) $helper->sendEmail($to, '', '', $subject, $html, ['Content-Type: text/html; charset=UTF-8'], [], $this->getDefaultMailConfigId());
+    if (!is_email((string) $to)) {
+      return false;
+    }
+    // B238: sent the way automations and newsletters send (mail config 0 = the default one in Settings › Email sending,
+    // checked to exist; its own sender)
+    $sent = (bool) $helper->sendEmail($to, '', '', $subject, $html, ['Content-Type: text/html; charset=UTF-8'], [], 0);
     return $sent;
   }
 
@@ -1687,6 +1647,63 @@ class DashboardModelPpsgen extends BaseModelPpsgen
   }
 
   // Reports › Popups / Forms: one row per item with the numbers from its Stats tab
+  /**
+   * CES 2.3.0 Reports: the same numbers for the last 7 / 30 / 90 days, from what is already stored by date.
+   * Popups: views (and unique views) from the day table, clicks and submissions from the submits table (the same
+   * split as the all-time columns). Forms: successful submissions only (views and errors are all-time counters).
+   * A value that is not kept by date is null.
+   */
+  public function getReportPeriods(string $type, array $ids): array
+  {
+    global $wpdb;
+    $ids = array_values(array_filter(array_map('intval', $ids)));
+    $out = [];
+    if (!$ids || !in_array($type, ['popup', 'form'], true)) {
+      return $out;
+    }
+    $in = implode(',', $ids);
+    $today = current_time('timestamp');
+    foreach ([7, 30, 90] as $days) {
+      $since = wp_date('Y-m-d', strtotime('-' . ($days - 1) . ' day', $today));
+      $period = [];
+      foreach ($ids as $id) {
+        $period[$id] = $type === 'popup'
+          ? ['seen' => 0, 'uniq' => 0, 'clicks' => 0, 'subs' => 0, 'bounce' => null]
+          : ['views' => null, 'sent' => null, 'success' => 0, 'errors' => null];
+      }
+      if ($type === 'popup') {
+        $daily = $wpdb->prefix . 'ppsgen_popup_daily';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $daily)) === $daily) {
+          $rows = (array) $wpdb->get_results($wpdb->prepare("SELECT popup_id, SUM(total) AS seen, SUM(uniq) AS uniq FROM {$daily} WHERE event_code IN ('show', 'ces_show') AND stat_date >= %s AND popup_id IN ({$in}) GROUP BY popup_id", $since), ARRAY_A);
+          foreach ($rows as $r) {
+            if (isset($period[(int) $r['popup_id']])) {
+              $period[(int) $r['popup_id']]['seen'] = (int) $r['seen'];
+              $period[(int) $r['popup_id']]['uniq'] = (int) $r['uniq'];
+            }
+          }
+        }
+        if ($this->ppsgenTableExists('popup_submits')) {
+          $rows = (array) $wpdb->get_results($wpdb->prepare("SELECT popup_id, SUM(CASE WHEN action_type = 'submit' THEN 1 ELSE 0 END) AS subs, SUM(CASE WHEN action_type <> 'submit' THEN 1 ELSE 0 END) AS clicks FROM {$wpdb->prefix}ppsgen_popup_submits WHERE created_at >= %s AND popup_id IN ({$in}) GROUP BY popup_id", $since . ' 00:00:00'), ARRAY_A);
+          foreach ($rows as $r) {
+            if (isset($period[(int) $r['popup_id']])) {
+              $period[(int) $r['popup_id']]['subs'] = (int) $r['subs'];
+              $period[(int) $r['popup_id']]['clicks'] = (int) $r['clicks'];
+            }
+          }
+        }
+      } elseif ($this->ppsgenTableExists('form_submits')) {
+        $rows = (array) $wpdb->get_results($wpdb->prepare("SELECT form_id, COUNT(*) AS n FROM {$wpdb->prefix}ppsgen_form_submits WHERE created_date >= %s AND form_id IN ({$in}) GROUP BY form_id", $since . ' 00:00:00'), ARRAY_A);
+        foreach ($rows as $r) {
+          if (isset($period[(int) $r['form_id']])) {
+            $period[(int) $r['form_id']]['success'] = (int) $r['n'];
+          }
+        }
+      }
+      $out[$days] = $period;
+    }
+    return $out;
+  }
+
   public function getReportRows(string $type): array
   {
     global $wpdb;
@@ -1706,7 +1723,7 @@ class DashboardModelPpsgen extends BaseModelPpsgen
       $id = (int) $item['id'];
       $rows[] = [
         'id' => $id,
-        'name' => (string) $item['name'] !== '' ? (string) $item['name'] : __('Untitled', 'ppsgen'),
+        'name' => (string) $item['name'] !== '' ? (string) $item['name'] : __('Untitled', 'popup-by-supsystic'),
         'active' => !empty($item['active']),
         'stats' => $summaries[$id] ?? [],
         'edit_url' => admin_url('admin.php?page=ppsgen&tab=' . $type . '_edit&id=' . $id),
@@ -1720,9 +1737,9 @@ class DashboardModelPpsgen extends BaseModelPpsgen
     $user = wp_get_current_user();
     $to = !empty($user->user_email) ? (string) $user->user_email : (string) get_bloginfo('admin_email');
     $configId = $this->getDefaultMailConfigId();
-    $subject = sprintf(__('Test email from %s', 'ppsgen'), wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES));
-    $message = '<p>' . esc_html__('This is a test email from the Customer Engagement System. If you can read it, enquiry alerts, thank-you emails and automations can reach you too.', 'ppsgen') . '</p>'
-      . '<p>' . esc_html__('Tip: if this landed in spam, set up SMTP in Settings › Email sending.', 'ppsgen') . '</p>';
+    $subject = sprintf(__('Test email from %s', 'popup-by-supsystic'), wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES));
+    $message = '<p>' . esc_html__('This is a test email from the Customer Engagement System. If you can read it, enquiry alerts, thank-you emails and automations can reach you too.', 'popup-by-supsystic') . '</p>'
+      . '<p>' . esc_html__('Tip: if this landed in spam, set up SMTP in Settings › Email sending.', 'popup-by-supsystic') . '</p>';
     $helper = $this->getFrame()->core('helper');
     $sent = (bool) $helper->sendEmail($to, '', '', $subject, $message, [], [], $configId);
     $error = $sent ? '' : $helper->getLastMailProviderError();
@@ -1734,8 +1751,8 @@ class DashboardModelPpsgen extends BaseModelPpsgen
     ];
     update_option('ppsgen_mail_test_last', $result, false);
     $result['message'] = $sent
-      ? sprintf(__('Test email sent to %s. Check the inbox (and the spam folder).', 'ppsgen'), $to)
-      : ($error !== '' ? $error : __('The email could not be sent. Check the settings of your sending method.', 'ppsgen'));
+      ? sprintf(__('Test email sent to %s. Check the inbox (and the spam folder).', 'popup-by-supsystic'), $to)
+      : ($error !== '' ? $error : __('The email could not be sent. Check the settings of your sending method.', 'popup-by-supsystic'));
     return $result;
   }
 

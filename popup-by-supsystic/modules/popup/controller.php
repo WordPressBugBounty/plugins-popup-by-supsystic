@@ -24,6 +24,9 @@ class PopupControllerPpsgen extends BaseControllerPpsgen
       wp_send_json_error(['message' => $resModelMsg]);
     }
     if ($resModel == 'success') {
+      // version history (CES 2.3.0): what was just saved
+      require_once PPSGEN_PLUGIN_DIR . 'modules/dashboard/versions.php';
+      CesVersionsPpsgen::record('popup', (int) (!empty($obj_id) ? $obj_id : $res), is_array($data) ? $data : []);
       if (!empty($obj_id)) {
         wp_send_json_success(['message' => $resModelMsg]);
       } else {
@@ -62,18 +65,56 @@ class PopupControllerPpsgen extends BaseControllerPpsgen
     if (!current_user_can('manage_options')) {
       wp_send_json_error();
     }
-    $data = $this->getFrame()->core('request')->getVar('data', 'post');
-    if (empty($data)) {
-      wp_send_json_error();
-      wp_die();
-    }
-    $res = $this->getModel()->updateOptions($data, 'options');
-    if (!empty($res)) {
-      wp_send_json_success(['message' => __('Data is updated!', 'ppsgen')]);
+    // CES 2.3.0: Settings › Popups saves "Popups per visit" only (the model had no generic save). The page posts the
+    // form as it is (data[popup][...]); the request helper flattens arrays, so the one number is read here
+    $popup = null;
+    // phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked above
+    if (isset($_POST['data']['popup']['popups_per_visit'])) {
+      // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- a number
+      $popup = ['popups_per_visit' => absint(wp_unslash($_POST['data']['popup']['popups_per_visit']))];
+      // the analytics switch (a hidden 0 + the checkbox 1)
+      // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- 0 / 1
+      $popup['analytics_events'] = !empty($_POST['data']['popup']['analytics_events']) ? 1 : 0;
+      // the come-back tab title (CES 2.3.0)
+      // phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked above
+      $popup['tab_title_on'] = !empty($_POST['data']['popup']['tab_title_on']) ? 1 : 0;
+      // phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked above
+      $popup['tab_title_text'] = isset($_POST['data']['popup']['tab_title_text']) ? sanitize_text_field(wp_unslash((string) $_POST['data']['popup']['tab_title_text'])) : '';
     } else {
+      $payload = $this->getFrame()->core('helper')->prepareRequestPayloadData();
+      $popup = is_array($payload) && is_array($payload['popup'] ?? null) ? $payload['popup'] : null;
+    }
+    if ($popup === null) {
       wp_send_json_error();
     }
-    wp_die();
+    $this->getModel()->savePopupDefaults($popup);
+    wp_send_json_success(['message' => __('Data is updated!', 'popup-by-supsystic')]);
+  }
+
+  /** The popup list's Live switch (CES 2.3.0): turns one popup on or off, as its editor's switch + Save does */
+  public function setPopupActive()
+  {
+    check_ajax_referer('ppsgenAjaxNonce', 'nonce_code');
+    if (!current_user_can('manage_options')) {
+      wp_send_json_error();
+    }
+    $request = $this->getFrame()->core('request');
+    $id = absint($request->getVar('obj', 'post'));
+    $active = absint($request->getVar('active', 'post')) ? 1 : 0;
+    if (!$id) {
+      wp_send_json_error();
+    }
+    // A PRO popup kept view-only by an expired licence: only its status is saved (answers and stops there)
+    if (function_exists('ppsgen_save_locked_pro_item_status')) {
+      ppsgen_save_locked_pro_item_status('popup', $id, $active);
+    }
+    global $wpdb;
+    $done = $wpdb->update($wpdb->prefix . 'ppsgen_popups', ['active' => $active, 'updated_at' => current_time('mysql')], ['id' => $id]);
+    if ($done === false) {
+      wp_send_json_error();
+    }
+    do_action('ppsgen_popup_active_changed', $id, $active);
+    wp_send_json_success(['active' => $active]);
   }
 
   public function deletePopup()
@@ -86,7 +127,7 @@ class PopupControllerPpsgen extends BaseControllerPpsgen
     if (!empty($obj)) {
       $res = $this->getModel()->deletePopup($obj);
       if (!empty($res)) {
-        wp_send_json_success(['message' => __('Popup is Deleted', 'ppsgen')]);
+        wp_send_json_success(['message' => __('Popup is Deleted', 'popup-by-supsystic')]);
       }
     }
     wp_send_json_error();
@@ -103,7 +144,7 @@ class PopupControllerPpsgen extends BaseControllerPpsgen
     if (!empty($obj)) {
       $res = $this->getModel()->deletePopupSubmit($obj);
       if (!empty($res)) {
-        wp_send_json_success(['message' => __('Popup Submit is Deleted', 'ppsgen')]);
+        wp_send_json_success(['message' => __('Popup Submit is Deleted', 'popup-by-supsystic')]);
       }
     }
     wp_send_json_error();
@@ -118,7 +159,7 @@ class PopupControllerPpsgen extends BaseControllerPpsgen
     }
     $obj = (int) $this->getFrame()->core('request')->getVar('obj', 'post');
     if (!empty($obj) && $this->getModel()->resetPopupStats($obj)) {
-      wp_send_json_success(['message' => __('Popup statistics were reset.', 'ppsgen')]);
+      wp_send_json_success(['message' => __('Popup statistics were reset.', 'popup-by-supsystic')]);
     }
     wp_send_json_error();
     wp_die();
@@ -136,7 +177,7 @@ class PopupControllerPpsgen extends BaseControllerPpsgen
         $res = $this->getModel()->deletePopup((int) $obj);
       }
       if (!empty($res)) {
-        wp_send_json_success(['message' => __('Popup List is Deleted', 'ppsgen')]);
+        wp_send_json_success(['message' => __('Popup List is Deleted', 'popup-by-supsystic')]);
       }
     }
     wp_send_json_error();
@@ -149,17 +190,17 @@ class PopupControllerPpsgen extends BaseControllerPpsgen
     $popup_id = absint($request->getVar('popup_id', 'post'));
     $nonce = sanitize_text_field($request->getVar('nonce_code', 'post'));
     if (!$popup_id || !wp_verify_nonce($nonce, 'ppsgenPopupSubmit' . $popup_id)) {
-      wp_send_json_error(['message' => esc_html__('Access restricted', 'ppsgen')]);
+      wp_send_json_error(['message' => esc_html__('Access restricted', 'popup-by-supsystic')]);
     }
     if (!$this->getModel()->popupIsEnabled((int) $popup_id)) {
-      wp_send_json_error(['message' => esc_html__('Access for Popup is restricted', 'ppsgen')]);
+      wp_send_json_error(['message' => esc_html__('Access for Popup is restricted', 'popup-by-supsystic')]);
     }
     $action_type_raw = $request->getVar('action_type', 'post');
     $action_meta_raw = $request->getVar('action_meta', 'post');
     $action_type = is_string($action_type_raw) ? substr(sanitize_text_field($action_type_raw), 0, 255) : '';
     $action_meta = is_string($action_meta_raw) ? substr(sanitize_text_field($action_meta_raw), 0, 255) : '';
     if (empty($action_type)) {
-      wp_send_json_error(['message' => esc_html__('Missing action type', 'ppsgen')]);
+      wp_send_json_error(['message' => esc_html__('Missing action type', 'popup-by-supsystic')]);
     }
     $is_bounce = absint($request->getVar('is_bounce', 'post'));
     $is_unique = absint($request->getVar('is_unique', 'post'));
@@ -194,10 +235,25 @@ class PopupControllerPpsgen extends BaseControllerPpsgen
       'extra' => $extra,
     ]);
     if ($result) {
-      wp_send_json_success(['message' => esc_html__('Saved', 'ppsgen')]);
+      wp_send_json_success(['message' => esc_html__('Saved', 'popup-by-supsystic')]);
     } else {
-      wp_send_json_error(['message' => esc_html__('Save failed', 'ppsgen')]);
+      wp_send_json_error(['message' => esc_html__('Save failed', 'popup-by-supsystic')]);
     }
+  }
+
+  /** The target picker's search (When & where tab): pages, posts, products, terms and special pages, grouped */
+  public function searchTargets()
+  {
+    check_ajax_referer('ppsgenAjaxNonce', 'nonce_code');
+    if (!current_user_can('manage_options')) {
+      wp_send_json_error(['message' => esc_html__('Access restricted', 'popup-by-supsystic')], 403);
+    }
+    // phpcs:disable WordPress.Security.NonceVerification.Missing -- checked above
+    $term = isset($_POST['term']) && is_string($_POST['term']) ? sanitize_text_field(wp_unslash($_POST['term'])) : '';
+    $scope = isset($_POST['scope']) && in_array($_POST['scope'], ['products', 'shop'], true) ? sanitize_key(wp_unslash($_POST['scope'])) : 'all';
+    // phpcs:enable WordPress.Security.NonceVerification.Missing
+    $term = function_exists('mb_substr') ? mb_substr($term, 0, 100) : substr($term, 0, 100);
+    wp_send_json_success(['groups' => PopupTargetingPpsgen::search($term, $scope)]);
   }
 
   public function renderPreview()
@@ -207,11 +263,43 @@ class PopupControllerPpsgen extends BaseControllerPpsgen
       wp_send_json_error();
     }
     $data = $this->getFrame()->core('helper')->prepareRequestPayloadData();
+    // B239: the popup's own id, so custom code that names it by number also styles the preview (drawn as 999)
+    $data['popup']['source_id'] = (int) $this->getFrame()->core('request')->getVar('obj_id', 'post');
     $res = $this->getView()->renderPreview($data['popup']);
+    // A popup without elements gets a text ("Popup is empty"), not the preview parts: answer it as an error (it was
+    // read as an array and stopped the request with a PHP fatal error)
+    if (is_string($res)) {
+      wp_send_json_error(['message' => $res]);
+    }
     if (!empty($res)) {
       wp_send_json_success(['preview' => $res['html'], 'css' => $res['css'], 'styles' => $res['styles'], 'scripts' => $res['scripts'], 'inline_scripts' => $res['inline_scripts']]);
     }
     wp_send_json_error();
     wp_die();
+  }
+
+  // ---- Cd A/B test of a popup (the Stats tab's A/B card): modules/popup/ab.php CesAbPpsgen::ajax -----------------
+  public function abAddVariant()
+  {
+    require_once __DIR__ . '/ab.php';
+    CesAbPpsgen::ajax('popup', 'add', $this->getModel());
+  }
+
+  public function abSave()
+  {
+    require_once __DIR__ . '/ab.php';
+    CesAbPpsgen::ajax('popup', 'save', $this->getModel());
+  }
+
+  public function abUseWinner()
+  {
+    require_once __DIR__ . '/ab.php';
+    CesAbPpsgen::ajax('popup', 'winner', $this->getModel());
+  }
+
+  public function abRemoveVariant()
+  {
+    require_once __DIR__ . '/ab.php';
+    CesAbPpsgen::ajax('popup', 'remove', $this->getModel());
   }
 }

@@ -138,6 +138,8 @@
       this.lastHtml = '';
       this.swapToken = 0;
       this.device = DEVICES.includes(state.device) ? state.device : 'pc';
+      // a phone shows the phone view first (review 12-09); the choice made there is still remembered
+      if (window.innerWidth < 783) this.device = DEVICES.includes(state.phoneDevice) ? state.phoneDevice : 'mobile';
       // The preview is always shown (the hide button was removed), so an older stored "collapsed" state is ignored
       this.collapsed = false;
       this.overflowFixed = [];
@@ -159,6 +161,9 @@
       }
       if (window.ppsgenUnsavedGuard) {
         window.ppsgenUnsavedGuard.attach(editor);
+      }
+      if (window.ppsgenSelection) {
+        window.ppsgenSelection.attach(editor, this.cfg);
       }
       if (!$(this.cfg.left).length || typeof editor.handlePreview !== 'function') {
         return;
@@ -192,6 +197,7 @@
             <span class="ppsgenLivePreviewDevices">${deviceButtons}</span>
             <span class="ppsgenLivePreviewScale"></span>
             <span class="ppsgenLivePreviewActions">
+              <button type="button" class="ppsgenLivePreviewFold" title="${text('fold', 'Fold or unfold the preview')}" aria-label="${text('fold', 'Fold or unfold the preview')}" aria-expanded="true"><span class="dashicons dashicons-arrow-up-alt2"></span></button>
               <button type="button" class="ppsgenLivePreviewRefresh" title="${text('refresh', 'Refresh')}" aria-label="${text('refresh', 'Refresh')}"><span class="dashicons dashicons-update"></span></button>
               <button type="button" class="ppsgenLivePreviewFull" title="${text('full', 'Full preview')}" aria-label="${text('full', 'Full preview')}"><span class="dashicons dashicons-editor-expand"></span></button>
             </span>
@@ -216,6 +222,11 @@
       this.$dock.on('click', '.ppsgenLivePreviewRefresh', () => this.render());
       this.$dock.on('click', '.ppsgenLivePreviewFull', () => this.cfg.fullButton && $(this.cfg.fullButton).first().trigger('click'));
       this.$dock.on('click', '.ppsgenLivePreviewRail', () => this.setCollapsed(false));
+      this.$dock.on('click', '.ppsgenLivePreviewFold', () => {
+        const folded = !this.$dock.hasClass('cesPvFolded');
+        writeState({ [this.foldKey()]: folded });
+        this.applyFold();
+      });
 
       if (window.ResizeObserver) {
         new ResizeObserver(() => this.fit()).observe(this.$dock.find('.ppsgenLivePreviewStage')[0]);
@@ -239,7 +250,10 @@
       $(document).on('input.ppsgenLive change.ppsgenLive', () => setTimeout(() => this.tick(false), 250));
       $(document).on('mouseup.ppsgenLive', '.ppsgenCfbFieldsWrapper', () => setTimeout(() => this.tick(false), 250));
       setInterval(() => this.tick(false), 700);
-      $(window).on('resize.ppsgenLive', () => this.layout());
+      $(window).on('resize.ppsgenLive', () => {
+        this.applyFold();
+        this.layout();
+      });
       $(document).on('click.ppsgenLive', '[data-field-key]', () => setTimeout(() => this.markSelected(true), 60));
       // Clicking anywhere on the page outside the preview ends typing in the preview
       $(document).on('mousedown.ppsgenLive', () => {
@@ -251,6 +265,31 @@
 
     activeTab() {
       return $('.ppsgenObjEditTabButtonActive').first().data('tab') || null;
+    }
+
+    // Phone: the pinned preview can fold to its bar. By default it is folded on tabs without the builder (Logic,
+    // Options, Custom CSS / JS) and open on the builder; the choice is kept for each of the two.
+    foldKey() {
+      return this.visualTab() ? 'phoneFoldBuilder' : 'phoneFoldOther';
+    }
+
+    // the builder and Design: what is edited is what the preview shows
+    visualTab() {
+      return this.mode === 'between' || /^(design|template|content|fields|steps|compose)$/.test(String(this.activeTab() || ''));
+    }
+
+    applyFold() {
+      if (!this.$dock) {
+        return;
+      }
+      const narrow = window.innerWidth <= 960;
+      const stored = readState()[this.foldKey()];
+      const folded = narrow && (typeof stored === 'boolean' ? stored : !this.visualTab());
+      this.$dock.toggleClass('cesPvFolded', folded);
+      this.$dock.find('.ppsgenLivePreviewFold').attr('aria-expanded', folded ? 'false' : 'true');
+      if (!folded) {
+        setTimeout(() => this.fit(), 30);
+      }
     }
 
     place() {
@@ -283,6 +322,7 @@
       $wrapper.toggleClass('ppsgenLiveSide', mode === 'side');
       this.$dock.toggleClass('ppsgenLivePreviewOff', mode === 'off');
       this.mode = mode;
+      this.applyFold();
       this.fixOverflow(mode === 'between' ? this.$dock : null);
       if (before !== this.$dock.parent()[0] && this.lastHtml) {
         // Moving an iframe reloads it, so put the last render back
@@ -339,7 +379,13 @@
         return;
       }
       const deviceWidth = this.cfg.widths[this.device] || this.cfg.widths.pc;
-      const scale = Math.min(1, stageWidth / deviceWidth);
+      let scale = Math.min(1, stageWidth / deviceWidth);
+      // the phone view is at least a phone screen tall (a short preview, e.g. on a phone, cut the popup's bottom off):
+      // smaller instead, so the whole popup fits
+      const minHeight = this.device === 'mobile' ? 740 : 0;
+      if (minHeight && stageHeight / scale < minHeight) {
+        scale = Math.min(scale, stageHeight / minHeight);
+      }
       this.$dock.find('.ppsgenLivePreviewViewport').css({ width: Math.floor(deviceWidth * scale), height: stageHeight });
       $(this.frames).css({ width: deviceWidth, height: Math.ceil(stageHeight / scale), transform: `scale(${scale})` });
       this.$dock.find('.ppsgenLivePreviewScale').text(`${Math.round(scale * 100)}%`);
@@ -351,7 +397,7 @@
         return;
       }
       this.device = device;
-      writeState({ device });
+      writeState(window.innerWidth < 783 ? { phoneDevice: device } : { device });
       if (this.$dock) {
         this.$dock.find('.ppsgenLivePreviewDevice').each((_, btn) => $(btn).toggleClass('ppsgenLivePreviewDeviceOn', $(btn).data('device') === device).attr('aria-pressed', $(btn).data('device') === device ? 'true' : 'false'));
         this.$dock.attr('data-device', device);
@@ -456,6 +502,16 @@
         this.again = true;
         return;
       }
+      // nothing built yet (a new email or popup): say so instead of "Couldn't update the preview"
+      if (this.editor.fieldsContainer && this.editor.fieldsContainer.length && !this.editor.fieldsContainer.find('[data-field-key]').length) {
+        // B225: every element deleted: the last render goes too (it showed a popup that is not there any more)
+        if (this.lastHtml && this.frames && this.frames[this.visibleFrame]) {
+          this.lastHtml = '';
+          this.write(this.frames[this.visibleFrame], '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#ffffff"></body></html>');
+        }
+        this.status('empty');
+        return;
+      }
       this.shown = false;
       this.status('busy');
       let request;
@@ -485,7 +541,7 @@
       if (!this.$dock) {
         return;
       }
-      const labels = { busy: text('updating', 'Updating…'), ok: text('title', 'Live preview'), error: text('error', 'Couldn’t update the preview') };
+      const labels = { busy: text('updating', 'Updating…'), ok: text('title', 'Live preview'), error: text('error', 'Couldn’t update the preview'), empty: text('nothingYet', 'Add the first block to see it here') };
       this.$dock.attr('data-status', state);
       this.$dock.find('.ppsgenLivePreviewStatus').text(labels[state] || labels.ok);
     }
@@ -1396,6 +1452,7 @@
       `<div class="ppsgenMockCard"><div class="ppsgenMockImg ppsgenMockImg${n}"></div><div class="ppsgenMockLine ppsgenMockLineStrong" style="width:70%"></div><div class="ppsgenMockLine"></div><div class="ppsgenMockLine" style="width:55%"></div></div>`;
     return `<style id="ppsgen-preview-site-mock">
       html{background:#eef0f4;}
+      body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
       #ppsgenMockSite{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:#eef0f4;color:#8a93a3;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
       #ppsgenMockSite *{box-sizing:border-box;}
       .ppsgenMockHeader{display:flex;align-items:center;gap:28px;height:64px;padding:0 6%;background:#fff;border-bottom:1px solid #e3e6ec;}
@@ -1555,6 +1612,101 @@
       );
     }
   }
+
+  /**
+   * B225: the editors (popup, form, email template, campaign email) always have one element selected and its options
+   * shown on the right, so the preview never jumps wider and back. On load the first element with content (not a row /
+   * column) is selected; after a delete its neighbour (next, else previous, else its parent); after undo / redo,
+   * duplicate, drag or a block, the selection stays on an element that exists. With no element at all the options
+   * column keeps its width and says "Select an element or add one".
+   */
+  class PpsgenSelection {
+    attach(editor, cfg) {
+      const m = String((cfg && cfg.left) || '').match(/ppsgen(Popup|Form|Template|Chain)FieldsLeft/);
+      const part = m ? { Popup: 'popup', Form: 'cf', Template: 'template', Chain: 'chain' }[m[1]] : '';
+      const $right = $((cfg && cfg.right) || '').first();
+      if (!part || !$right.length || !editor || !editor.fieldsContainer || !editor.fieldsContainer.length) {
+        return;
+      }
+      this.ed = editor;
+      this.sel = `.ppsgen-${part}-col`;
+      this.$right = $right.addClass('cesRightPanel');
+      if (!$right.children('.cesRightEmpty').length) {
+        $right.prepend(`<div class="cesRightEmpty"><span class="dashicons dashicons-move" aria-hidden="true"></span>${text('selectEl', 'Select an element or add one')}</div>`);
+      }
+      this.next = '';
+      if (this.observed !== editor.fieldsContainer[0]) {
+        this.observed = editor.fieldsContainer[0];
+        new MutationObserver(() => this.soon()).observe(this.observed, { childList: true, subtree: true });
+        // the editors hide the options when nothing is selected: the column stays, the note fills it
+        new MutationObserver(() => this.soon()).observe($right[0], { attributes: true, attributeFilter: ['style'] });
+      }
+      if (!this.bound) {
+        this.bound = true;
+        // before the editor removes the element: where the selection goes next
+        document.addEventListener(
+          'click',
+          (e) => {
+            if (this.ed && e.target && e.target.closest && e.target.closest('.ppsgenCffDeleteBtn')) {
+              this.next = this.neighbour();
+            }
+          },
+          true
+        );
+      }
+      this.soon(500);
+    }
+
+    byKey(key) {
+      return key ? this.ed.fieldsContainer.find(`${this.sel}[data-field-key="${key}"]`).first() : $();
+    }
+
+    neighbour() {
+      const $cur = this.byKey(this.ed.currentFieldKey);
+      if (!$cur.length) {
+        return '';
+      }
+      const $n = $cur.nextAll(this.sel).first();
+      if ($n.length) {
+        return String($n.data('field-key') || '');
+      }
+      const $p = $cur.prevAll(this.sel).first();
+      if ($p.length) {
+        return String($p.data('field-key') || '');
+      }
+      const $up = $cur.parent().closest(this.sel);
+      return $up.length ? String($up.data('field-key') || '') : '';
+    }
+
+    soon(ms) {
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.ensure(), ms || 150);
+    }
+
+    ensure() {
+      const ed = this.ed;
+      if (!ed) {
+        return;
+      }
+      const $all = ed.fieldsContainer.find(this.sel);
+      if (!this.byKey(ed.currentFieldKey).length && $all.length) {
+        let $pick = this.byKey(this.next);
+        if (!$pick.length) {
+          $pick = $all.filter((_, el) => !['row', 'column'].includes(String($(el).data('field-type') || ''))).first();
+        }
+        if (!$pick.length) {
+          $pick = $all.first();
+        }
+        this.next = '';
+        if ($pick.length) {
+          $pick.trigger('click');
+        }
+      }
+      this.$right.toggleClass('cesRightNoSel', !this.byKey(ed.currentFieldKey).length);
+    }
+  }
+
+  window.ppsgenSelection = new PpsgenSelection();
 
   window.ppsgenUnsavedGuard = new PpsgenUnsavedGuard();
 

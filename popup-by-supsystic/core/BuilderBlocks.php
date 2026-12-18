@@ -77,8 +77,8 @@ class PpsgenBuilderBlocks
     $supports = ['html' => false, 'inserter' => true];
     register_block_type('supsystic/ces-form', [
       'api_version' => 3,
-      'title' => __('CES Form', 'ppsgen'),
-      'description' => __('Show a form made in CES: contacts go to your CES CRM and automations.', 'ppsgen'),
+      'title' => __('CES Form', 'popup-by-supsystic'),
+      'description' => __('Show a form made in CES: contacts go to your CES CRM and automations.', 'popup-by-supsystic'),
       'category' => 'supsystic',
       'editor_script' => self::SCRIPT,
       'render_callback' => [__CLASS__, 'renderFormBlock'],
@@ -89,8 +89,8 @@ class PpsgenBuilderBlocks
     ]);
     register_block_type('supsystic/ces-popup', [
       'api_version' => 3,
-      'title' => __('CES Popup', 'ppsgen'),
-      'description' => __('Show a popup made in CES inside the page, or open it on this page by its own trigger.', 'ppsgen'),
+      'title' => __('CES Popup', 'popup-by-supsystic'),
+      'description' => __('Show a popup made in CES inside the page, or open it on this page by its own trigger.', 'popup-by-supsystic'),
       'category' => 'supsystic',
       'editor_script' => self::SCRIPT,
       'render_callback' => [__CLASS__, 'renderPopupBlock'],
@@ -201,23 +201,23 @@ class PpsgenBuilderBlocks
     return $list;
   }
 
-  /** "When page loads", "On exit from site"…: the trigger names of the popup editor */
+  /** "When the page loads", "Exit intent"…: the trigger names of the popup editor */
   public static function triggerLabel(string $showOn): string
   {
     $labels = [
-      'page_load' => __('When page loads', 'ppsgen'),
-      'click_on_page' => __('User click on the page', 'ppsgen'),
-      'click_on_element' => __('User click on element', 'ppsgen'),
-      'scroll_window' => __('Scroll window', 'ppsgen'),
-      'on_exit' => __('On exit from site', 'ppsgen'),
-      'page_bottom' => __('Bottom of the page', 'ppsgen'),
-      'after_inactive' => __('After inactivity', 'ppsgen'),
-      'after_comment' => __('After user comment, review - Wordpress, WooCommerce', 'ppsgen'),
-      'after_checkout' => __('After purchasing (Checkout) - WooCommerce', 'ppsgen'),
-      'link_follow' => __('On link follow', 'ppsgen'),
-      'build_in_page' => __('Build-in page', 'ppsgen'),
-      'adblock_detected' => __('AdBlock detected', 'ppsgen'),
-      'visit_several_pages' => __('Visit several pages', 'ppsgen'),
+      'page_load' => __('When the page loads', 'popup-by-supsystic'),
+      'click_on_page' => __('Click anywhere on the page', 'popup-by-supsystic'),
+      'click_on_element' => __('Click on an element', 'popup-by-supsystic'),
+      'scroll_window' => __('Scroll', 'popup-by-supsystic'),
+      'on_exit' => __('Exit intent', 'popup-by-supsystic'),
+      'page_bottom' => __('Bottom of the page', 'popup-by-supsystic'),
+      'after_inactive' => __('After inactivity', 'popup-by-supsystic'),
+      'after_comment' => __('After a comment or review', 'popup-by-supsystic'),
+      'after_checkout' => __('After checkout', 'popup-by-supsystic'),
+      'link_follow' => __('On link follow', 'popup-by-supsystic'),
+      'build_in_page' => __('Inside the page', 'popup-by-supsystic'),
+      'adblock_detected' => __('AdBlock detected', 'popup-by-supsystic'),
+      'visit_several_pages' => __('Several pages visited', 'popup-by-supsystic'),
     ];
     return $labels[$showOn] ?? $showOn;
   }
@@ -241,7 +241,7 @@ class PpsgenBuilderBlocks
       . 'var fs = document.querySelectorAll("iframe.ppsgen-builder-preview-frame"); for (var i = 0; i < fs.length; i++) { if (fs[i].contentWindow === e.source) { fs[i].style.height = Math.max(40, Math.min(4000, parseInt(d.height, 10) || 0)) + "px"; } } });'
       . '})();</script>';
     $onload = 'try { var cs = window.getComputedStyle(this); this.contentWindow.postMessage({ ppsgenPreview: \'style\', font: cs.fontFamily, color: cs.color }, \'*\'); } catch (e) {}';
-    return $listener . '<iframe class="ppsgen-builder-preview-frame" src="' . esc_url($src) . '" title="' . esc_attr($type === 'popup' ? __('CES Popup preview', 'ppsgen') : __('CES Form preview', 'ppsgen')) . '" style="display:block;width:100%;height:120px;border:0;background:transparent;" loading="eager" onload="' . esc_attr($onload) . '"></iframe>';
+    return $listener . '<iframe class="ppsgen-builder-preview-frame" src="' . esc_url($src) . '" title="' . esc_attr($type === 'popup' ? __('CES Popup preview', 'popup-by-supsystic') : __('CES Form preview', 'popup-by-supsystic')) . '" style="display:block;width:100%;height:120px;border:0;background:transparent;" loading="eager" onload="' . esc_attr($onload) . '"></iframe>';
   }
 
   /**
@@ -259,7 +259,7 @@ class PpsgenBuilderBlocks
     $nonce = isset($_GET['nonce']) ? sanitize_text_field(wp_unslash($_GET['nonce'])) : '';
     if (!current_user_can('edit_posts') || !wp_verify_nonce($nonce, self::PREVIEW_ACTION)) {
       status_header(403);
-      echo self::previewMessage(__('The preview needs you to be signed in. Reload the editor.', 'ppsgen'));
+      echo self::previewMessage(__('The preview needs you to be signed in. Reload the editor.', 'popup-by-supsystic'));
       exit();
     }
     // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -272,7 +272,7 @@ class PpsgenBuilderBlocks
     $frame = class_exists('FramePpsgen') ? FramePpsgen::getInstance() : null;
     $module = $frame ? $frame->getModule($type) : null;
     if (!$module) {
-      echo self::previewMessage(__('CES is not set up yet: open CES in wp-admin once, then reload the editor.', 'ppsgen'));
+      echo self::previewMessage(__('CES is not set up yet: open CES in wp-admin once, then reload the editor.', 'popup-by-supsystic'));
       exit();
     }
     // A preview is not a visit: a form inside a popup is drawn through its shortcode, which would count a view
@@ -283,7 +283,7 @@ class PpsgenBuilderBlocks
       $res = $id && $module->getModel()->getFormById($id) ? $module->getView()->renderPreview([], $id) : null;
     }
     if (!is_array($res) || empty($res['html'])) {
-      echo self::previewMessage(is_string($res) && $res !== '' ? $res : ($type === 'popup' ? __('This popup was not found.', 'ppsgen') : __('This form was not found.', 'ppsgen')));
+      echo self::previewMessage(is_string($res) && $res !== '' ? $res : ($type === 'popup' ? __('This popup was not found.', 'popup-by-supsystic') : __('This form was not found.', 'popup-by-supsystic')));
       exit();
     }
     // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a whole page made of CES's own preview parts
@@ -338,8 +338,8 @@ class PpsgenBuilderBlocks
       'prefix' => 'ppsgen',
       'cookiePath' => defined('COOKIEPATH') && COOKIEPATH ? COOKIEPATH : '/',
       'cfvNotices' => [
-        'captchaRequired' => esc_html__('Captcha is required.', 'ppsgen'),
-        'required' => esc_html__('This field is required.', 'ppsgen'),
+        'captchaRequired' => esc_html__('Captcha is required.', 'popup-by-supsystic'),
+        'required' => esc_html__('This field is required.', 'popup-by-supsystic'),
       ],
       'cfvInputMaskDef' => $component && method_exists($component, 'getInputMaskDef') ? $component->getInputMaskDef() : [],
     ];
@@ -508,13 +508,13 @@ class PpsgenBuilderBlocks
     $wpAdminBar->add_menu([
       'parent' => 'new-content',
       'id' => 'ppsgen-admin-bar-new-form',
-      'title' => $icon . esc_html__('Form', 'ppsgen'),
+      'title' => $icon . esc_html__('Form', 'popup-by-supsystic'),
       'href' => admin_url('admin.php?page=ppsgen&tab=template_add&template_type=form'),
     ]);
     $wpAdminBar->add_menu([
       'parent' => 'new-content',
       'id' => 'ppsgen-admin-bar-new-popup',
-      'title' => $icon . esc_html__('Popup', 'ppsgen'),
+      'title' => $icon . esc_html__('Popup', 'popup-by-supsystic'),
       'href' => admin_url('admin.php?page=ppsgen&tab=template_add&template_type=popup'),
     ]);
   }

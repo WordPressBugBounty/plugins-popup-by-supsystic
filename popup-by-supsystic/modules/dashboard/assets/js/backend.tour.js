@@ -29,10 +29,11 @@ jQuery(function ($) {
     '</div>'
   ).appendTo($body);
 
-  $popover.find('.ppsgenTourClose').html('<span class="dashicons dashicons-no-alt"></span>').attr('aria-label', data.close_text || 'Close tutorial');
-  $popover.find('.ppsgenTourPrevBtn').text(data.prev_text || 'Prev');
+  $popover.find('.ppsgenTourClose').html('<span class="dashicons dashicons-no-alt"></span>').attr('aria-label', data.close_text || ppsgenT('Close tutorial'));
+  $popover.find('.ppsgenTourPrevBtn').text(data.prev_text || ppsgenT('Prev'));
 
   let repositionTimer = null;
+  let renderTimer = null;
   let currentStepIndex = 0;
   let currentTourId = defaultTourId;
 
@@ -184,6 +185,9 @@ jQuery(function ($) {
   }
 
   function finishTour() {
+    window.clearTimeout(renderTimer);
+    window.clearTimeout(repositionTimer);
+    markTourSeen(currentTourId);
     currentStepIndex = 0;
     setTourActive(false, currentTourId, 0);
     if (window.history && window.history.replaceState) {
@@ -288,7 +292,12 @@ jQuery(function ($) {
       $target.get(0).scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
     }
 
-    window.setTimeout(function () {
+    window.clearTimeout(renderTimer);
+    renderTimer = window.setTimeout(function () {
+      // closed in the meantime: do not bring the dark layer back
+      if (!isTourActive()) {
+        return;
+      }
       $target = findTarget(step.selector || '');
       if ($target.length) {
         rect = $target.get(0).getBoundingClientRect();
@@ -311,7 +320,7 @@ jQuery(function ($) {
       $popover.find('.ppsgenTourTitle').text(step.title || '');
       $popover.find('.ppsgenTourText').text(step.text || '');
       $popover.find('.ppsgenTourPrevBtn').prop('disabled', index === 0);
-      $popover.find('.ppsgenTourNextBtn').text(index >= steps.length - 1 ? (data.finish_text || 'Finish') : (data.next_text || 'Next'));
+      $popover.find('.ppsgenTourNextBtn').text(index >= steps.length - 1 ? (data.finish_text || ppsgenT('Finish')) : (data.next_text || ppsgenT('Next')));
       $popover.addClass('ppsgenTourPopoverActive').css({ top: 16, left: 16 });
       placePopover(rect, step.placement || 'bottom');
     }, $target.length ? 280 : 40);
@@ -367,7 +376,9 @@ jQuery(function ($) {
     return;
   }
 
-  if (data.auto_start !== false && data.auto_tour_map && typeof data.auto_tour_map === 'object') {
+  // Tours open only from the Help / Start tour buttons. wp_localize_script turns PHP false into "", so only an
+  // explicit true / "1" starts a tour by itself.
+  if ((data.auto_start === true || data.auto_start === '1') && data.auto_tour_map && typeof data.auto_tour_map === 'object') {
     const autoTourId = data.auto_tour_map[getCurrentTab()] || '';
     if (autoTourId && tours[autoTourId] && !hasTourBeenSeen(autoTourId)) {
       window.setTimeout(function () {

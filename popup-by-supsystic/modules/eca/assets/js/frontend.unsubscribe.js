@@ -1,3 +1,5 @@
+// The plugin's texts (CES 2.3.0): ppsgenT is printed by CES before its scripts; a page cached without it still works
+window.ppsgenT = window.ppsgenT || function (s) { return s; };
 jQuery(document).on('click', '.ppsgenEcaSubmitUnsubscribe', function (e) {
   e.preventDefault();
   const button = jQuery(this);
@@ -21,7 +23,7 @@ jQuery(document).on('click', '.ppsgenEcaSubmitUnsubscribe', function (e) {
       }
     },
     error: function () {
-      alert('Network error. Please try again later.');
+      alert(ppsgenT('Network error. Please try again later.'));
     },
   });
 });

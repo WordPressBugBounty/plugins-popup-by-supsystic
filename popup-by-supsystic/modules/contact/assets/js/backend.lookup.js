@@ -11,11 +11,26 @@ jQuery(document).ready(function ($) {
     };
   }
 
-  function getI18n(key, fallback) {
+  function getI18n(key, fallback, $lookup) {
+    // a lookup may name its own texts (data-msg-searching, data-msg-no-results, data-msg-search-error)
+    var own = $lookup && $lookup.attr('data-msg-' + key.replace(/_/g, '-'));
+    if (own) {
+      return own;
+    }
     if (typeof ppsgenContactLookupI18n !== 'undefined' && ppsgenContactLookupI18n[key]) {
       return ppsgenContactLookupI18n[key];
     }
     return fallback;
+  }
+
+  // the value when nothing is picked (data-empty-value, e.g. "0"); a changed value tells the page (option toggles)
+  function setLookupValue($lookup, value) {
+    var empty = $lookup.attr('data-empty-value');
+    var $input = getValueInput($lookup);
+    var next = value ? String(value) : (empty !== undefined ? String(empty) : '');
+    if (String($input.val()) !== next) {
+      $input.val(next).trigger('change');
+    }
   }
 
   function escapeHtml(value) {
@@ -60,7 +75,7 @@ jQuery(document).ready(function ($) {
   function selectLookupItem($lookup, item) {
     var id = parseInt(item && item.id ? item.id : 0, 10);
     var label = item && item.label ? String(item.label) : '';
-    getValueInput($lookup).val(id > 0 ? id : '');
+    setLookupValue($lookup, id > 0 ? id : '');
     getSearchInput($lookup).val(label).attr('data-selected-label', label);
     $lookup.data('selected-id', id > 0 ? id : 0);
     $lookup.data('selected-label', label);
@@ -74,7 +89,7 @@ jQuery(document).ready(function ($) {
     if (currentValue === selectedLabel) {
       return;
     }
-    getValueInput($lookup).val('');
+    setLookupValue($lookup, '');
     $search.attr('data-selected-label', '');
     $lookup.data('selected-id', 0);
     $lookup.data('selected-label', '');
@@ -83,7 +98,7 @@ jQuery(document).ready(function ($) {
   function renderLookupResults($lookup, items) {
     var $dropdown = getDropdown($lookup);
     if (!items || !items.length) {
-      renderDropdownMessage($lookup, getI18n('no_results', 'No matching contacts found.'), 'is-empty');
+      renderDropdownMessage($lookup, getI18n('no_results', 'No matching contacts found.', $lookup), 'is-empty');
       return;
     }
     var html = '<div class="ppsgenContactLookupResults">';
@@ -117,7 +132,7 @@ jQuery(document).ready(function ($) {
     }
 
     $lookup.addClass('is-loading');
-    renderDropdownMessage($lookup, getI18n('searching', 'Searching contacts...'), 'is-loading');
+    renderDropdownMessage($lookup, getI18n('searching', 'Searching contacts...', $lookup), 'is-loading');
 
     var xhr = $.post(ajaxurl, {
       action: searchAction,
@@ -132,7 +147,7 @@ jQuery(document).ready(function ($) {
 
     xhr.done(function (response) {
       if (!response || response.success !== true || !response.data) {
-        renderDropdownMessage($lookup, getI18n('search_error', 'Unable to search contacts right now.'), 'is-error');
+        renderDropdownMessage($lookup, getI18n('search_error', 'Unable to search contacts right now.', $lookup), 'is-error');
         return;
       }
       renderLookupResults($lookup, response.data.items || []);
@@ -140,7 +155,7 @@ jQuery(document).ready(function ($) {
       if (textStatus === 'abort') {
         return;
       }
-      renderDropdownMessage($lookup, getI18n('search_error', 'Unable to search contacts right now.'), 'is-error');
+      renderDropdownMessage($lookup, getI18n('search_error', 'Unable to search contacts right now.', $lookup), 'is-error');
     }).always(function () {
       $lookup.removeClass('is-loading');
       $lookup.removeData('lookup-xhr');
@@ -161,7 +176,8 @@ jQuery(document).ready(function ($) {
     var $lookup = $(this).closest('.ppsgenContactLookup');
     var value = $.trim($(this).val() || '');
     var minLength = parseInt($lookup.data('min-length'), 10) || 2;
-    if (value.length >= minLength && getValueInput($lookup).val() === '') {
+    var empty = $lookup.attr('data-empty-value');
+    if (value.length >= minLength && (getValueInput($lookup).val() === '' || (empty !== undefined && getValueInput($lookup).val() === String(empty)))) {
       debouncedSearch($lookup, value);
     }
   });

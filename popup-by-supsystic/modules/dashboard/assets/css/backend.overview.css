@@ -1,281 +1,317 @@
-.ppsgenOverviewPage {
+/*
+ * Home › How CES works (#ces-about, CES 2.3.0): what the Help page said, in the look of Home.
+ * Colours come from the --ces-* theme colours, so the light and the dark theme need no rules of their own.
+ */
+body.ppsgen-ui .ppsgenAbout {
   display: grid;
-  gap: 24px;
+  gap: 16px;
+  margin-top: 28px;
+  scroll-margin-top: 104px;
 }
 
-.ppsgenOverviewHero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 28px;
-  align-items: stretch;
-  min-height: 330px;
-  padding: 30px;
-  border: 1px solid rgba(39, 73, 143, 0.12);
-  border-radius: 8px;
-  background: linear-gradient(135deg, #f8fbff 0%, #eef4ff 52%, #e8fbff 100%);
-  box-shadow: 0 14px 34px rgba(21, 44, 105, 0.10);
-}
-
-.ppsgenOverviewHeroContent {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  max-width: 760px;
-}
-
-.ppsgenOverviewEyebrow {
-  margin-bottom: 12px;
-  color: #1f5eff;
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
-
-.ppsgenOverviewHero h2 {
-  margin: 0 0 14px;
-  color: #10214d;
-  font-size: 34px;
-  line-height: 1.12;
-}
-
-.ppsgenOverviewHero p {
-  max-width: 680px;
+body.ppsgen-ui .ppsgenAbout .ppsgenAboutTitle {
   margin: 0;
-  color: #475569;
-  font-size: 15px;
-  line-height: 1.65;
-}
-
-.ppsgenOverviewActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 24px;
-}
-
-.ppsgenOverviewPrimaryBtn,
-.ppsgenOverviewSecondaryBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 42px;
-  padding: 0 15px;
-  border-radius: 8px;
-  border: 1px solid rgba(31, 94, 255, 0.26);
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 850;
-  line-height: 1;
-  text-decoration: none;
-}
-
-.ppsgenOverviewPrimaryBtn {
-  background: #1f5eff;
-  color: #ffffff;
-}
-
-.ppsgenOverviewSecondaryBtn {
-  background: #ffffff;
-  color: #1f3f98;
-}
-
-.ppsgenOverviewPrimaryBtn:hover {
-  background: #174bd0;
-  color: #ffffff;
-}
-
-.ppsgenOverviewSecondaryBtn:hover {
-  background: #eef4ff;
-  color: #17337e;
-}
-
-.ppsgenOverviewPrimaryBtn .dashicons,
-.ppsgenOverviewSecondaryBtn .dashicons {
-  width: 16px;
-  height: 16px;
-  font-size: 16px;
-  line-height: 16px;
-}
-
-.ppsgenOverviewHeroPanel {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 8px;
-}
-
-.ppsgenOverviewFlowCard {
-  display: grid;
-  grid-template-columns: 38px minmax(0, 1fr);
-  gap: 3px 12px;
-  align-items: center;
-  padding: 14px;
-  border: 1px solid rgba(39, 73, 143, 0.12);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.76);
-  box-shadow: 0 10px 22px rgba(21, 44, 105, 0.08);
-}
-
-.ppsgenOverviewFlowCardActive {
-  border-color: rgba(31, 94, 255, 0.26);
-  background: #ffffff;
-}
-
-.ppsgenOverviewFlowCard .dashicons {
-  grid-row: span 2;
-  width: 38px;
-  height: 38px;
-  border-radius: 8px;
-  background: #eef4ff;
-  color: #1f5eff;
+  padding: 0;
+  color: var(--ces-tx);
   font-size: 20px;
-  line-height: 38px;
-  text-align: center;
+  font-weight: 700;
+  line-height: 1.3;
 }
 
-.ppsgenOverviewFlowCard strong {
-  color: #172554;
-  font-size: 14px;
+/* only inside our cards: the PRO prices below are a component with its own type */
+body.ppsgen-ui .ppsgenAbout .ppsgenCard h3 {
+  margin: 0 0 6px;
+  padding: 0;
+  color: var(--ces-tx);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
 }
 
-.ppsgenOverviewFlowCard small {
-  color: #64748b;
-  font-size: 12px;
-  font-weight: 650;
-}
-
-.ppsgenOverviewFlowLine {
-  width: 2px;
-  height: 14px;
-  margin-left: 32px;
-  background: rgba(31, 94, 255, 0.20);
-}
-
-.ppsgenOverviewLegacyNotice,
-.ppsgenOverviewCompare {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 20px 22px;
-  border: 1px solid rgba(31, 94, 255, 0.16);
-  border-radius: 8px;
-  background: #ffffff;
-  box-shadow: 0 10px 24px rgba(21, 44, 105, 0.08);
-}
-
-.ppsgenOverviewLegacyNotice h3,
-.ppsgenOverviewCompare h3,
-.ppsgenOverviewFeature h3 {
-  margin: 0 0 8px;
-  color: #172554;
-  font-size: 16px;
-  line-height: 1.25;
-}
-
-.ppsgenOverviewLegacyNotice p,
-.ppsgenOverviewCompare p,
-.ppsgenOverviewFeature p {
+body.ppsgen-ui .ppsgenAbout .ppsgenCard p {
   margin: 0;
-  color: #52607a;
+  color: var(--ces-mut);
   font-size: 13px;
   line-height: 1.55;
 }
 
-.ppsgenOverviewFeatureGrid {
+body.ppsgen-ui .ppsgenAbout .ppsgenCard {
+  padding: 20px 22px;
+}
+
+/* the move from Classic PopUp: first, with a green tick */
+body.ppsgen-ui .ppsgenAboutNote {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-left: 4px solid #16a34a;
+}
+
+body.ppsgen-ui .ppsgenAboutNoteIco {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(22, 163, 74, 0.12);
+  color: #16a34a;
+  font-size: 22px;
+  line-height: 38px;
+  text-align: center;
+}
+
+body.ppsgen-ui .ppsgenAboutNoteText {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+body.ppsgen-ui .ppsgenAboutNote > .ppsgenBtnSecondary {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* one workspace: the words on the left, Popup → Form → CRM → Email on the right */
+body.ppsgen-ui .ppsgenAboutHero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 24px;
+  align-items: center;
+  background: linear-gradient(135deg, var(--ces-surf) 0%, var(--ces-surf) 45%, var(--ces-ic) 100%);
+}
+
+body.ppsgen-ui .ppsgenAbout .ppsgenAboutHero h3 {
+  margin-bottom: 8px;
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+body.ppsgen-ui .ppsgenAbout .ppsgenAboutHero p {
+  font-size: 14px;
+}
+
+body.ppsgen-ui .ppsgenAboutActs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+body.ppsgen-ui .ppsgenAboutActs .dashicons {
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  font-size: 16px;
+  line-height: 16px;
+}
+
+body.ppsgen-ui .ppsgenAboutFlow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+}
+
+body.ppsgen-ui .ppsgenAboutFlow li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin: 0;
+  padding: 14px 12px;
+  border: 1px solid var(--ces-line);
+  border-radius: 12px;
+  background: var(--ces-surf);
+  box-shadow: var(--ces-shadow);
+}
+
+/* the arrow to the next step */
+body.ppsgen-ui .ppsgenAboutFlow li + li::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -18px;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  background: var(--ces-pri);
+  opacity: 0.55;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='m13 6 6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='m13 6 6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+body.ppsgen-ui .ppsgenAboutFlow .dashicons,
+body.ppsgen-ui .ppsgenAboutPart .dashicons {
+  width: 36px;
+  height: 36px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  background: var(--ces-ic);
+  color: var(--ces-ict);
+  font-size: 20px;
+  line-height: 36px;
+  text-align: center;
+}
+
+body.ppsgen-ui .ppsgenAboutFlow li:first-child .dashicons {
+  background: linear-gradient(135deg, var(--ces-pri), var(--ces-acc));
+  color: #ffffff;
+}
+
+body.ppsgen-ui .ppsgenAboutFlow b {
+  color: var(--ces-tx);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+body.ppsgen-ui .ppsgenAboutFlow small {
+  color: var(--ces-mut);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* the four parts of CES */
+body.ppsgen-ui .ppsgenAboutGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
 }
 
-.ppsgenOverviewFeature {
-  min-height: 190px;
-  padding: 20px;
-  border: 1px solid rgba(39, 73, 143, 0.12);
-  border-radius: 8px;
-  background: #ffffff;
-  box-shadow: 0 10px 24px rgba(21, 44, 105, 0.07);
+body.ppsgen-ui .ppsgenAboutPart .dashicons {
+  display: block;
+  margin-bottom: 12px;
 }
 
-.ppsgenOverviewFeature .dashicons {
-  width: 40px;
-  height: 40px;
-  margin-bottom: 14px;
-  border-radius: 8px;
-  background: #eef4ff;
-  color: #1f5eff;
-  font-size: 22px;
-  line-height: 40px;
-  text-align: center;
+/* what changed from Classic PopUp */
+body.ppsgen-ui .ppsgenAboutCompare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
 }
 
-.ppsgenOverviewCompare {
-  align-items: flex-start;
-}
-
-.ppsgenOverviewCompare > div {
-  max-width: 520px;
-}
-
-.ppsgenOverviewCompare ul {
+body.ppsgen-ui .ppsgenAboutCompare ul {
   display: grid;
   gap: 8px;
-  min-width: 320px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.ppsgenOverviewCompare li {
+body.ppsgen-ui .ppsgenAboutCompare li {
   position: relative;
   margin: 0;
-  padding-left: 22px;
-  color: #26344f;
+  padding-left: 24px;
+  color: var(--ces-tx2);
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.45;
 }
 
-.ppsgenOverviewCompare li::before {
+body.ppsgen-ui .ppsgenAboutCompare li::before {
   content: "✓";
   position: absolute;
   left: 0;
-  color: #1f8f64;
+  top: 0;
+  color: #16a34a;
   font-weight: 900;
 }
 
+body.ppsgen-ui.ppsgen-theme-dark .ppsgenAboutCompare li::before,
+body.ppsgen-ui.ppsgen-theme-dark .ppsgenAboutNoteIco {
+  color: #4ade80;
+}
+
+body.ppsgen-ui .ppsgenAboutPrices {
+  margin-top: 12px;
+}
+
 @media (max-width: 1280px) {
-  .ppsgenOverviewFeatureGrid {
+  body.ppsgen-ui .ppsgenAboutGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 960px) {
-  .ppsgenOverviewHero,
-  .ppsgenOverviewCompare,
-  .ppsgenOverviewLegacyNotice {
-    grid-template-columns: 1fr;
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .ppsgenOverviewHero {
-    display: grid;
+@media (max-width: 1100px) {
+  body.ppsgen-ui .ppsgenAboutHero {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 640px) {
-  .ppsgenOverviewHero {
-    padding: 22px;
+@media (max-width: 782px) {
+  /* the top bar does not stay on screen here: only the WordPress bar (fixed down to 600px) */
+  body.ppsgen-ui .ppsgenAbout {
+    scroll-margin-top: 62px;
   }
 
-  .ppsgenOverviewHero h2 {
-    font-size: 26px;
+  body.ppsgen-ui .ppsgenAboutNote {
+    flex-wrap: wrap;
+    align-items: flex-start;
   }
 
-  .ppsgenOverviewFeatureGrid {
-    grid-template-columns: 1fr;
+  body.ppsgen-ui .ppsgenAboutNoteText {
+    flex-basis: calc(100% - 52px);
+  }
+
+  body.ppsgen-ui .ppsgenAboutCompare {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+
+@media (max-width: 600px) {
+  body.ppsgen-ui .ppsgenAbout {
+    scroll-margin-top: 16px;
+  }
+
+  body.ppsgen-ui .ppsgenAbout .ppsgenCard {
+    padding: 16px;
+  }
+
+  body.ppsgen-ui .ppsgenAbout .ppsgenAboutHero h3 {
+    font-size: 18px;
+  }
+
+  /* phones: the steps go two by two, the arrows point down the pairs */
+  body.ppsgen-ui .ppsgenAboutFlow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 22px;
+  }
+
+  body.ppsgen-ui .ppsgenAboutFlow li:nth-child(3)::before {
+    display: none;
+  }
+
+  body.ppsgen-ui .ppsgenAboutGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  /* the icon beside the name, not on a line of its own */
+  body.ppsgen-ui .ppsgenAboutPart {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    column-gap: 12px;
+    align-items: center;
+  }
+
+  body.ppsgen-ui .ppsgenAboutPart .dashicons {
+    margin: 0;
+  }
+
+  body.ppsgen-ui .ppsgenAbout .ppsgenAboutPart h3 {
+    margin: 0;
+  }
+
+  body.ppsgen-ui .ppsgenAbout .ppsgenAboutPart p {
+    grid-column: 1 / -1;
+    margin-top: 10px;
+  }
+
+  body.ppsgen-ui .ppsgenAboutNote > .ppsgenBtnSecondary {
+    width: 100%;
+    justify-content: center;
   }
 }

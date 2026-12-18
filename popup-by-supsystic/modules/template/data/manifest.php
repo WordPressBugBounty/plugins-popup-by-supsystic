@@ -16,10 +16,165 @@ return array (
     'file' => 'email_basic_light.json',
     'sha256' => '945141900690ec8c00d62bcbd10f347591a50ebf1a10824b8fc5309a82336fd4',
   ),
+  'email_free_appointment_confirmed' => 
+  array (
+    'file' => 'email_free_appointment_confirmed.json',
+    'sha256' => 'ba7d90a7e453874d162b6c4ae643ff146fa09a11ed7fbeccece903846c2d12f6',
+  ),
+  'email_free_appointment_reminder' => 
+  array (
+    'file' => 'email_free_appointment_reminder.json',
+    'sha256' => '230e7e706c28311107097a7916f80cdfce390bdd334bae5502c90ff86e33d169',
+  ),
+  'email_free_discount_code' => 
+  array (
+    'file' => 'email_free_discount_code.json',
+    'sha256' => 'e3fa6cc59e0754312e6bf05d6a3308036e67bfd36cffdee6927283a9f5a1282d',
+  ),
+  'email_free_enquiry_thanks' => 
+  array (
+    'file' => 'email_free_enquiry_thanks.json',
+    'sha256' => '8d60b29f9035dfe39d48c87ff1e9355da65bd8de5cf81573c26999265ca48189',
+  ),
+  'email_free_feedback_thanks' => 
+  array (
+    'file' => 'email_free_feedback_thanks.json',
+    'sha256' => '4abe96333bb5659e1ad7d790f881a1c9e97900c8138ab8486e373622c6c876e3',
+  ),
+  'email_free_follow_up' => 
+  array (
+    'file' => 'email_free_follow_up.json',
+    'sha256' => 'fb5e598db3ec353695e4be628ef4533a986fb91d09944c5faf4cc2a61a805b49',
+  ),
+  'email_free_fresh_start' => 
+  array (
+    'file' => 'email_free_fresh_start.json',
+    'sha256' => '2272fa8ce3fe2adfdf689a1d52136e1b8ac11f74364ce2338879f51feca2f949',
+  ),
+  'email_free_launch_live' => 
+  array (
+    'file' => 'email_free_launch_live.json',
+    'sha256' => 'c031864027647fef593980c77130ad98e7366c0470c571443671685904926e81',
+  ),
+  'email_free_quote_follow_up' => 
+  array (
+    'file' => 'email_free_quote_follow_up.json',
+    'sha256' => 'fa7f67b985e22b320cd38e13c11f862cf8f07e1da62c3a2318775095ac5e93e9',
+  ),
+  'email_free_review_request' => 
+  array (
+    'file' => 'email_free_review_request.json',
+    'sha256' => 'a42ce0d43ee19f2260e6e17bed294f2548a9d3ee5a72e23548830cf8e65b1dea',
+  ),
+  'email_free_sale_announcement' => 
+  array (
+    'file' => 'email_free_sale_announcement.json',
+    'sha256' => 'cd7c2e7b798983dd5b168bec5810e7523a26ae0513d4c032fc45482374d7b20c',
+  ),
+  'email_free_we_miss_you' => 
+  array (
+    'file' => 'email_free_we_miss_you.json',
+    'sha256' => '70de391f695fe6eca1bb496317566115ee6671dad624cc97395d1913e8399866',
+  ),
+  'email_free_welcome' => 
+  array (
+    'file' => 'email_free_welcome.json',
+    'sha256' => '5055f983f824ecd97f21ab97f5114776277f9d01de929a9ac70bf07e3b69ff3a',
+  ),
+  'email_free_year_in_review' => 
+  array (
+    'file' => 'email_free_year_in_review.json',
+    'sha256' => '925c575d752fcce02e85d7cfd1e822cd44c78ca55cf27552266c735baa491ee6',
+  ),
   'form_data_collection_alpha' => 
   array (
     'file' => 'form_data_collection_alpha.json',
     'sha256' => 'ebbfdbbe61c69aab1cc37ca8f6a71f5461536edccd006a3d54f44dc3be702baa',
+  ),
+  'form_free_appointment' => 
+  array (
+    'file' => 'form_free_appointment.json',
+    'sha256' => 'a757fd5d1211db74cbf88342fe578c5d2706208601449dbeb77fd387e15f6d92',
+  ),
+  'form_free_callback' => 
+  array (
+    'file' => 'form_free_callback.json',
+    'sha256' => '64a7594e9bdfa0d786a23be58bcca0b895a3f1dfc1e255a56d1e2834206f0d8f',
+  ),
+  'form_free_exit_help' => 
+  array (
+    'file' => 'form_free_exit_help.json',
+    'sha256' => '32431238d487ac76ad05b3a160c148173512a5450449c2e3654ade8349061117',
+  ),
+  'form_free_exit_offer' => 
+  array (
+    'file' => 'form_free_exit_offer.json',
+    'sha256' => 'fe959f4fbea17e3b5fdc15876ea6893854c53c7a862b559e814faa33533e1f63',
+  ),
+  'form_free_gift_card' => 
+  array (
+    'file' => 'form_free_gift_card.json',
+    'sha256' => '67dd534ba8a50ba4a6e0d18c45c2ee2331ef70f86cd06ed430f06e9549e0a78f',
+  ),
+  'form_free_happy_holidays' => 
+  array (
+    'file' => 'form_free_happy_holidays.json',
+    'sha256' => 'b235f4c77303e6860105721059811b4c305510151ce7e1b2da8c974efcfc1803',
+  ),
+  'form_free_launch_waitlist' => 
+  array (
+    'file' => 'form_free_launch_waitlist.json',
+    'sha256' => '450ad7849a50377b95df232a5d9105e681a66a3f9a315dcc5f982c27d56d4648',
+  ),
+  'form_free_lead_magnet' => 
+  array (
+    'file' => 'form_free_lead_magnet.json',
+    'sha256' => 'fad49c4ed4824c2fc7f1989166031f8ff9da6913ea9498a625fe4bddbc79c63e',
+  ),
+  'form_free_newsletter_card' => 
+  array (
+    'file' => 'form_free_newsletter_card.json',
+    'sha256' => '3913ee5b31ef12b790d713d587517da3c0b9c2034da1aac236728f411e967a83',
+  ),
+  'form_free_plans_2027' => 
+  array (
+    'file' => 'form_free_plans_2027.json',
+    'sha256' => '52c4b255e213bc7d0ae5d129f26a283187c7afd7e056dfc06f0ddfcb693b0887',
+  ),
+  'form_free_quick_enquiry' => 
+  array (
+    'file' => 'form_free_quick_enquiry.json',
+    'sha256' => '29437877b1e2edd56288fb4daca08d4dd3b716232e18b71557a5a8ecbc3c41a9',
+  ),
+  'form_free_quick_survey' => 
+  array (
+    'file' => 'form_free_quick_survey.json',
+    'sha256' => '557545df203e0cffdaa45b2b1c66d8dbc4f4a5d7b685f8dc10ed54157c013dbb',
+  ),
+  'form_free_review_stars' => 
+  array (
+    'file' => 'form_free_review_stars.json',
+    'sha256' => '6e3217e1355a38ed6fa2b65bee09b5b9a98bdbcd98515e9a35334841758e097e',
+  ),
+  'form_free_slidein_subscribe' => 
+  array (
+    'file' => 'form_free_slidein_subscribe.json',
+    'sha256' => '735085347c9b6364ae7c6f18ff4888f78b18a756f03f5bdd30c53afdfc38d3ca',
+  ),
+  'form_free_we_miss_you' => 
+  array (
+    'file' => 'form_free_we_miss_you.json',
+    'sha256' => '0f0989e5f4f64e06568cddeb9ed1745239bf3ef8ad99fe0901b8be96feed24d1',
+  ),
+  'form_free_webinar' => 
+  array (
+    'file' => 'form_free_webinar.json',
+    'sha256' => 'b0949c69e6857ee5a3ebd809aea6876a97e7d517456163ecf3f7f04c6c4a1509',
+  ),
+  'form_free_welcome_code' => 
+  array (
+    'file' => 'form_free_welcome_code.json',
+    'sha256' => '24aeadcccc786a3b953dce8e09f623430de5bedd8a83fdf1966d4eece76fd230',
   ),
   'form_login_alpha' => 
   array (
@@ -39,7 +194,7 @@ return array (
   'form_shop_welcome_discount' => 
   array (
     'file' => 'form_shop_welcome_discount.json',
-    'sha256' => '2e6f475603c4c358b073502c4244ce10f26c20d0681f699d64dab40f00109088',
+    'sha256' => 'd8ad0127cabcc744c441f3f8d6d363378282b9cd7e8e58aba76e5d239fe049f3',
   ),
   'form_signup_alpha' => 
   array (
@@ -49,12 +204,12 @@ return array (
   'form_slidein_blog_subscribe' => 
   array (
     'file' => 'form_slidein_blog_subscribe.json',
-    'sha256' => '255023017b54149b1fd11680f9ec859d9d20bf0cb042b598278193f3e026dc68',
+    'sha256' => 'b27fd58143dc82a40a5e012c8b60330e8d769709b2813dcf662474bb5a47bd11',
   ),
   'form_subscribe_alpha' => 
   array (
     'file' => 'form_subscribe_alpha.json',
-    'sha256' => '1d9928972924d7a66043ef194a8596bd3137817e85490771383a792412488134',
+    'sha256' => 'c96f5d8c2707f2d8fcff5a885ed241a70b9c32cfdc2558c3c78c313f7ff4aafd',
   ),
   'form_update_contact_alpha' => 
   array (
@@ -64,32 +219,142 @@ return array (
   'popup_bar_announcement' => 
   array (
     'file' => 'popup_bar_announcement.json',
-    'sha256' => '7a56a3c2979ea4a44851579b4d3529a10515eddbec870639a2d601e578e73e74',
+    'sha256' => '4a27acddf4babe8564aaccde042dec5b363a946f508f5502c42129e4464a9dc6',
   ),
   'popup_bottom_subscribe_social_alpha' => 
   array (
     'file' => 'popup_bottom_subscribe_social_alpha.json',
-    'sha256' => '6d249a51f8130b9f7bb35413ab94980c34ef8e28d424750fbdd04b7584428bd0',
+    'sha256' => 'fc8fdc76f1713e7de5a22fdbe06a81ad396a4c8d14a71ab3fec1e9dd01f715af',
   ),
   'popup_cookie_notice' => 
   array (
     'file' => 'popup_cookie_notice.json',
-    'sha256' => '4ea308b2eab9a512150b3d890078c59a03e2f0fa60ad29b9f95fc3ce7f3cfbf5',
+    'sha256' => '74897fc9f4ad6344a931ef606829a0be16fd91c8f88297d8e07491a49d6c7d11',
   ),
   'popup_example_click_events' => 
   array (
     'file' => 'popup_example_click_events.json',
-    'sha256' => '98c50a592d564af0f84bb8797ff796577ac8c5a69c11fd4991716f38d0a3b502',
+    'sha256' => 'be215633c34d2b6a4488be94dd1062dbfc5bac19ff0ba6b7bf01d892d3817142',
   ),
   'popup_form_alpha' => 
   array (
     'file' => 'popup_form_alpha.json',
-    'sha256' => '52de2701d136f4386bcd81fb255de3a892cbcf8bf82604c3dec534f10bcd84bc',
+    'sha256' => '31327f62a0b238daffbb78c411f9ef69b16a298dbfde810098d912f78ff69c9f',
+  ),
+  'popup_free_appointment' => 
+  array (
+    'file' => 'popup_free_appointment.json',
+    'sha256' => 'cea6115375c82a4ca377898619480350f4fb0176c1c5a3266f78c74646595d16',
+  ),
+  'popup_free_callback' => 
+  array (
+    'file' => 'popup_free_callback.json',
+    'sha256' => 'f1db90acbe9f91ddf7f655c5210303afe58ce80be89b8da437a83748321d2ab2',
+  ),
+  'popup_free_exit_help' => 
+  array (
+    'file' => 'popup_free_exit_help.json',
+    'sha256' => 'e4a314fbe18ee4a537604f0c2e84790af2e8c6e135e6381a06b936a6d61a19ce',
+  ),
+  'popup_free_exit_offer' => 
+  array (
+    'file' => 'popup_free_exit_offer.json',
+    'sha256' => '94d1deb70d249174848085de3d1746c8d23772a6613f2ef495249b2692afaadb',
+  ),
+  'popup_free_gift_card' => 
+  array (
+    'file' => 'popup_free_gift_card.json',
+    'sha256' => '28847b88de78c31d0c04d80b79fc70f2dd6bc4c4b4e0241a309653dd65b3593d',
+  ),
+  'popup_free_happy_holidays' => 
+  array (
+    'file' => 'popup_free_happy_holidays.json',
+    'sha256' => '2ffff385decc0b740cbe36c4712d23089a4395f45cb211e496370a28587cbb7e',
+  ),
+  'popup_free_launch_waitlist' => 
+  array (
+    'file' => 'popup_free_launch_waitlist.json',
+    'sha256' => 'ff0f177997b7b631878a510325ea7ff572b519e3ba67e572cabea4c7575e2ddf',
+  ),
+  'popup_free_lead_magnet' => 
+  array (
+    'file' => 'popup_free_lead_magnet.json',
+    'sha256' => '4b2c64c84319d44941f91672fe0eca3e4cd797c3a9100af6827c8957ea3e717e',
+  ),
+  'popup_free_new_arrival' => 
+  array (
+    'file' => 'popup_free_new_arrival.json',
+    'sha256' => '46be7b9f7f9f71d2a0f666ba3e663dd49ba72d9d88d0e7e634922e5f2bc78055',
+  ),
+  'popup_free_newsletter_card' => 
+  array (
+    'file' => 'popup_free_newsletter_card.json',
+    'sha256' => 'daaa2ff70a2d1c1867dac04f0bcb2745d187baecf5b571a73940c87c5654625e',
+  ),
+  'popup_free_plans_2027' => 
+  array (
+    'file' => 'popup_free_plans_2027.json',
+    'sha256' => '3e435f4e5474ff78eb745eee96f51de34681faae2179a8edf3739ed659940bdc',
+  ),
+  'popup_free_quick_enquiry' => 
+  array (
+    'file' => 'popup_free_quick_enquiry.json',
+    'sha256' => 'e4f9f6412b0f230666f44283a905a7e39c7efb41136d122484dcef959642c6bc',
+  ),
+  'popup_free_quick_survey' => 
+  array (
+    'file' => 'popup_free_quick_survey.json',
+    'sha256' => '794defc34e07ce96ec57f4b7fe42bc141396e52faa7ed61d01b065525f64335c',
+  ),
+  'popup_free_review_stars' => 
+  array (
+    'file' => 'popup_free_review_stars.json',
+    'sha256' => '18cf490029197b0fd1278c75513168491b3f941b0b93fa4fcceeaae14035611c',
+  ),
+  'popup_free_seasonal_sale' => 
+  array (
+    'file' => 'popup_free_seasonal_sale.json',
+    'sha256' => 'ee3ea90b5c6d1defbd96d5ad072bbf1dc9340df94b638021a8f72dd1dce64053',
+  ),
+  'popup_free_shipping_bar' => 
+  array (
+    'file' => 'popup_free_shipping_bar.json',
+    'sha256' => '37540a29cd8c529195388c2b7903984269920ca8c301e6a119dd6ad87e7b3486',
+  ),
+  'popup_free_shipping_goal' => 
+  array (
+    'file' => 'popup_free_shipping_goal.json',
+    'sha256' => 'a039823cc14f3040498a561581c20daaf7d887019601f495ca4381f7d1873649',
+  ),
+  'popup_free_slidein_subscribe' => 
+  array (
+    'file' => 'popup_free_slidein_subscribe.json',
+    'sha256' => '4c52453476efeb541927a734f13c4e60c6bf76b42af382698440c086c568fd27',
+  ),
+  'popup_free_video_promo' => 
+  array (
+    'file' => 'popup_free_video_promo.json',
+    'sha256' => 'a37ffb0940731230e4742451b63856b45993e24bd51e09441391e4c74a03dcbc',
+  ),
+  'popup_free_we_miss_you' => 
+  array (
+    'file' => 'popup_free_we_miss_you.json',
+    'sha256' => '5b78d882f913f286670312a02c2f83e8f4365e5567158c51cf88d0d256f697dc',
+  ),
+  'popup_free_webinar' => 
+  array (
+    'file' => 'popup_free_webinar.json',
+    'sha256' => '97bdea3a9b2f657f92bdede0b24b499dc09d10831f64ab1bc878f509916952c2',
+  ),
+  'popup_free_welcome_code' => 
+  array (
+    'file' => 'popup_free_welcome_code.json',
+    'sha256' => '8a6b08de9cfc5dc721c75ce0dfaafb08d6895546b7caa444ec45f006e5e5bbb7',
   ),
   'popup_gmaps_appointment_form_alpha' => 
   array (
     'file' => 'popup_gmaps_appointment_form_alpha.json',
-    'sha256' => '8792d60ebb44e36acbabf6ae7e183a00c37c333503a229cb60243ebf5673a931',
+    'sha256' => 'd8a0e755b6a0341454043736fd0ca9e45c01b7295afa4605cad0311ef558e0fa',
   ),
   'popup_iframe_alpha' => 
   array (
@@ -104,7 +369,7 @@ return array (
   'popup_iframe_gmaps_alpha' => 
   array (
     'file' => 'popup_iframe_gmaps_alpha.json',
-    'sha256' => '4a3aed3a10f5f6e9f3e1ba59333476b1ea16542952611844480cdb6db1282447',
+    'sha256' => '899a584494a85473c8272d323624a03189048309fc107c2f6bf5a9fead31b4d2',
   ),
   'popup_lead_social_follow' => 
   array (
@@ -114,12 +379,12 @@ return array (
   'popup_shop_welcome_discount' => 
   array (
     'file' => 'popup_shop_welcome_discount.json',
-    'sha256' => 'a580c2cf265a8fb735e36ab904bc196ae2178aabb92c24338106dd7377151bf5',
+    'sha256' => 'b51834cdb28ae98cd2dde7599f8d708f69f7437d5927c150db5574462ef7f54b',
   ),
   'popup_slidein_blog_subscribe' => 
   array (
     'file' => 'popup_slidein_blog_subscribe.json',
-    'sha256' => 'f2d62d476beb737a936ae283cb6e58499dca4c669f7b41435f416870b19e416e',
+    'sha256' => 'fc5217fed768c77c0a6f4a540bc44870a1ac11eb6261bd5b7deaa3927d7b2024',
   ),
   'popup_youtube_alpha' => 
   array (
@@ -129,6 +394,6 @@ return array (
   'popup_youtube_courses_form_alpha' => 
   array (
     'file' => 'popup_youtube_courses_form_alpha.json',
-    'sha256' => 'e4b0fbab090ba57e03bff041bc81490285658702cd3d10221b9313a67fbb1d96',
+    'sha256' => 'eb6a289b8303b8ebecfd852c99f49ef4bb99b9acb65171c4cdde355b955bc68c',
   ),
 );

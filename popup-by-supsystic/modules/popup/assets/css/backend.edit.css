@@ -626,3 +626,91 @@
 .ppsgenAnimSquare.ppsgenAnimated {
   animation-duration: 1s !important;
 }
+
+/* When & where: date / time ranges and day pills (modules/popup/tpl/edit_options_targeting.php) */
+.ppsgenComponentOption .ppsgenTargetingRange {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* More specific than ".ppsgenComponentOption input:not(...):not(...):not(...)" (full width) */
+.ppsgenComponentRow .ppsgenComponentOption .ppsgenTargetingRange input[type='date']:not([type='checkbox']),
+.ppsgenComponentRow .ppsgenComponentOption .ppsgenTargetingRange input[type='time']:not([type='checkbox']) {
+  width: auto;
+  min-width: 140px;
+  max-width: 200px;
+}
+
+.ppsgenComponentOption .ppsgenTargetingAmount {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ppsgenComponentRow .ppsgenComponentOption .ppsgenTargetingAmount input[type='number']:not([type='checkbox']) {
+  width: 160px;
+}
+
+.ppsgenDayPicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ppsgenDayPicker .ppsgenDayPill {
+  position: relative;
+  display: inline-flex;
+  margin: 0;
+}
+
+.ppsgenComponentRow .ppsgenDayPicker .ppsgenDayPill input[type='checkbox'] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ppsgenDayPicker .ppsgenDayPill span {
+  display: inline-block;
+  min-width: 48px;
+  padding: 5px 12px;
+  border: 1px solid #7e90ed;
+  border-radius: 999px;
+  background: #fff;
+  color: #1e293b;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.ppsgenDayPicker .ppsgenDayPill input:checked + span {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #fff;
+}
+
+.ppsgenDayPicker .ppsgenDayPill input:focus-visible + span {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
+
+.ppsgen-theme-dark .ppsgenDayPicker .ppsgenDayPill span {
+  border-color: rgba(96, 165, 250, 0.34);
+  background: #0d1528;
+  color: #d8e0f5;
+}
+
+.ppsgen-theme-dark .ppsgenDayPicker .ppsgenDayPill input:checked + span {
+  border-color: #3b82f6;
+  background: #2563eb;
+  color: #fff;
+}

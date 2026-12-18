@@ -11,25 +11,25 @@ $sideSection = !empty($sections[$currentSection]) && ($sections[$currentSection]
   <?php // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
   echo $this->getFrame()->core('helper')->wpKses($this->navigationHtml); ?>
   <?php // Classic PopUp stays one click away from Home; the switch itself lives in Settings > Classic PopUp ?>
-  <?php if (!empty($this->isHome) && function_exists('ppsgen_is_legacy_user') && ppsgen_is_legacy_user()) { ?>
+  <?php if (!empty($this->isHome) && function_exists('ppsgen_classic_switch_available') && ppsgen_classic_switch_available()) { ?>
     <?php $legacyActive = function_exists('ppsgen_is_legacy_active') && ppsgen_is_legacy_active(); ?>
     <?php $legacySwitchDismissed = !$legacyActive && function_exists('ppsgen_is_legacy_switch_banner_dismissed') && ppsgen_is_legacy_switch_banner_dismissed(); ?>
     <?php if (!$legacySwitchDismissed) { ?>
     <div class="ppsgenLegacySwitchBanner ppsgenLegacySwitchBannerPermanent">
       <?php if (!$legacyActive) { ?>
-        <button type="button" class="ppsgenLegacySwitchBannerClose" aria-label="<?php esc_attr_e('Hide Classic PopUp banner', 'ppsgen'); ?>">
+        <button type="button" class="ppsgenLegacySwitchBannerClose" aria-label="<?php esc_attr_e('Hide Classic PopUp banner', 'popup-by-supsystic'); ?>">
           <span class="dashicons dashicons-no-alt"></span>
         </button>
       <?php } ?>
       <div class="ppsgenLegacySwitchBannerText">
-        <span class="ppsgenLegacySwitchBannerTitle"><?php echo esc_html($legacyActive ? __('Classic PopUp is active', 'ppsgen') : __('Prefer Classic PopUp?', 'ppsgen')); ?></span>
-        <span class="ppsgenLegacySwitchBannerDesc"><?php echo esc_html($legacyActive ? __('Switch to the Customer Engagement System when you are ready.', 'ppsgen') : __('Your Classic PopUp workspace is still available, and your popups there are safe.', 'ppsgen')); ?></span>
+        <span class="ppsgenLegacySwitchBannerTitle"><?php echo esc_html($legacyActive ? __('Classic PopUp is active', 'popup-by-supsystic') : __('Prefer Classic PopUp?', 'popup-by-supsystic')); ?></span>
+        <span class="ppsgenLegacySwitchBannerDesc"><?php echo esc_html($legacyActive ? __('Switch to the Customer Engagement System when you are ready.', 'popup-by-supsystic') : __('Your Classic PopUp workspace is still available, and your popups there are safe.', 'popup-by-supsystic')); ?></span>
       </div>
       <div class="ppsgenLegacySwitchBannerActions">
         <?php if ($legacyActive) { ?>
           <a class="ppsgenLegacySwitchBannerLink" href="<?php echo esc_url(admin_url('admin.php?page=popup-wp-supsystic')); ?>">
             <span class="dashicons dashicons-external"></span>
-            <?php esc_html_e('Open Classic PopUp', 'ppsgen'); ?>
+            <?php esc_html_e('Open Classic PopUp', 'popup-by-supsystic'); ?>
           </a>
         <?php } ?>
         <button
@@ -38,7 +38,7 @@ $sideSection = !empty($sections[$currentSection]) && ($sections[$currentSection]
           data-next-state="<?php echo esc_attr($legacyActive ? '0' : '1'); ?>"
         >
           <span class="dashicons <?php echo esc_attr($legacyActive ? 'dashicons-migrate' : 'dashicons-admin-tools'); ?>"></span>
-          <span class="ppsgenLegacyToggleBtnText"><?php echo esc_html($legacyActive ? __('Switch to Customer Engagement System', 'ppsgen') : __('Switch to Classic PopUp', 'ppsgen')); ?></span>
+          <span class="ppsgenLegacyToggleBtnText"><?php echo esc_html($legacyActive ? __('Switch to Customer Engagement System', 'popup-by-supsystic') : __('Switch to Classic PopUp', 'popup-by-supsystic')); ?></span>
         </button>
       </div>
     </div>

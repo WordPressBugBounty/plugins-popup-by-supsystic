@@ -25,6 +25,8 @@ class ContactFieldBuilderPpsgen
 
   public function build($fieldType = 'text', $settings = [], $attrs = [], $options = [])
   {
+    // CES 2.3.0: both stored shapes of a choice field's options
+    $options = ppsgen_field_options($options);
     if (!in_array($fieldType, $this->supportedFields, true)) {
       return '';
     }
@@ -275,7 +277,7 @@ class ContactFieldBuilderPpsgen
 
   protected function buildSubmit($settings, $attrs, $options)
   {
-    $btnText = !empty($settings['submit_text']) ? $settings['submit_text'] : esc_attr__('Submit', 'ppsgen');
+    $btnText = !empty($settings['submit_text']) ? $settings['submit_text'] : esc_attr__('Submit', 'popup-by-supsystic');
     $attrsNew = [];
     $attrsNew['type'] = 'submit';
     if (!empty($settings['class'])) {
@@ -581,31 +583,20 @@ class ContactFieldBuilderPpsgen
 
   protected function buildCaptcha($settings, $attrs, $options)
   {
-    $recaptchaType = $this->getFrame()->getModule('form')->getModel()->getOption('bot_protection', 'options', 0, 'form');
-    if ($recaptchaType == 'none') {
+    // CES 2.3.0: every provider is drawn by ppsgen.frontend.captcha.js (a widget per form, a popup opened later,
+    // the same form twice, a reset after each failed send); a provider without keys draws nothing (as before)
+    $s = CesCaptchaPpsgen::settings();
+    if ($s['type'] === 'none' || !CesCaptchaPpsgen::ready($s)) {
       return '';
     }
     $fkey = 'f_' . esc_attr($settings['field_key'] ?? '');
     $captchaHtml = '';
-    if ($recaptchaType == 'google_recaptcha_v2') {
-      $publicKey = $this->getFrame()->getModule('form')->getModel()->getOption('google_recaptchav2_public', 'options', 0, 'form');
-      if (!empty($publicKey)) {
-        $this->getFrame()->core('component')->loadRecaptchaV2();
-        $captchaHtml = '<div class="g-recaptcha ppsgen-recaptcha ' . esc_attr($fkey) . '" data-sitekey="' . esc_attr($publicKey) . '"></div>';
-        $captchaHtml .= '<input type="hidden" name="form[captcha]" value="1"/>';
-        $this->loadCaptchaGoogleCheckboxV2($fkey);
-      }
+    if ($s['type'] !== 'honeypot') {
+      $this->getFrame()->core('component')->loadCaptcha($s);
+      $captchaHtml = '<div class="ppsgen-cap ppsgen-cap-' . esc_attr($s['type']) . ' ' . esc_attr($fkey) . (strpos($s['type'], 'recaptcha') !== false ? ' ppsgen-recaptcha' : '') . '" data-cap="' . esc_attr($s['type']) . '"></div>';
+      $captchaHtml .= '<input type="hidden" name="form[captcha]" value="1"/>';
     }
-    if ($recaptchaType == 'google_recaptcha_v2_hidden') {
-      $publicKey = $this->getFrame()->getModule('form')->getModel()->getOption('google_recaptchav2_hidden_public', 'options', 0, 'form');
-      if (!empty($publicKey)) {
-        $this->getFrame()->core('component')->loadRecaptchaV2();
-        $captchaHtml = '<div class="ppsgen-recaptcha ppsgen-invisible-recaptcha ' . esc_attr($fkey) . '" id="ppsgen-invisible-recaptcha-' . esc_attr($fkey) . '" data-sitekey="' . esc_attr($publicKey) . '"></div>';
-        $captchaHtml .= '<input type="hidden" name="form[captcha]" value="1"/>';
-        $this->loadCaptchaGoogleHiddenV2($fkey);
-      }
-    }
-    if ($recaptchaType == 'honeypot') {
+    if ($s['type'] == 'honeypot') {
       $captchaHtml = $this->renderHnp();
       $captchaHtml .= '<input type="hidden" name="form[captcha]" value="1"/>';
     }
@@ -625,7 +616,7 @@ class ContactFieldBuilderPpsgen
 
   protected function renderHnp()
   {
-    $html = '<div class="ppsgenHnp"><label>' . esc_html__('Leave this field empty', 'ppsgen') . '<input type="text" name="hnp" autocomplete="off" /></label></div>';
+    $html = '<div class="ppsgenHnp"><label>' . esc_html__('Leave this field empty', 'popup-by-supsystic') . '<input type="text" name="hnp" autocomplete="off" /></label></div>';
     return $html;
   }
 

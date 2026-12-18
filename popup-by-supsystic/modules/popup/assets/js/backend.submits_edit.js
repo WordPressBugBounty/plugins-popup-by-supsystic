@@ -28,7 +28,7 @@ jQuery(document).ready(function () {
           });
         } else {
           button.prop('disabled', false);
-          alert(response.data?.message || 'Error deleting entry.');
+          alert(response.data?.message || ppsgenT('Error deleting entry.'));
         }
       }
     );

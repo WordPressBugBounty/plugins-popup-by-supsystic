@@ -28,28 +28,26 @@ $flowLogStatus = $this->getModel()->flowLogStatus();
 
 <div class="ppsgenModulePageTitleWrapper">
   <h2 class="ppsgenModulePageTitle">
-    <span class="dashicons dashicons-calendar-alt"></span> <?php esc_html_e('Logs & scheduled tasks', 'ppsgen'); ?>
+    <span class="dashicons dashicons-calendar-alt"></span> <?php esc_html_e('Logs & scheduled tasks', 'popup-by-supsystic'); ?>
   </h2>
-  <?php esc_html_e('Server Time', 'ppsgen'); ?> : <?php echo current_time('mysql'); ?>
+  <?php esc_html_e('Server Time', 'popup-by-supsystic'); ?> : <?php echo current_time('mysql'); ?>
 </div>
 
 <form method="POST">
 
   <div class="ppsgenTableListTopButtons">
     <div class="ppsgenTableListTopButtonsLeft">
-      <a class="ppsgenTableListBtn ppsgenTableListDeleteSelectedObj"><span class="dashicons dashicons-trash"></span> <?php esc_html_e('Delete Selected', 'ppsgen'); ?></a>
-      <a class="ppsgenTableListBtn ppsgenTableListDeleteAll"><span class="dashicons dashicons-trash"></span> <?php esc_html_e('Delete All Logs', 'ppsgen'); ?></a>
+      <a class="ppsgenTableListBtn ppsgenTableListDeleteSelectedObj"><span class="dashicons dashicons-trash"></span> <?php esc_html_e('Delete Selected', 'popup-by-supsystic'); ?></a>
+      <a class="ppsgenTableListBtn ppsgenTableListDeleteAll"><span class="dashicons dashicons-trash"></span> <?php esc_html_e('Delete All Logs', 'popup-by-supsystic'); ?></a>
       <div class="ppsgenTableListBtn ppsgenDeleteUndeliveredBtn" data-confirm="<?php esc_attr_e(
         'SMTP/IMAP ONLY! All contacts with undelivered emails due to “mailbox size exceeded” or “mailbox does not exist” or 4.x.x / 5.x.x errors will be marked as “email_error.” Bounced emails will be moved to the “Trash“ folder on your server.',
-        'ppsgen',
-      ); ?>"><span class="dashicons dashicons-tag"></span> <?php esc_html_e('Tag contacts with bounced emails', 'ppsgen'); ?></div>
+        'popup-by-supsystic',
+      ); ?>"><span class="dashicons dashicons-tag"></span> <?php esc_html_e('Tag contacts with bounced emails', 'popup-by-supsystic'); ?></div>
     </div>
     <div class="ppsgenTableListTopButtonsRight">
-      <?php $component->echoEscapedHtml($component->getAdminTableLimitFilter($order_by, $order_dir, $per_page)); ?>
+      <?php $component->echoEscapedHtml($component->getAdminTableLimitFilter($order_by, $order_dir, $per_page, false)); ?>
     </div>
   </div>
-
-  <?php $component->echoEscapedHtml($component->getAdminTableTotal($start, $end, $total)); ?>
 
   <table class="widefat fixed striped ppsgenTableList ppsgenModulechainTableList">
     <thead>
@@ -94,7 +92,7 @@ $flowLogStatus = $this->getModel()->flowLogStatus();
               echo (string) $this->getFrame()->useModule('contact', false, 'view', 'renderContactLookupField', [[
                 'field_name' => 'filter_contact_id',
                 'selected_id' => (int) ($filters['contact_id'] ?? 0),
-                'placeholder' => __('Search by contact ID or email', 'ppsgen'),
+                'placeholder' => __('Search by contact ID or email', 'popup-by-supsystic'),
                 'input_class' => 'ppsgenTableListFilterInput',
                 'wrapper_class' => 'ppsgenEcaContactLookupFilter',
               ]]);
@@ -150,7 +148,11 @@ $flowLogStatus = $this->getModel()->flowLogStatus();
               <?php echo '(' . esc_html($row[$key]) . ') ' . esc_html($stepTitle); ?>
             </td>
           <?php } elseif ($key == 'status') { ?>
-            <td data-key="<?php ppsgen_esc_attr($key); ?>"><?php echo esc_html($flowLogStatus[$row[$key]] ?? ''); ?></td>
+            <?php if (($row[$key] ?? '') === 'waiting') { // "Waiting until 2026-12-11 14:00" (CES 2.3.0) ?>
+            <td data-key="<?php ppsgen_esc_attr($key); ?>"><?php echo esc_html(trim(($flowLogStatus['waiting'] ?? '') . ' ' . (string) ($row['message'] ?? ''))); ?></td>
+            <?php } else { ?>
+            <td data-key="<?php ppsgen_esc_attr($key); ?>"><?php echo esc_html($flowLogStatus[$row[$key]] ?? ''); ?><?php if (!empty($row['message'])) { // why: a skipped step, an error (CES 2.3.0) ?><small class="cesLogWhy"><?php echo esc_html((string) $row['message']); ?></small><?php } ?></td>
+            <?php } ?>
           <?php } elseif ($key == 'additional') { ?>
             <td data-key="<?php ppsgen_esc_attr($key); ?>"><?php echo esc_html($flowLogStatus[$row[$key]] ?? ''); ?></td>
           <?php } else { ?>
@@ -166,7 +168,6 @@ $flowLogStatus = $this->getModel()->flowLogStatus();
     </tbody>
   </table>
 
-  <?php $component->echoEscapedHtml($component->getAdminPaginator($page, $totalPages)); ?>
-  <?php $component->echoEscapedHtml($component->getAdminTableTotal($start, $end, $total)); ?>
+  <?php $component->echoEscapedHtml($component->getAdminPager(['page' => $page, 'total' => $total, 'per_page' => $per_page, 'per_name' => 'per_page'])); ?>
 
 </form>

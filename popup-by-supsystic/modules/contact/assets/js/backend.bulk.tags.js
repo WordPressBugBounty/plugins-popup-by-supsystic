@@ -52,22 +52,22 @@ jQuery(document).ready(function () {
     var contactIds = getSelectedContactIds($scope);
 
     if (!$modal.length) {
-      showNotice('error', 'Bulk tag popup was not found.');
+      showNotice('error', ppsgenT('Bulk tag popup was not found.'));
       return;
     }
     if (!contactIds.length) {
-      showNotice('error', 'Select at least one contact first.');
+      showNotice('error', ppsgenT('Select at least one contact first.'));
       return;
     }
 
     var mode = ($trigger.data('mode') || 'add') === 'delete' ? 'delete' : 'add';
-    var modalTitle = $trigger.data('modal-title') || 'Add Tag(s) to Selected Contacts';
-    var modalDescription = $trigger.data('modal-description') || 'Choose one or more tags to assign to the selected contacts. Existing contact tags will be kept and not duplicated.';
-    var submitLabel = $trigger.data('submit-label') || 'Add Tag(s)';
+    var modalTitle = $trigger.data('modal-title') || ppsgenT('Add Tag(s) to Selected Contacts');
+    var modalDescription = $trigger.data('modal-description') || ppsgenT('Choose one or more tags to assign to the selected contacts. Existing contact tags will be kept and not duplicated.');
+    var submitLabel = $trigger.data('submit-label') || ppsgenT('Add Tag(s)');
     var submitIcon = $trigger.data('submit-icon') || 'dashicons-tag';
     var submitAction = mode === 'delete' ? 'bulkDeleteTagsFromContacts' : 'bulkAddTagsToContacts';
-    var successFallback = mode === 'delete' ? 'Tags were removed.' : 'Tags were added.';
-    var errorFallback = mode === 'delete' ? 'Failed to remove tags.' : 'Failed to add tags.';
+    var successFallback = mode === 'delete' ? ppsgenT('Tags were removed.') : ppsgenT('Tags were added.');
+    var errorFallback = mode === 'delete' ? ppsgenT('Failed to remove tags.') : ppsgenT('Failed to add tags.');
 
     $modal.data('contactIds', contactIds);
     $modal.data('mode', mode);
@@ -103,15 +103,15 @@ jQuery(document).ready(function () {
     var contactIds = $modal.data('contactIds') || [];
     var tagIds = $modal.find('.ppsgenBulkAssignTagsSelect').val() || [];
     var submitAction = $modal.data('submitAction') || 'bulkAddTagsToContacts';
-    var successFallback = $modal.data('successFallback') || 'Tags were added.';
-    var errorFallback = $modal.data('errorFallback') || 'Failed to add tags.';
+    var successFallback = $modal.data('successFallback') || ppsgenT('Tags were added.');
+    var errorFallback = $modal.data('errorFallback') || ppsgenT('Failed to add tags.');
 
     if (!contactIds.length) {
-      showNotice('error', 'Select at least one contact first.');
+      showNotice('error', ppsgenT('Select at least one contact first.'));
       return;
     }
     if (!tagIds.length) {
-      showNotice('error', 'Select at least one tag.');
+      showNotice('error', ppsgenT('Select at least one tag.'));
       return;
     }
 

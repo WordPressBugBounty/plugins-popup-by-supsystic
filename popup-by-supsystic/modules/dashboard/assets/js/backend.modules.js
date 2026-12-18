@@ -134,6 +134,8 @@ jQuery(document).ready(function () {
 
   jQuery(document).on('click', '.ppsgenModuleBtnActivatePro', function (e) {
     e.preventDefault();
+    // the one PRO window opens from data-ces-pro (ppsgen.backend.prooffer.js); the older dialog only without it
+    if (window.ppsgenProOffer) return;
     showProModulesOffer();
   });
 });

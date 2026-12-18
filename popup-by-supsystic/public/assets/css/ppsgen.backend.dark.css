@@ -461,8 +461,9 @@
 .ppsgen-theme-dark textarea::placeholder,
 .ppsgen-theme-dark .ppsgenTableListFilterInput::placeholder,
 .ppsgen-theme-dark .ppsgenselect-search input[type='text'].ppsgenselect-search-input::placeholder {
-  color: #8cb1ff;
-  opacity: 1;
+  /* a hint, not a value: muted grey (it was indigo and read as typed text) */
+  color: var(--ces-mut, #8792ad);
+  opacity: 0.85;
 }
 
 .ppsgen-theme-dark .ppsgenIconBox {

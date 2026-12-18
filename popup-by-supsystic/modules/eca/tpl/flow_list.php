@@ -27,10 +27,10 @@ $emailsLeft = $wpdb->get_var("SELECT DISTINCT COUNT(*) FROM {$wpdb->prefix}ppsge
 
 <div class="ppsgenModulePageTitleWrapper">
   <h2 class="ppsgenModulePageTitle">
-    <span class="dashicons dashicons-randomize"></span> <?php esc_html_e('People in automations', 'ppsgen'); ?>
+    <span class="dashicons dashicons-randomize"></span> <?php esc_html_e('People in automations', 'popup-by-supsystic'); ?>
   </h2>
   <div style="text-align:right; font-weight:bold;">
-    <span class="dashicons dashicons-clock"></span> <?php esc_html_e('Server Time', 'ppsgen'); ?> : <span style="color:#3f51b5;"><?php echo current_time('mysql'); ?></span>
+    <span class="dashicons dashicons-clock"></span> <?php esc_html_e('Server Time', 'popup-by-supsystic'); ?> : <span style="color:#3f51b5;"><?php echo current_time('mysql'); ?></span>
   </div>
 </div>
 
@@ -38,14 +38,12 @@ $emailsLeft = $wpdb->get_var("SELECT DISTINCT COUNT(*) FROM {$wpdb->prefix}ppsge
 
   <div class="ppsgenTableListTopButtons">
     <div class="ppsgenTableListTopButtonsLeft">
-      <a class="ppsgenTableListBtn ppsgenTableListDeleteSelectedObj"><span class="dashicons dashicons-trash"></span> <?php esc_html_e('Delete Selected', 'ppsgen'); ?></a>
+      <a class="ppsgenTableListBtn ppsgenTableListDeleteSelectedObj"><span class="dashicons dashicons-trash"></span> <?php esc_html_e('Delete Selected', 'popup-by-supsystic'); ?></a>
     </div>
     <div class="ppsgenTableListTopButtonsRight">
-      <?php $component->echoEscapedHtml($component->getAdminTableLimitFilter($order_by, $order_dir, $per_page)); ?>
+      <?php $component->echoEscapedHtml($component->getAdminTableLimitFilter($order_by, $order_dir, $per_page, false)); ?>
     </div>
   </div>
-
-  <?php $component->echoEscapedHtml($component->getAdminTableTotal($start, $end, $total)); ?>
 
   <table class="widefat fixed striped ppsgenTableList ppsgenModulechainTableList">
     <thead>
@@ -92,7 +90,7 @@ $emailsLeft = $wpdb->get_var("SELECT DISTINCT COUNT(*) FROM {$wpdb->prefix}ppsge
               echo (string) $this->getFrame()->useModule('contact', false, 'view', 'renderContactLookupField', [[
                 'field_name' => 'filter_contact_id',
                 'selected_id' => (int) ($filters['contact_id'] ?? 0),
-                'placeholder' => __('Search by contact ID or email', 'ppsgen'),
+                'placeholder' => __('Search by contact ID or email', 'popup-by-supsystic'),
                 'input_class' => 'ppsgenTableListFilterInput',
                 'wrapper_class' => 'ppsgenEcaContactLookupFilter',
               ]]);
@@ -175,7 +173,6 @@ $emailsLeft = $wpdb->get_var("SELECT DISTINCT COUNT(*) FROM {$wpdb->prefix}ppsge
     </tbody>
   </table>
 
-  <?php $component->echoEscapedHtml($component->getAdminPaginator($page, $totalPages)); ?>
-  <?php $component->echoEscapedHtml($component->getAdminTableTotal($start, $end, $total)); ?>
+  <?php $component->echoEscapedHtml($component->getAdminPager(['page' => $page, 'total' => $total, 'per_page' => $per_page, 'per_name' => 'per_page'])); ?>
   
 </form>

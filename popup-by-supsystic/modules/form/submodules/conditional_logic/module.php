@@ -20,11 +20,11 @@ class ConditionalLogicSubmodulePpsgen extends BaseModulePpsgen
         ->core('eventDispatcher')
         ->addAction('form.edit.action.model.saved', [$this->getModel(), 'saveCondtitionalLogic']);
     }
-    if ($context == 'frontend') {
-      $this->getFrame()
-        ->core('eventDispatcher')
-        ->addAction('form.frontend.render.js', [$this->getView(), 'renderFormConditionalLogicToFrontend']);
-    }
+    // The site needs the rules wherever a form is drawn. A form inside a popup is drawn after another part has already
+    // started the form module in the "backend" context (useModule), so this hook cannot depend on the context.
+    $this->getFrame()
+      ->core('eventDispatcher')
+      ->addAction('form.frontend.render.js', [$this->getView(), 'renderFormConditionalLogicToFrontend']);
   }
 
   public function renderFormConditionalLogicTab($params = [])

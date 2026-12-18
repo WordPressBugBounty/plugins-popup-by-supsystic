@@ -70,57 +70,37 @@ class ContactFieldSubmoduleViewPpsgen extends BaseViewPpsgen
       $fieldOptions = $this->getModel()->getContactFieldById($objId);
       $options = array_merge((array) $options, (array) $fieldOptions);
       if (!empty($options['options'])) {
-        $options['options'] = $this->getModel()->_prepareValueFromStore($options['options']);
+        // CES 2.3.0: an older wrapped list shows (and is saved) as the plain options
+        $options['options'] = ppsgen_field_options($this->getModel()->_prepareValueFromStore($options['options']));
       }
       if (!empty($options['settings'])) {
         $options['settings'] = $this->getModel()->_prepareValueFromStore($options['settings']);
       }
     }
     if (empty($options) && !empty($objId)) {
-      return esc_html__('Cant find Contact Field with specific ID for editing', 'ppsgen');
+      return esc_html__('Cant find Contact Field with specific ID for editing', 'popup-by-supsystic');
     }
     $options['obj_id'] = $objId;
     $this->assign('options', $options);
     $contactFieldTypes = $this->getModel()->getContactFieldTypes();
     $this->assign('contactFieldTypes', $contactFieldTypes);
     $this->assign('contactFieldProBannerHtml', $this->getContactFieldProBannerHtml());
+    // CES 2.3.0: the other fields on the left of the editor (read only list of links)
+    global $wpdb;
+    $this->assign('cesFieldsAside', (array) $wpdb->get_results("SELECT id, slug, label, field_type FROM {$wpdb->prefix}ppsgen_contact_fields ORDER BY order_index, id", ARRAY_A));
     $html = $this->renderTpl('edit', 'contact', 'contact_field');
     return $html;
   }
 
+  // CES 2.3.0: the one PRO card (CesProOfferPpsgen::cardHtml)
   protected function getContactFieldProBannerHtml(): string
   {
-    $url = 'https://supsystic.com/plugins/wordpress-popup-plugin/?utm_source=ces_plugin&utm_medium=feature&utm_campaign=custom_fields_pro';
-    return '<div class="ppsgenProOfferNotice ppsgenProOfferNoticeTab">'
-      . '<div class="ppsgenProOfferNoticeHero">'
-      . '<div class="ppsgenProOfferNoticeEyebrow">' . esc_html__('Advanced custom fields in PRO', 'ppsgen') . '</div>'
-      . '<div class="ppsgenProOfferNoticeBadges">'
-      . '<span class="ppsgenProOfferNoticeBadge">CRM</span>'
-      . '<span class="ppsgenProOfferNoticeBadge">CUSTOM FIELDS</span>'
-      . '<span class="ppsgenProOfferNoticeBadge">WP</span>'
-      . '<span class="ppsgenProOfferNoticeBadge">WOO</span>'
-      . '</div>'
-      . '<h3 class="ppsgenProOfferNoticeTitle">' . esc_html__('Unlock advanced field types for your CRM', 'ppsgen') . '</h3>'
-      . '<p class="ppsgenProOfferNoticeText">' . esc_html__('Build richer contact profiles with file uploads, time inputs, color pickers, address search, language and country lists, plus dynamic WordPress and WooCommerce object fields. Date, range and rating fields are already free.', 'ppsgen') . '</p>'
-      . '<div class="ppsgenProOfferNoticeCouponLabel">' . esc_html__('Yearly licence · 1 site', 'ppsgen') . '</div>'
-      . '<div class="ppsgenProOfferNoticeCoupon"><span><strong>$99</strong> / year</span></div>'
-      . '<div class="ppsgenProOfferNoticeSubtext">' . esc_html__('$99 stays $99 when you renew · No contact-based pricing · 30-day money-back guarantee', 'ppsgen') . '</div>'
-      . '<div class="ppsgenProOfferNoticeActions">'
-      . '<a class="ppsgenProOfferNoticeBtn ppsgenProOfferNoticeBtnPrimary" href="' . esc_url($url) . '" target="_blank" rel="noopener noreferrer">' . esc_html__('Unlock PRO Custom Fields', 'ppsgen') . '</a>'
-      . '</div>'
-      . '</div>'
-      . '<div class="ppsgenProOfferNoticeFeatures">'
-      . '<div class="ppsgenProOfferNoticeFeaturesTitle">' . esc_html__('What you unlock in PRO', 'ppsgen') . '</div>'
-      . '<ul class="ppsgenProOfferNoticeFeatureList">'
-      . '<li>' . esc_html__('File uploads with validation rules, size limits, and multiple files', 'ppsgen') . '</li>'
-      . '<li>' . esc_html__('Time, month, week, URL and color fields', 'ppsgen') . '</li>'
-      . '<li>' . esc_html__('Address search with Google API plus language and country lists', 'ppsgen') . '</li>'
-      . '<li>' . esc_html__('Dynamic lists from posts, pages, categories, and tags', 'ppsgen') . '</li>'
-      . '<li>' . esc_html__('Woo categories, tags, attributes, and products as CRM fields', 'ppsgen') . '</li>'
-      . '<li>' . esc_html__('Form-level overrides and richer frontend controls for advanced fields', 'ppsgen') . '</li>'
-      . '</ul>'
-      . '</div>'
-      . '</div>';
+    require_once PPSGEN_PLUGIN_DIR . 'modules/dashboard/pro_offer.php';
+    return CesProOfferPpsgen::cardHtml('fields', 'contact_fields', __('Advanced field types for your CRM', 'popup-by-supsystic'), __('Richer contact profiles: file uploads, time, URL and colour fields, address search, language and country lists, WordPress and WooCommerce fields. Date, range and rating fields are free.', 'popup-by-supsystic'), [
+      __('File uploads with size limits and multiple files', 'popup-by-supsystic'),
+      __('Address search with Google, language and country lists', 'popup-by-supsystic'),
+      __('Posts, pages, categories, tags and WooCommerce products as fields', 'popup-by-supsystic'),
+    ]);
   }
 
   public function renderContactEditOptions($options)

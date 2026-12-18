@@ -262,7 +262,7 @@ function base64ToUtf8(str) {
       $.post(ajaxurl, payload, (response) => {
         $('.ppsgenObjEditSaveBtn').removeAttr('disabled').prop('disabled', false).find('.dashicons').toggleClass('dashicons-yes-alt dashicons-clock');
         if (response?.success) {
-          const msg = response.data?.message || 'Popup is successfully saved';
+          const msg = response.data?.message || ppsgenT('Popup is successfully saved');
           this.showPopupNotice('success', 'edit', msg);
           const url = response.data?.obj_id && ppsgenAjax?.admin_url ? `${ppsgenAjax.admin_url}?page=ppsgen&tab=popup_edit&id=${response.data.obj_id}` : '';
           setTimeout(() => {
@@ -273,12 +273,12 @@ function base64ToUtf8(str) {
             }
           }, 1000);
         } else {
-          const msg = response.data?.message || 'Failed to save popup';
+          const msg = response.data?.message || ppsgenT('Failed to save popup');
           this.showPopupNotice('error', 'edit', msg);
         }
       }).fail(() => {
         $('.ppsgenObjEditSaveBtn').removeAttr('disabled').prop('disabled', false).find('.dashicons').toggleClass('dashicons-yes-alt dashicons-clock');
-        this.showPopupNotice('error', 'edit', 'There was an error saving the popup');
+        this.showPopupNotice('error', 'edit', ppsgenT('There was an error saving the popup'));
       });
       return false;
     }
@@ -356,8 +356,8 @@ function base64ToUtf8(str) {
       const $button = $(e.currentTarget);
       const $input = $button.prev('input.ppsgen-media-upload');
       const frame = wp.media({
-        title: 'Select Image',
-        button: { text: 'Use Image' },
+        title: ppsgenT('Select Image'),
+        button: { text: ppsgenT('Use Image') },
         multiple: false,
       });
       frame.on('select', () => {
@@ -603,7 +603,7 @@ function base64ToUtf8(str) {
       const fieldType = $field.data('field-type');
       //console.log('selectField: key=', key, 'fieldType=', fieldType, 'fieldOptionsMap[key]=', this.fieldOptionsMap[key]);
       if (!key || !fieldType) {
-        this.showPopupNotice('error', 'edit', 'Invalid field key or type');
+        this.showPopupNotice('error', 'edit', ppsgenT('Invalid field key or type'));
         return;
       }
       if (this.currentFieldKey) {
@@ -617,7 +617,7 @@ function base64ToUtf8(str) {
         this.currentFieldKey = key;
         //console.log('Options set for field:', key, this.fieldOptionsMap[key]);
       } else {
-        this.showPopupNotice('error', 'edit', 'No options found for field key: ' + key);
+        this.showPopupNotice('error', 'edit', ppsgenTf('No options found for field key: %s', key));
       }
     }
 
@@ -700,7 +700,7 @@ function base64ToUtf8(str) {
           if (isNaN(colSize) || colSize < 1 || colSize > 12) {
             colSize = 12;
             this.fieldOptionsMap[key][colKey] = colSize;
-            this.showPopupNotice('error', 'edit', `Incorrect value for ${colKey}. Set value by default: 12.`);
+            this.showPopupNotice('error', 'edit', ppsgenTf('Incorrect value for %s. Set value by default: 12.', colKey));
           }
 
           if (this.screenRules && screenOption === '1') {
@@ -722,14 +722,14 @@ function base64ToUtf8(str) {
       const key = $container.find('[name="field_key"]').val();
       //console.log('deleteField: key=', key);
       if (!key) {
-        this.showPopupNotice('error', 'edit', 'No field key found for deletion');
+        this.showPopupNotice('error', 'edit', ppsgenT('No field key found for deletion'));
         return;
       }
-      if (!confirm(ppsgenAjax?.confirmDeleteText || 'Are you sure you want to delete this element?')) return;
+      if (!confirm(ppsgenAjax?.confirmDeleteText || ppsgenT('Are you sure you want to delete this element?'))) return;
 
       const $field = this.fieldsContainer.find(`.ppsgen-popup-col[data-field-key="${key}"]`);
       if (!$field.length) {
-        this.showPopupNotice('error', 'edit', 'Field not found in DOM: ' + key);
+        this.showPopupNotice('error', 'edit', ppsgenTf('Field not found in DOM: %s', key));
         return;
       }
 
@@ -775,7 +775,7 @@ function base64ToUtf8(str) {
       e.preventDefault();
       const sourceKey = this.currentFieldKey || $(e.currentTarget).closest('.ppsgenCffOptionContainer').find('[name="field_key"]').val();
       if (!sourceKey || !this.fieldOptionsMap[sourceKey]) {
-        this.showPopupNotice('error', 'edit', 'Select element for duplication first');
+        this.showPopupNotice('error', 'edit', ppsgenT('Select element for duplication first'));
         return;
       }
 
@@ -796,7 +796,7 @@ function base64ToUtf8(str) {
 
       const $sourceField = this.fieldsContainer.find(`.ppsgen-popup-col[data-field-key="${sourceKey}"]`).first();
       if (!$sourceField.length) {
-        this.showPopupNotice('error', 'edit', 'Selected element was not found');
+        this.showPopupNotice('error', 'edit', ppsgenT('Selected element was not found'));
         return;
       }
 
@@ -894,6 +894,9 @@ function base64ToUtf8(str) {
           data[name] = tinymce.get(name).getContent();
         } else if ($el.is(':checkbox')) {
           data[name] = $el.is(':checked') ? '1' : '0';
+        } else if (el.type === 'datetime-local' && $el.data('cesShown') !== undefined && String($el.val() || '') === $el.data('cesShown')) {
+          // the date was not changed: the stored value stays (2027-01-02T23:59:59Z keeps its seconds and zone)
+          data[name] = $el.data('cesStored');
         } else {
           data[name] = $el.val();
         }
@@ -954,6 +957,13 @@ function base64ToUtf8(str) {
             setTimeout(() => tinymce.get(name).setContent(data[name]), 10);
           } else if ($el.is(':checkbox')) {
             $el.prop('checked', data[name] === '1' || data[name] === 1);
+          } else if (el.type === 'datetime-local') {
+            // CES 2.3.0: the timer's Countdown Date: a date with seconds or a zone ("2027-01-02T23:59:59Z", "2027-01-02 23:59")
+            // is one the site reads but this field showed as empty (and saving then cleared it): shown to the minute
+            const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/.exec(String(data[name] || ''));
+            $el.val(m ? `${m[1]}T${m[2]}` : data[name]);
+            // kept as it was (its zone too) unless the date is changed here (getOptionsFromForm)
+            $el.data('cesStored', String(data[name] || '')).data('cesShown', String($el.val() || ''));
           } else {
             $el.val(data[name]);
             if ($el.hasClass('ppsgenColorInputText')) {

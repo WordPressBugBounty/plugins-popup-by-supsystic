@@ -10,59 +10,23 @@ class FormViewPpsgen extends BaseViewPpsgen
 
   protected function getFormCustomCodePromoHtml(string $type): string
   {
-    $title = $type === 'css' ? __('Custom CSS for every form.', 'ppsgen') : __('Custom JS for every form.', 'ppsgen');
+    $title = $type === 'css' ? __('Custom CSS for every form.', 'popup-by-supsystic') : __('Custom JS for every form.', 'popup-by-supsystic');
     $desc = $type === 'css'
       ? '.ppsgenFormWrapper-{{ID}}, .ppsgenForm-{{ID}}, .ppsgenForm-{{ID}} .ppsgen-form-field'
       : "$('.ppsgenForm-{{ID}}') and jQuery(function($){ ... }) wrapper included automatically.";
     $features = [
-      __('Object-level Custom JS', 'ppsgen'),
-      __('Conditional logic, file uploads, maps, rating, WooCommerce and WordPress dynamic fields', 'ppsgen'),
-      __('Advanced email verification and premium templates for forms, popups and emails', 'ppsgen'),
+      __('Your own JavaScript for each form', 'popup-by-supsystic'),
+      __('File uploads, maps, WooCommerce and WordPress dynamic fields', 'popup-by-supsystic'),
+      __('Forms inside your posts by themselves, and every PRO form template', 'popup-by-supsystic'),
     ];
-    return $this->getProUpsellTabBannerHtml($title, __('Unlock advanced form customization and PRO-only tools.', 'ppsgen'), $desc, $features, 'form_custom_code_pro');
+    return $this->getProUpsellTabBannerHtml($title, __('Run your own code when the form loads, changes or is sent.', 'popup-by-supsystic'), $desc, $features, 'form_custom_js');
   }
 
-  protected function getProUpsellTabBannerHtml(string $title, string $text, string $codeExample, array $features, string $utmContent): string
+  /** CES 2.3.0: the one PRO card (CesProOfferPpsgen::cardHtml) instead of the older banner */
+  protected function getProUpsellTabBannerHtml(string $title, string $text, string $codeExample, array $features, string $screen): string
   {
-    $url = add_query_arg([
-      'utm_source' => 'ces_plugin',
-      'utm_medium' => 'feature',
-      'utm_campaign' => $utmContent,
-    ], 'https://supsystic.com/plugins/wordpress-popup-plugin/');
-    $featureHtml = '';
-    foreach ($features as $feature) {
-      $featureHtml .= '<li>' . esc_html($feature) . '</li>';
-    }
-    return '
-      <div class="ppsgenProOfferNotice ppsgenProOfferNoticeTab">
-        <div class="ppsgenProOfferNoticeHero">
-          <div class="ppsgenProOfferNoticeEyebrow">' . esc_html__('PRO FEATURES', 'ppsgen') . '</div>
-          <div class="ppsgenProOfferNoticeBadges">
-            <span class="ppsgenProOfferNoticeBadge">CRM</span>
-            <span class="ppsgenProOfferNoticeBadge">EMAILS</span>
-            <span class="ppsgenProOfferNoticeBadge">FORMS</span>
-            <span class="ppsgenProOfferNoticeBadge">POPUPS</span>
-          </div>
-          <h3 class="ppsgenProOfferNoticeTitle">' . esc_html($title) . '</h3>
-          <p class="ppsgenProOfferNoticeText">' . esc_html($text) . '</p>
-          <div class="ppsgenProOfferNoticeCouponLabel">' . esc_html__('YEARLY LICENCE · 1 SITE', 'ppsgen') . '</div>
-          <div class="ppsgenProOfferNoticeCoupon">
-            <span><strong>$99</strong> / year</span>
-          </div>
-          <div class="ppsgenProOfferNoticeSubtext">' . esc_html__('$99 stays $99 when you renew · No contact-based pricing · 30-day money-back guarantee', 'ppsgen') . '</div>
-          <div class="ppsgenProOfferNoticeActions">
-            <a class="ppsgenProOfferNoticeBtn ppsgenProOfferNoticeBtnPrimary" href="' . esc_url($url) . '" target="_blank" rel="noopener noreferrer">
-              <span class="dashicons dashicons-cart"></span>
-              ' . esc_html__('Get PRO for $99 a year', 'ppsgen') . '
-            </a>
-          </div>
-        </div>
-        <div class="ppsgenProOfferNoticeFeatures">
-          <div class="ppsgenProOfferNoticeFeaturesTitle">' . esc_html__('Included in PRO', 'ppsgen') . '</div>
-          <ul class="ppsgenProOfferNoticeFeatureList">' . $featureHtml . '</ul>
-          <div class="ppsgenProOfferNoticeCode"><code>' . esc_html($codeExample) . '</code></div>
-        </div>
-      </div>';
+    require_once PPSGEN_PLUGIN_DIR . 'modules/dashboard/pro_offer.php';
+    return CesProOfferPpsgen::cardHtml('custom_code', $screen, $title, $text, $features);
   }
 
   public function renderFormOverview($params)
@@ -104,16 +68,22 @@ class FormViewPpsgen extends BaseViewPpsgen
       'order_by' => $orderBy,
       'order_dir' => $orderDir,
       'filters' => $filters,
+      'columns' => ['id', 'name', 'active', 'settings', 'created_at', 'updated_at'],
     ]);
     $formIds = array_map(static function ($row) {
       return (int) ($row['id'] ?? 0);
     }, $data['rows']);
     $statsByForm = $model->getFormStatsSummaryByIds($formIds);
+    require_once __DIR__ . '/../popup/listcards.php';
+    require_once __DIR__ . '/listcards.php';
+    $list = FormListCardsPpsgen::build($data['rows'], $statsByForm);
     $cfImport = $this->getModule()->getSubmod('cf_import');
     $this->assign([
       'cfImportBanner' => $cfImport ? $cfImport->getBannerHtml() : '',
       'rows' => $data['rows'],
       'statsByForm' => $statsByForm,
+      'cards' => $list['cards'],
+      'kpi' => $list['kpi'],
       'total' => $data['total'],
       'page' => $page,
       'per_page' => $perPage,
@@ -129,8 +99,18 @@ class FormViewPpsgen extends BaseViewPpsgen
   {
     $formOptions = $this->getModel()->getAllOptions();
     $this->assign('formOptions', $formOptions);
+    // B234: the spam check has its own page (Settings › Spam protection); Form defaults keeps a line to it
+    $this->assign('spamPage', false);
     $html = $this->renderTpl('options', 'form');
     return $html;
+  }
+
+  /** B234: Settings › Spam protection — one check for every form on the site (the old Form defaults card) */
+  public function renderSpamProtection($params)
+  {
+    $this->assign('formOptions', $this->getModel()->getAllOptions());
+    $this->assign('spamPage', true);
+    return $this->renderTpl('options', 'form');
   }
 
   public function renderFormEdit($params)
@@ -171,17 +151,17 @@ class FormViewPpsgen extends BaseViewPpsgen
       }
     }
     if (empty($options) && !empty($objId)) {
-      return esc_html__('Cant find Form with specific ID for editing', 'ppsgen');
+      return esc_html__('Cant find Form with specific ID for editing', 'popup-by-supsystic');
     }
     $options['obj_id'] = $objId;
     $this->assign('options', $options);
     $tabs = [
-      'fields' => ['title' => __('Fields', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('form.edit.fields_html', $options)],
-      'design' => ['title' => __('Design', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('form.edit.design_html', $options)],
-      'options' => ['title' => __('Options', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('form.edit.options_html', $options)],
-      'submits' => ['title' => __('Submissions', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('form.edit.submits_html', $options)],
-      'custom_css' => ['title' => __('Custom CSS', 'ppsgen'), 'content' => $this->renderTpl('edit_form_custom_css', 'form')],
-      'custom_js_pro' => ['title' => __('Custom JS (PRO)', 'ppsgen'), 'content' => $this->getFormCustomCodePromoHtml('js')],
+      'fields' => ['title' => __('Fields', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('form.edit.fields_html', $options)],
+      'design' => ['title' => __('Design', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('form.edit.design_html', $options)],
+      'options' => ['title' => __('Options', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('form.edit.options_html', $options)],
+      'submits' => ['title' => __('Submissions', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('form.edit.submits_html', $options)],
+      'custom_css' => ['title' => __('Custom CSS', 'popup-by-supsystic'), 'content' => $this->renderTpl('edit_form_custom_css', 'form')],
+      'custom_js_pro' => ['title' => __('Custom JS', 'popup-by-supsystic'), 'pro' => true, 'content' => $this->getFormCustomCodePromoHtml('js')],
     ];
     $tabs = $this->getFrame()
       ->core('eventDispatcher')
@@ -307,10 +287,10 @@ class FormViewPpsgen extends BaseViewPpsgen
     }
     $options['obj_id'] = $form_id;
     if (empty($options)) {
-      return esc_html__('Cant find Options', 'ppsgen');
+      return esc_html__('Cant find Options', 'popup-by-supsystic');
     }
     if (empty($form['fields'])) {
-      return esc_html__('Form is empty', 'ppsgen');
+      return esc_html__('Form is empty', 'popup-by-supsystic');
     }
     $this->assign('options', $options);
 
@@ -349,8 +329,23 @@ class FormViewPpsgen extends BaseViewPpsgen
         $form['settings'] = $this->getModel()->_prepareValueFromStore($form['settings'], 'json');
         $form['design'] = $this->getModel()->_prepareValueFromStore($form['design'], 'json');
         $formIsEnabled = $this->getModel()->formIsEnabled($objId);
-        if (!$this->canShowForm($form) || empty($formIsEnabled)) {
+        // The form list's live thumbnail (admins only) shows switched-off forms too
+        if (empty($params['thumb']) && (!$this->canShowForm($form) || empty($formIsEnabled))) {
           return ''; //Form not availiable for this user
+        }
+        // Cd A/B test: the visitor may get a variant of this form (wherever it shows: pages and popups), counted
+        // and sent as the variant
+        if (empty($params['thumb']) && is_readable(PPSGEN_PLUGIN_DIR . 'modules/popup/ab.php')) {
+          require_once PPSGEN_PLUGIN_DIR . 'modules/popup/ab.php';
+          $abPick = CesAbPpsgen::pick((int) $objId, 'form');
+          $abVariant = $abPick !== (int) $objId ? $this->getModel()->getFormById($abPick) : null;
+          if (!empty($abVariant)) {
+            $abVariant['module_options'] = $form['module_options'];
+            $abVariant['settings'] = $this->getModel()->_prepareValueFromStore($abVariant['settings'], 'json');
+            $abVariant['design'] = $this->getModel()->_prepareValueFromStore($abVariant['design'], 'json');
+            $form = $abVariant;
+            $objId = $abPick;
+          }
         }
         $fields = $this->getModel()->getFormFields($objId, 'merge');
         if (!empty($fields)) {
@@ -366,10 +361,10 @@ class FormViewPpsgen extends BaseViewPpsgen
       }
     }
     if (empty($options) && !empty($objId)) {
-      return esc_html__('Cant find Form with specific ID', 'ppsgen');
+      return esc_html__('Cant find Form with specific ID', 'popup-by-supsystic');
     }
     if (empty($form['fields'])) {
-      return esc_html__('Form is empty', 'ppsgen');
+      return esc_html__('Form is empty', 'popup-by-supsystic');
     }
     $options['obj_id'] = $objId;
     $this->assign('options', $options);

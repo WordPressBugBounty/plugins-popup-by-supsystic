@@ -412,6 +412,9 @@ class EcaViewPpsgen extends BaseViewPpsgen
     if (!empty($this->getListRequestDate($request, 'filter_converted_to'))) {
       $filters['converted_to'] = $this->getListRequestDate($request, 'filter_converted_to');
     }
+    // CES 2.3.0 (B207): sales brought by CES (default), "Email Recent Send" or all orders
+    $view = $this->getListRequestText($request, 'conv_view', 'ces');
+    $filters['view'] = in_array($view, ['ces', 'recent', 'all'], true) ? $view : 'ces';
     $model = $this->getModel();
     $data = $model->getConversions([
       'page' => $page,
@@ -456,44 +459,44 @@ class EcaViewPpsgen extends BaseViewPpsgen
         wp_localize_script('ppsgen-backend-eca-chain-step-edit', 'ppsgenEcaChainStepsData', [
           'steps' => $steps,
           'i18n' => [
-            'reset_step_logs' => __('Reset Step Logs', 'ppsgen'),
-            'reset_step_events' => __('Reset Step Events', 'ppsgen'),
-            'current_state' => __('Current State', 'ppsgen'),
-            'users_on_this_step' => __('Users on This Step', 'ppsgen'),
-            'waiting_right_now' => __('Waiting Right Now', 'ppsgen'),
-            'processing_right_now' => __('Processing Right Now', 'ppsgen'),
-            'step_progress' => __('Step Progress', 'ppsgen'),
-            'passed_this_step' => __('Passed This Step', 'ppsgen'),
-            'emails_sent' => __('Emails Sent', 'ppsgen'),
-            'finished_on_this_step' => __('Finished on This Step', 'ppsgen'),
-            'skipped_this_step' => __('Skipped This Step', 'ppsgen'),
-            'failures_and_dropoff' => __('Failures & Drop-Off', 'ppsgen'),
-            'condition_false_users' => __('Condition False Users', 'ppsgen'),
-            'condition_false_checks' => __('Condition False Checks', 'ppsgen'),
-            'exited_on_this_step' => __('Exited on This Step', 'ppsgen'),
-            'unsubscribed_on_this_step' => __('Unsubscribed on This Step', 'ppsgen'),
-            'errors' => __('Errors', 'ppsgen'),
-            'engagement_overview' => __('Engagement Overview', 'ppsgen'),
-            'total_events' => __('Total Events', 'ppsgen'),
-            'engaged_contacts' => __('Engaged Contacts', 'ppsgen'),
-            'opens' => __('Opens', 'ppsgen'),
-            'total_opens' => __('Total Opens', 'ppsgen'),
-            'suspicious_opens' => __('Suspicious Opens', 'ppsgen'),
-            'live_opens' => __('Live Opens', 'ppsgen'),
-            'clicks' => __('Clicks', 'ppsgen'),
-            'total_clicks' => __('Total Clicks', 'ppsgen'),
-            'suspicious_clicks' => __('Suspicious Clicks', 'ppsgen'),
-            'live_clicks' => __('Live Clicks', 'ppsgen'),
+            'reset_step_logs' => __('Reset Step Logs', 'popup-by-supsystic'),
+            'reset_step_events' => __('Reset Step Events', 'popup-by-supsystic'),
+            'current_state' => __('Current State', 'popup-by-supsystic'),
+            'users_on_this_step' => __('Users on This Step', 'popup-by-supsystic'),
+            'waiting_right_now' => __('Waiting Right Now', 'popup-by-supsystic'),
+            'processing_right_now' => __('Processing Right Now', 'popup-by-supsystic'),
+            'step_progress' => __('Step Progress', 'popup-by-supsystic'),
+            'passed_this_step' => __('Passed This Step', 'popup-by-supsystic'),
+            'emails_sent' => __('Emails Sent', 'popup-by-supsystic'),
+            'finished_on_this_step' => __('Finished on This Step', 'popup-by-supsystic'),
+            'skipped_this_step' => __('Skipped This Step', 'popup-by-supsystic'),
+            'failures_and_dropoff' => __('Failures & Drop-Off', 'popup-by-supsystic'),
+            'condition_false_users' => __('Condition False Users', 'popup-by-supsystic'),
+            'condition_false_checks' => __('Condition False Checks', 'popup-by-supsystic'),
+            'exited_on_this_step' => __('Exited on This Step', 'popup-by-supsystic'),
+            'unsubscribed_on_this_step' => __('Unsubscribed on This Step', 'popup-by-supsystic'),
+            'errors' => __('Errors', 'popup-by-supsystic'),
+            'engagement_overview' => __('Engagement Overview', 'popup-by-supsystic'),
+            'total_events' => __('Total Events', 'popup-by-supsystic'),
+            'engaged_contacts' => __('Engaged Contacts', 'popup-by-supsystic'),
+            'opens' => __('Opens', 'popup-by-supsystic'),
+            'total_opens' => __('Total Opens', 'popup-by-supsystic'),
+            'suspicious_opens' => __('Suspicious Opens', 'popup-by-supsystic'),
+            'live_opens' => __('Live Opens', 'popup-by-supsystic'),
+            'clicks' => __('Clicks', 'popup-by-supsystic'),
+            'total_clicks' => __('Total Clicks', 'popup-by-supsystic'),
+            'suspicious_clicks' => __('Suspicious Clicks', 'popup-by-supsystic'),
+            'live_clicks' => __('Live Clicks', 'popup-by-supsystic'),
           ],
         ]);
         wp_enqueue_script('ppsgen-backend-eca-chain-step-edit');
       }
     }
     if (empty($options) && !empty($objId)) {
-      return esc_html__('Cant find Campaign with specific ID for editing', 'ppsgen');
+      return esc_html__('Cant find Campaign with specific ID for editing', 'popup-by-supsystic');
     }
     if (empty($objId)) {
-      return esc_html__('You must create Campaign before editing', 'ppsgen');
+      return esc_html__('You must create Campaign before editing', 'popup-by-supsystic');
     }
     $options['obj_id'] = $objId;
     $this->assign('options', $options);
@@ -501,10 +504,10 @@ class EcaViewPpsgen extends BaseViewPpsgen
     $activeTab = !empty($activeTab) ? $activeTab : 'steps';
     $this->assign('activeTab', $activeTab);
     $tabs = [
-      'steps' => ['title' => __('Emails & Steps', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('eca.chain.edit.steps_html', $options)],
-      'options' => ['title' => __('Options', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('eca.chain.edit.options_html', $options)],
-      'contacts' => ['title' => __('Contacts', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('eca.chain.edit.contacts_html', $options)],
-      'stats' => ['title' => __('Stats', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('eca.chain.edit.stats_html', $options)],
+      'steps' => ['title' => __('Emails & Steps', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('eca.chain.edit.steps_html', $options)],
+      'options' => ['title' => __('Options', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('eca.chain.edit.options_html', $options)],
+      'contacts' => ['title' => __('Contacts', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('eca.chain.edit.contacts_html', $options)],
+      'stats' => ['title' => __('Stats', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('eca.chain.edit.stats_html', $options)],
     ];
     $tabs = $this->getFrame()
       ->core('eventDispatcher')
@@ -512,9 +515,9 @@ class EcaViewPpsgen extends BaseViewPpsgen
     $isNewsletter = $this->getModel()->isNewsletter((int) $objId);
     if ($isNewsletter) {
       $newsletterTitles = [
-        'steps' => __('Email', 'ppsgen'),
-        'options' => __('Send to & options', 'ppsgen'),
-        'contacts' => __('Recipients', 'ppsgen'),
+        'steps' => __('Email', 'popup-by-supsystic'),
+        'options' => __('Send to & options', 'popup-by-supsystic'),
+        'contacts' => __('Recipients', 'popup-by-supsystic'),
       ];
       foreach ($newsletterTitles as $tabKey => $title) {
         if (!empty($tabs['tabs'][$tabKey])) {
@@ -530,11 +533,14 @@ class EcaViewPpsgen extends BaseViewPpsgen
         'click_tag' => $this->getModel()->getNewsletterClickTag((int) $objId),
         'extras' => $this->getModel()->getNewsletterExtras((int) $objId),
         'beyond_limit' => $this->getModel()->countNewsletterAudienceBeyondLimit((int) $objId),
+        'bounced' => $this->getModel()->countNewsletterAudienceBounced((int) $objId),
         'can_tag_clicks' => $this->getFrame()->getModule('dashboard')->getModel()->isProAddonActive() && !(function_exists('ppsgen_is_pro_license_frozen') && ppsgen_is_pro_license_frozen()),
         'all_tags' => array_values((array) $this->getFrame()->getModule('contact')->getSubmod('contact_tag')->getModel()->getAllContactTags(true)),
         'lists' => $this->getFrame()->getModule('contact') && method_exists($this->getFrame()->getModule('contact')->getModel(), 'getSavedContactLists')
           ? $this->getFrame()->getModule('contact')->getModel()->getSavedContactLists()
           : [],
+        // CES 2.3.0 compose panel: the email's subject (first line of its first step) and whether it has content
+        'first_step' => $this->getNewsletterFirstStepSummary((int) $objId),
       ]);
     }
     $this->assign('isNewsletter', $isNewsletter);
@@ -817,6 +823,11 @@ class EcaViewPpsgen extends BaseViewPpsgen
       if (strpos($url, '[') !== false && strpos($url, ']') !== false) {
         return esc_attr($url);
       }
+      // A merge tag ({{contact.x|default}}) is filled in when the email is sent (then the address is checked):
+      // esc_url() here would cut its braces and drop the link
+      if (strpos($url, '{{') !== false && strpos($url, '}}') !== false) {
+        return esc_attr($url);
+      }
       return esc_url($url);
     };
 
@@ -830,7 +841,7 @@ class EcaViewPpsgen extends BaseViewPpsgen
         $svgIcon = $component->nvalue($field['settings']['svg_icon'] ?? '');
         if (empty($svgIcon)) {
           return '';
-        }
+        }
         $iconHtml = '<div align="' . esc_attr($alignInContainer) . '">';
         if (!empty($iconUrl)) {
           $iconHtml .= '<a style="display: block;width: 100%;height: auto;max-width: 100%;max-height: 100%;" ';
@@ -1094,14 +1105,14 @@ class EcaViewPpsgen extends BaseViewPpsgen
       }
     }
     if (empty($options) && !empty($objId)) {
-      return esc_html__('Cant find Template with specific ID for editing', 'ppsgen');
+      return esc_html__('Cant find Template with specific ID for editing', 'popup-by-supsystic');
     }
     $options['obj_id'] = $objId;
     $this->assign('options', $options);
     $tabs = [
-      'template' => ['title' => __('Template', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('eca.template.edit.template_html', $options)],
-      'options' => ['title' => __('Options', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('eca.template.edit.options_html', $options)],
-      'design' => ['title' => __('Design', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('eca.template.edit.design_html', $options)],
+      'template' => ['title' => __('Template', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('eca.template.edit.template_html', $options)],
+      'options' => ['title' => __('Options', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('eca.template.edit.options_html', $options)],
+      'design' => ['title' => __('Design', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('eca.template.edit.design_html', $options)],
     ];
     $tabs = $this->getFrame()
       ->core('eventDispatcher')
@@ -1275,6 +1286,8 @@ class EcaViewPpsgen extends BaseViewPpsgen
     $groupBy = in_array($groupBy, ['day', 'week', 'month', 'year'], true) ? $groupBy : 'day';
     $range = in_array($range, [7, 30, 365], true) ? $range : 30;
     $this->assign('chainStats', $this->getModel()->getChainStats($chainId));
+    $this->assign('chainEngagement', $this->getModel()->getChainEngagement($chainId));
+    $this->assign('subjectTest', $this->getModel()->getSubjectTest($chainId));
     $this->assign('chainTrend', $this->getModel()->getChainTrend($chainId, $groupBy, $range));
     $this->assign('chainTrendGroup', $groupBy);
     $this->assign('chainTrendRange', $range);
@@ -1371,6 +1384,21 @@ class EcaViewPpsgen extends BaseViewPpsgen
       'contacts_contact_tag_options' => is_array($contactTagOptions) ? $contactTagOptions : [],
     ]);
     return $this->renderTpl('chain_edit_contacts', 'eca');
+  }
+
+  /** First step of a newsletter: subject (first line), has HTML, step id. Read only. */
+  protected function getNewsletterFirstStepSummary(int $chainId): array
+  {
+    global $wpdb;
+    $row = $wpdb->get_row($wpdb->prepare("SELECT id, settings, html FROM {$wpdb->prefix}ppsgen_eca_chain_step WHERE chain_id = %d ORDER BY step_order, id LIMIT 1", $chainId), ARRAY_A);
+    if (empty($row)) {
+      return ['id' => 0, 'subject' => '', 'has_content' => false];
+    }
+    $settings = $this->getModel()->_prepareValueFromStore((string) ($row['settings'] ?? ''));
+    $subject = is_array($settings) ? (string) ($settings['email_subject'] ?? '') : '';
+    $lines = preg_split('/\R/', $subject);
+    $subject = trim((string) ($lines[0] ?? ''));
+    return ['id' => (int) $row['id'], 'subject' => $subject, 'has_content' => trim(wp_strip_all_tags((string) ($row['html'] ?? ''))) !== ''];
   }
 
   public function renderEcaNewsletters($params)

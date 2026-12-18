@@ -2,46 +2,74 @@
 if (!defined('ABSPATH')) {
   exit();
 }
-$offerUrl = (string) ($this->proOfferUrl ?? '');
+/*
+ * Settings › Licence & PRO on Free (CES 2.3.0): Free and PRO compared, in the layout of the licence page — a header,
+ * a hero with the offer, the facts (guarantee, sites, WordPress.org rating), the five tools side by side and the prices
+ * (the pricing component, printed in the footer and moved here; see DashboardModulePpsgen::printOverviewPricing).
+ */
+$cmp = is_array($this->compare ?? null) ? $this->compare : [];
+$rating = $cmp['rating'] ?? [];
+$mark = static function ($value) {
+  if ($value === true) {
+    return '<span class="cesCmpYes" aria-label="' . esc_attr__('Included', 'popup-by-supsystic') . '"></span>';
+  }
+  if ($value === false) {
+    return '<span class="cesCmpNo" aria-label="' . esc_attr__('Not included', 'popup-by-supsystic') . '">—</span>';
+  }
+  return '<span class="cesCmpText">' . esc_html((string) $value) . '</span>';
+};
 ?>
-<div class="ppsgenModulePageTitleWrapper">
-  <h2 class="ppsgenModulePageTitle"><?php esc_html_e('Licence & PRO', 'ppsgen'); ?></h2>
-</div>
-<div class="ppsgenProOfferNotice ppsgenProOfferNoticeTab">
-  <div class="ppsgenProOfferNoticeHero">
-    <div class="ppsgenProOfferNoticeEyebrow"><?php esc_html_e('PRO FEATURES', 'ppsgen'); ?></div>
-    <div class="ppsgenProOfferNoticeBadges">
-      <span class="ppsgenProOfferNoticeBadge">CRM</span>
-      <span class="ppsgenProOfferNoticeBadge">EMAILS</span>
-      <span class="ppsgenProOfferNoticeBadge">FORMS</span>
-      <span class="ppsgenProOfferNoticeBadge">POPUPS</span>
+<div class="cesCmp">
+  <header class="cesCmpHead">
+    <span class="cesCmpHeadIcon dashicons dashicons-admin-network" aria-hidden="true"></span>
+    <div>
+      <h2 class="ppsgenModulePageTitle"><?php esc_html_e('Licence & PRO', 'popup-by-supsystic'); ?></h2>
+      <p><?php esc_html_e('You are on CES Free', 'popup-by-supsystic'); ?></p>
     </div>
-    <h3 class="ppsgenProOfferNoticeTitle"><?php esc_html_e('Get PRO for $99 a year', 'ppsgen'); ?></h3>
-    <p class="ppsgenProOfferNoticeText"><?php esc_html_e('Get the full PRO version with advanced CRM tools, premium builders, provider integrations, and deeper automation flows for $99 a year, renewing at the same price.', 'ppsgen'); ?></p>
-    <div class="ppsgenProOfferNoticeCouponLabel"><?php esc_html_e('Yearly licence · 1 site', 'ppsgen'); ?></div>
-    <div class="ppsgenProOfferNoticeCoupon"><span><strong>$99</strong> / year</span></div>
-    <div class="ppsgenProOfferNoticeSubtext"><?php esc_html_e('$99 stays $99 when you renew · No contact-based pricing · 30-day money-back guarantee', 'ppsgen'); ?></div>
-    <div class="ppsgenProOfferNoticeActions">
-      <a class="ppsgenProOfferNoticeBtn ppsgenProOfferNoticeBtnPrimary" href="<?php echo esc_url($offerUrl); ?>" target="_blank" rel="noopener noreferrer">
-        <span class="dashicons dashicons-superhero-alt"></span>
-        <?php esc_html_e('Unlock all PRO features', 'ppsgen'); ?>
-      </a>
+  </header>
+
+  <section class="cesCmpHero">
+    <div class="cesCmpHeroBody">
+      <span class="cesProChip"><?php esc_html_e('PRO', 'popup-by-supsystic'); ?></span>
+      <h3><?php echo esc_html($cmp['title'] ?? ''); ?></h3>
+      <p><?php esc_html_e('Popups, forms, CRM, emails and automations: every PRO tool on one licence, on top of everything you already use for free.', 'popup-by-supsystic'); ?></p>
+      <div class="cesCmpHeroActs">
+        <a class="cesCmpCta" href="<?php echo esc_url($cmp['landingUrl'] ?? ''); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($cmp['cta'] ?? ''); ?></a>
+        <a class="cesCmpCtaGhost" href="#ppsgen-overview-pricing"><?php echo esc_html($cmp['lifeLine'] ?? ''); ?></a>
+      </div>
     </div>
-    <p class="ppsgenSettingsProAlready">
-      <strong><?php esc_html_e('Already purchased?', 'ppsgen'); ?></strong>
-      <?php esc_html_e('Install and activate the PRO plugin from your Supsystic account. Your licence key is entered on this page once PRO is active.', 'ppsgen'); ?>
-    </p>
+    <div class="cesCmpCount"><strong><?php echo esc_html($cmp['price'] ?? ''); ?></strong><span><?php esc_html_e('per year · all 5 tools', 'popup-by-supsystic'); ?></span></div>
+  </section>
+
+  <div class="cesCmpFacts">
+    <div class="cesCmpFact"><span class="cesCmpFactIcon dashicons dashicons-shield" aria-hidden="true"></span><div><small><?php esc_html_e('Risk-free', 'popup-by-supsystic'); ?></small><strong><?php esc_html_e('30-day money-back guarantee', 'popup-by-supsystic'); ?></strong></div></div>
+    <div class="cesCmpFact"><span class="cesCmpFactIcon dashicons dashicons-admin-site-alt3" aria-hidden="true"></span><div><small><?php esc_html_e('Trusted', 'popup-by-supsystic'); ?></small><strong><?php esc_html_e('10,000+ sites', 'popup-by-supsystic'); ?></strong></div></div>
+    <div class="cesCmpFact"><span class="cesCmpFactIcon dashicons dashicons-star-filled" aria-hidden="true"></span><div>
+      <small><?php esc_html_e('WordPress.org', 'popup-by-supsystic'); ?></small>
+      <strong><?php echo !empty($rating) ? esc_html(sprintf(_n('%1$s ★ · %2$s review', '%1$s ★ · %2$s reviews', $rating['count'], 'popup-by-supsystic'), number_format_i18n($rating['stars'], 1), number_format_i18n($rating['count']))) : esc_html__('Rated by its users', 'popup-by-supsystic'); ?></strong>
+    </div></div>
   </div>
-  <div class="ppsgenProOfferNoticeFeatures">
-    <div class="ppsgenProOfferNoticeFeaturesTitle"><?php esc_html_e('Everything in PRO', 'ppsgen'); ?></div>
-    <ul class="ppsgenProOfferNoticeFeatureList">
-      <li><?php esc_html_e('Email your whole audience: every contact stays reachable, and imports of any size (Free emails the first 500)', 'ppsgen'); ?></li>
-      <li><?php esc_html_e('Run as many automations at once as you need, such as a welcome series next to your enquiry follow-up', 'ppsgen'); ?></li>
-      <li><?php esc_html_e('Your own branding: no "Powered by Supsystic" in the emails your clients receive', 'ppsgen'); ?></li>
-      <li><?php esc_html_e('The full template library for forms, popups and emails', 'ppsgen'); ?></li>
-      <li><?php esc_html_e('Send through Gmail, Microsoft 365, SendGrid and other delivery services, set up for you', 'ppsgen'); ?></li>
-      <li><?php esc_html_e('WooCommerce product grids and dynamic fields in emails, file uploads, country targeting', 'ppsgen'); ?></li>
-      <li><?php esc_html_e('Countdown timers, multi-step popups and custom JavaScript', 'ppsgen'); ?></li>
-    </ul>
-  </div>
+
+  <section class="cesCmpTable" aria-label="<?php esc_attr_e('Free and PRO compared', 'popup-by-supsystic'); ?>">
+    <div class="cesCmpRow cesCmpRowHead">
+      <span></span><span><?php esc_html_e('Free', 'popup-by-supsystic'); ?></span><span><span class="cesProChip"><?php esc_html_e('PRO', 'popup-by-supsystic'); ?></span></span>
+    </div>
+    <?php foreach ($cmp['rows'] ?? [] as $group) { ?>
+      <div class="cesCmpGroup"><span class="dashicons dashicons-<?php echo esc_attr($group['icon']); ?>" aria-hidden="true"></span><?php echo esc_html($group['tool']); ?></div>
+      <?php foreach ($group['rows'] as $row) { ?>
+        <div class="cesCmpRow">
+          <span class="cesCmpName"><?php echo esc_html($row[0]); ?></span>
+          <span><?php echo $mark($row[1]); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in $mark ?></span>
+          <span><?php echo $mark($row[2]); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in $mark ?></span>
+        </div>
+      <?php } ?>
+    <?php } ?>
+  </section>
+
+  <section class="cesCmpPrices" id="ppsgen-overview-pricing"></section>
+
+  <p class="cesCmpAlready">
+    <strong><?php esc_html_e('Already purchased?', 'popup-by-supsystic'); ?></strong>
+    <?php esc_html_e('Install and activate the PRO plugin from your Supsystic account. Your licence key is entered on this page once PRO is active.', 'popup-by-supsystic'); ?>
+  </p>
 </div>

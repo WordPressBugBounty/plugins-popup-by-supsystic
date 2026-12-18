@@ -1,0 +1,177 @@
+/* Classic statistics of a moved popup (Stats tab, classic_layout/stats.php); builds on the CES trend panel styles
+   (modules/popup/assets/css/backend.submits_edit.css) */
+.ppsgenClassicStats .ppsgenClassicStatsHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  margin-bottom: 14px;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsTitle {
+  color: #1f2937;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsSub {
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsTotals {
+  margin: 0 0 14px;
+}
+
+/* The group buttons switch in place (no page load): WordPress's a:focus / hover colours must not win over the active one */
+.ppsgenClassicStats .ppsgenStatsTrendBtn:focus {
+  box-shadow: 0 0 0 2px #bfdbfe;
+  outline: none;
+}
+
+.ppsgenClassicStats .ppsgenStatsTrendBtnActive,
+.ppsgenClassicStats .ppsgenStatsTrendBtnActive:hover,
+.ppsgenClassicStats .ppsgenStatsTrendBtnActive:focus {
+  border-color: #1d4ed8;
+  background: #1d4ed8;
+  color: #fff;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsCsv .dashicons {
+  margin-right: 4px;
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+}
+
+/* Long histories: one strip that scrolls sideways and opens at today */
+.ppsgenClassicStats .ppsgenClassicStatsScroll {
+  display: flex;
+  direction: rtl;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsScroll .ppsgenStatsTrendCol {
+  flex: 0 0 44px;
+  direction: ltr;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsScroll .ppsgenStatsTrendBars {
+  gap: 2px;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsScroll .ppsgenStatsTrendBar {
+  max-width: 9px;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsZero {
+  opacity: 0.35;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsYear {
+  color: #9ca3af;
+  font-size: 10px;
+  text-align: center;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsMovedCol .ppsgenStatsTrendBars {
+  border-bottom: 2px solid #1d4ed8;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsMovedCol .ppsgenStatsTrendLabel {
+  color: #1d4ed8;
+  font-weight: 700;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsTableWrap {
+  margin-top: 18px;
+  overflow-x: auto;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsTable th,
+.ppsgenClassicStats .ppsgenClassicStatsTable td {
+  padding: 7px 10px;
+  border-bottom: 1px solid #eef0f5;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsTable th:first-child,
+.ppsgenClassicStats .ppsgenClassicStatsTable td:first-child {
+  text-align: left;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsTable thead th {
+  background: #f8fafc;
+  color: #4b5563;
+  font-weight: 600;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsMore {
+  margin-top: 10px;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsBreakdowns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsBreakdown {
+  flex: 1 1 260px;
+  padding: 12px 14px;
+  border: 1px solid #eef0f5;
+  border-radius: 10px;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsBreakdown > strong {
+  display: block;
+  margin-bottom: 8px;
+  color: #1f2937;
+  font-size: 13px;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsBarRow {
+  display: grid;
+  grid-template-columns: minmax(90px, 140px) 1fr auto;
+  gap: 10px;
+  align-items: center;
+  margin: 5px 0;
+  font-size: 12px;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsBarLabel {
+  overflow: hidden;
+  color: #4b5563;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsBarTrack {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #eef2fb;
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsBarFill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #60a5fa 0%, #2563eb 100%);
+}
+
+.ppsgenClassicStats .ppsgenClassicStatsBarValue {
+  color: #1f2937;
+  font-weight: 600;
+}

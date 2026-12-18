@@ -10,7 +10,7 @@ $error = (string) ($data['error'] ?? '');
   <div class="ppsgenContactCampaignsEmpty ppsgenFormSubmitsWrapperWarning"><?php echo esc_html($error); ?></div>
 <?php } elseif (empty($items)) { ?>
   <div class="ppsgenContactCampaignsEmpty ppsgenFormSubmitsWrapperWarning">
-    <?php esc_html_e('No emails were found for this contact in the connected mailbox yet.', 'ppsgen'); ?>
+    <?php esc_html_e('No emails were found for this contact in the connected mailbox yet.', 'popup-by-supsystic'); ?>
   </div>
 <?php } else { ?>
   <div class="ppsgenContactEmailThreadTimeline">
@@ -31,8 +31,8 @@ $error = (string) ($data['error'] ?? '');
           data-mailbox-key="<?php echo esc_attr($mailboxKey); ?>"
           data-message-id="<?php echo esc_attr($messageIdentifier); ?>">
           <div class="ppsgenContactEmailThreadCardTop">
-            <span class="ppsgenContactEmailThreadDirection"><?php echo $direction === 'incoming' ? esc_html__('Client Reply', 'ppsgen') : esc_html__('Your Message', 'ppsgen'); ?></span>
-            <span class="ppsgenContactEmailThreadState"><?php echo $seen ? esc_html__('Read', 'ppsgen') : esc_html__('Unread', 'ppsgen'); ?></span>
+            <span class="ppsgenContactEmailThreadDirection"><?php echo $direction === 'incoming' ? esc_html__('Client Reply', 'popup-by-supsystic') : esc_html__('Your Message', 'popup-by-supsystic'); ?></span>
+            <span class="ppsgenContactEmailThreadState"><?php echo $seen ? esc_html__('Read', 'popup-by-supsystic') : esc_html__('Unread', 'popup-by-supsystic'); ?></span>
           </div>
           <div class="ppsgenContactEmailThreadSubject"><?php echo esc_html((string) ($item['subject'] ?? '')); ?></div>
           <div class="ppsgenContactEmailThreadMeta">

@@ -155,7 +155,13 @@ if (!function_exists('ppsgen_collect_usage_snapshot')) {
     // Classic Popup → CES: which admin the site uses, whether it came from Classic Popup, its Classic PRO licence and
     // how many of its Classic popups are moved to CES
     $classicPopups = ['total' => 0, 'moved' => 0];
-    if ($frame && $frame->getModule('popup') && function_exists('ppsgen_is_legacy_user') && ppsgen_is_legacy_user()) {
+    $moveState = get_option('ppsgen_classic_migration', []);
+    if (function_exists('ppsgen_legacy_code_exists') && !ppsgen_legacy_code_exists()) {
+      // 2.3.0+: the automatic move of every Classic popup (classic_layout/migrate.php)
+      if (is_array($moveState) && !empty($moveState['popups_total'])) {
+        $classicPopups = ['total' => (int) $moveState['popups_total'], 'moved' => (int) ($moveState['popups_done'] ?? 0)];
+      }
+    } elseif ($frame && $frame->getModule('popup') && function_exists('ppsgen_is_legacy_user') && ppsgen_is_legacy_user()) {
       $popupModule = $frame->getModule('popup');
       if (!$popupModule->getSubmod('classic_import')) {
         $popupModule->registerSubmodule('classic_import');

@@ -7,38 +7,31 @@ $dashboardOptions = &$this->dashboardOptions;
 $prefix = 'data[dashboard]';
 $component->setNamePrefix($prefix);
 ?>
+<?php
+// CES 2.3.0: Settings › Plugin language (the old "General" page; core/I18n.php). Saved only by the Save button
+// (modules/dashboard/assets/js/backend.options.js): the page then reloads in the chosen language and says it saved.
+// No inline <script> here: the page HTML goes through wp_kses, which would print it as text.
+$cesLang = class_exists('CesI18nPpsgen') ? CesI18nPpsgen::setting() : '';
+?>
 <div class="ppsgenModulePageTitleWrapper">
   <h2 class="ppsgenModulePageTitle">
-    <span class="dashicons dashicons-admin-settings"></span>
-    <?php esc_html_e('General defaults', 'ppsgen'); ?>
+    <span class="dashicons dashicons-translation"></span>
+    <?php esc_html_e('Plugin language', 'popup-by-supsystic'); ?>
   </h2>
 </div>
-<?php if (function_exists('ppsgen_is_legacy_user') && ppsgen_is_legacy_user()) { ?>
-  <?php $legacyActive = function_exists('ppsgen_is_legacy_active') && ppsgen_is_legacy_active(); ?>
-  <div class="ppsgenLegacySwitchBanner ppsgenLegacySwitchBannerPermanent">
-    <div class="ppsgenLegacySwitchBannerText">
-      <span class="ppsgenLegacySwitchBannerTitle"><?php echo esc_html($legacyActive ? __('Classic PopUp is active', 'ppsgen') : __('New version is active', 'ppsgen')); ?></span>
-      <span class="ppsgenLegacySwitchBannerDesc"><?php echo esc_html($legacyActive ? __('Switch to the new Customer Engagement System – Popups, Forms, CRM & Automation admin panel when you are ready.', 'ppsgen') : __('Classic PopUp - admin panel is disabled, but you can turn it back on anytime.', 'ppsgen')); ?></span>
-    </div>
-    <div class="ppsgenLegacySwitchBannerActions">
-      <?php if ($legacyActive) { ?>
-        <a class="ppsgenLegacySwitchBannerLink" href="<?php echo esc_url(admin_url('admin.php?page=popup-wp-supsystic')); ?>">
-          <span class="dashicons dashicons-external"></span>
-          <?php esc_html_e('Open Classic PopUp', 'ppsgen'); ?>
-        </a>
+<p class="cesListLead"><?php esc_html_e('Default (auto): the admin in your WordPress user language, the site, forms and emails in the site language. Or one language for CES everywhere. The language of WordPress itself does not change.', 'popup-by-supsystic'); ?></p>
+<section class="cesStepCard ppsgenLanguageSettings" id="ppsgen-plugin-language">
+  <div class="ppsgenLanguageRow">
+    <select class="ppsgenLanguageSelect" data-nonce="<?php echo esc_attr(wp_create_nonce('ppsgen_plugin_language')); ?>" aria-label="<?php esc_attr_e('Plugin language', 'popup-by-supsystic'); ?>">
+      <option value=""<?php selected($cesLang, ''); ?>><?php esc_html_e('Default (auto)', 'popup-by-supsystic'); ?></option>
+      <?php foreach (class_exists('CesI18nPpsgen') ? CesI18nPpsgen::languages() : [] as $cesCode => $cesName) { ?>
+        <option value="<?php echo esc_attr($cesCode); ?>" lang="<?php echo esc_attr(str_replace('_', '-', $cesCode)); ?>"<?php selected($cesLang, $cesCode); ?>><?php echo esc_html($cesName); ?></option>
       <?php } ?>
-      <button
-        type="button"
-        class="ppsgenLegacySwitchBannerBtn ppsgenLegacyToggleBtn"
-        data-next-state="<?php echo esc_attr($legacyActive ? '0' : '1'); ?>"
-      >
-        <span class="dashicons <?php echo esc_attr($legacyActive ? 'dashicons-migrate' : 'dashicons-admin-tools'); ?>"></span>
-        <span class="ppsgenLegacyToggleBtnText"><?php echo esc_html($legacyActive ? __('Switch to Customer Engagement System – Popups, Forms, CRM & Automation', 'ppsgen') : __('Enable Classic PopUp', 'ppsgen')); ?></span>
-      </button>
-    </div>
+    </select>
+    <button type="button" class="ppsgenSaveBtn ppsgenLanguageSave" disabled><span class="dashicons dashicons-yes-alt"></span><?php esc_html_e('Save', 'popup-by-supsystic'); ?></button>
   </div>
-<?php } ?>
-<div class="ppsgenOptionsWrapper">
+</section>
+<div class="ppsgenOptionsWrapper" hidden>
   <form class="ppsgenOptionsForm ppsgenDashboardOptionsForm" id="ppsgenDashboardOptionsForm">
     <input type="hidden" name="plugin" value="<?php ppsgen_esc_attr(PPSGEN_PLUGIN_SHORTNAME); ?>">
     <input type="hidden" name="mod" value="dashboard">

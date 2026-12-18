@@ -1,0 +1,50 @@
+{
+  "plugin": "ces",
+  "product": "CES PRO",
+  "current": "ces",
+  "coupon": "",
+  "currency": "$",
+  "defaultTier": 1,
+  "bundle": true,
+  "tiers": {
+    "1": {
+      "year": {
+        "price": 59,
+        "pid": 30155,
+        "renew": 49
+      },
+      "life": {
+        "price": 139,
+        "pid": 30165,
+        "updates": 49,
+        "updates_months": 24
+      }
+    },
+    "5": {
+      "year": {
+        "price": 119,
+        "pid": 30159,
+        "renew": 99
+      },
+      "life": {
+        "price": 279,
+        "pid": 30166,
+        "updates": 99,
+        "updates_months": 24
+      }
+    },
+    "100": {
+      "year": {
+        "price": 299,
+        "pid": 30160,
+        "renew": 239
+      },
+      "life": {
+        "price": 599,
+        "pid": 30167,
+        "updates": 239,
+        "updates_months": 24
+      }
+    }
+  }
+}

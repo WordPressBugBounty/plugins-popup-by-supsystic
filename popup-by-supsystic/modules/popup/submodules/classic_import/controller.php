@@ -10,7 +10,7 @@ class ClassicImportSubmoduleControllerPpsgen extends BaseControllerPpsgen
   {
     check_ajax_referer('ppsgenAjaxNonce', 'nonce_code');
     if (!current_user_can('manage_options')) {
-      wp_send_json_error(['message' => __('You are not allowed to do this.', 'ppsgen')], 403);
+      wp_send_json_error(['message' => __('You are not allowed to do this.', 'popup-by-supsystic')], 403);
     }
   }
 
@@ -42,7 +42,7 @@ class ClassicImportSubmoduleControllerPpsgen extends BaseControllerPpsgen
     $this->guard();
     $model = $this->getModel();
     if (!$model->sourceExists()) {
-      wp_send_json_error(['message' => __('Classic Popup data was not found on this site.', 'ppsgen')]);
+      wp_send_json_error(['message' => __('Classic Popup data was not found on this site.', 'popup-by-supsystic')]);
     }
     $result = $model->import($this->postIds('ids'), [
       'subscribers' => $this->postFlag('subscribers', true),
@@ -60,7 +60,7 @@ class ClassicImportSubmoduleControllerPpsgen extends BaseControllerPpsgen
     $ids = $this->postIds('ids');
     $ok = !empty($ids) && $model->useCesCopy($ids[0], $this->postFlag('use', true));
     if (!$ok) {
-      wp_send_json_error(['message' => __('This popup has no CES copy yet.', 'ppsgen')]);
+      wp_send_json_error(['message' => __('This popup has no CES copy yet.', 'popup-by-supsystic')]);
     }
     wp_send_json_success(['scan' => $model->scan(), 'links' => $model->lastLinks]);
   }

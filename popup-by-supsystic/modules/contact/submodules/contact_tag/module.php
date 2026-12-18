@@ -76,15 +76,15 @@ class ContactTagSubmodulePpsgen extends BaseModulePpsgen
   public function registerModulePageMeta($data)
   {
     $data['contact_tag'] = [
-      'page_title' => __('Contact Tags', 'ppsgen'),
-      'admin_title' => __('Contact Tags', 'ppsgen'),
-      'menu_title' => __('Tags', 'ppsgen'),
+      'page_title' => __('Contact Tags', 'popup-by-supsystic'),
+      'admin_title' => __('Contact Tags', 'popup-by-supsystic'),
+      'menu_title' => __('Tags', 'popup-by-supsystic'),
     ];
     $data['contact_tag_edit'] = [
-      'page_title' => __('Contact Tag', 'ppsgen'),
+      'page_title' => __('Contact Tag', 'popup-by-supsystic'),
       'page_title_callback' => [$this, 'getContactTagEditPageTitle'],
       'admin_title_callback' => [$this, 'getContactTagEditPageTitle'],
-      'menu_title' => __('Edit Tag', 'ppsgen'),
+      'menu_title' => __('Edit Tag', 'popup-by-supsystic'),
     ];
     return $data;
   }
@@ -97,12 +97,12 @@ class ContactTagSubmodulePpsgen extends BaseModulePpsgen
       if (!empty($tag['slug'])) {
         return sprintf(
           /* translators: %s: contact tag slug */
-          __('Edit Contact Tag: %s', 'ppsgen'),
+          __('Edit Contact Tag: %s', 'popup-by-supsystic'),
           (string) $tag['slug']
         );
       }
-      return __('Edit Contact Tag', 'ppsgen');
+      return __('Edit Contact Tag', 'popup-by-supsystic');
     }
-    return __('Create New Contact Tag', 'ppsgen');
+    return __('Create New Contact Tag', 'popup-by-supsystic');
   }
 }

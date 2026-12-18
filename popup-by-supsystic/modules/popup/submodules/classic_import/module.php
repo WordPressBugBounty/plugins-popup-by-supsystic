@@ -46,9 +46,9 @@ class ClassicImportSubmodulePpsgen extends BaseModulePpsgen
   public function registerPageMeta($data)
   {
     $data[self::TAB] = [
-      'page_title' => __('Move from Classic Popup', 'ppsgen'),
-      'admin_title' => __('Move from Classic Popup', 'ppsgen'),
-      'menu_title' => __('Move from Classic Popup', 'ppsgen'),
+      'page_title' => __('Move from Classic Popup', 'popup-by-supsystic'),
+      'admin_title' => __('Move from Classic Popup', 'popup-by-supsystic'),
+      'menu_title' => __('Move from Classic Popup', 'popup-by-supsystic'),
     ];
     return $data;
   }

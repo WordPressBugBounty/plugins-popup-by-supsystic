@@ -162,7 +162,7 @@ class EcaModulePpsgen extends BaseModulePpsgen
         wp_enqueue_style('ppsgen-backend-eca-overview');
         break;
       case 'eca_templates':
-        wp_register_script('ppsgen-backend-eca-templates', $moduleAssetsUrl . 'js/backend.templates.js', ['jquery'], PPSGEN_VERSION, ['in_footer' => true]);
+        wp_register_script('ppsgen-backend-eca-templates', $moduleAssetsUrl . 'js/backend.templates.js', ['jquery'], PPSGEN_VERSION . '.' . (int) @filemtime(__DIR__ . '/assets/js/backend.templates.js'), ['in_footer' => true]);
         wp_enqueue_script('ppsgen-backend-eca-templates');
         break;
       case 'eca_flows':
@@ -173,7 +173,7 @@ class EcaModulePpsgen extends BaseModulePpsgen
       case 'eca_chains':
         wp_register_style('ppsgen-backend-eca-chains-list', $moduleAssetsUrl . 'css/backend.chains.css', [], PPSGEN_VERSION);
         wp_enqueue_style('ppsgen-backend-eca-chains-list');
-        wp_register_script('ppsgen-backend-eca-chains', $moduleAssetsUrl . 'js/backend.chains.js', ['jquery'], PPSGEN_VERSION, ['in_footer' => true]);
+        wp_register_script('ppsgen-backend-eca-chains', $moduleAssetsUrl . 'js/backend.chains.js', ['jquery'], PPSGEN_VERSION . '.' . (int) @filemtime(__DIR__ . '/assets/js/backend.chains.js'), ['in_footer' => true]);
         wp_enqueue_script('ppsgen-backend-eca-chains');
         break;
       case 'eca_flows_logs':
@@ -191,26 +191,176 @@ class EcaModulePpsgen extends BaseModulePpsgen
       case 'eca_template_edit':
         wp_register_style('ppsgen-backend-eca-template-edit', $moduleAssetsUrl . 'css/backend.template.edit.css', [], PPSGEN_VERSION);
         wp_enqueue_style('ppsgen-backend-eca-template-edit');
-        wp_register_script('ppsgen-backend-eca-template-edit', $moduleAssetsUrl . 'js/backend.template.edit.js', ['jquery'], PPSGEN_VERSION, ['in_footer' => true]);
+        wp_register_script('ppsgen-backend-eca-template-edit', $moduleAssetsUrl . 'js/backend.template.edit.js', ['jquery'], PPSGEN_VERSION . '.' . (int) @filemtime(__DIR__ . '/assets/js/backend.template.edit.js'), ['in_footer' => true]);
         wp_enqueue_script('ppsgen-backend-eca-template-edit');
         $this->getFrame()->core('component')->loadSortable();
         break;
       case 'eca_chain_edit':
         wp_register_style('ppsgen-backend-eca-chain-edit', $moduleAssetsUrl . 'css/backend.chain.edit.css', [], PPSGEN_VERSION);
         wp_enqueue_style('ppsgen-backend-eca-chain-edit');
-        wp_register_script('ppsgen-backend-eca-newsletters', $moduleAssetsUrl . 'js/backend.newsletters.js', ['jquery'], PPSGEN_VERSION, ['in_footer' => true]);
+        wp_register_script('ppsgen-backend-eca-newsletters', $moduleAssetsUrl . 'js/backend.newsletters.js', ['jquery'], PPSGEN_VERSION . '.' . (int) @filemtime(__DIR__ . '/assets/js/backend.newsletters.js'), ['in_footer' => true]);
         wp_enqueue_script('ppsgen-backend-eca-newsletters');
         wp_localize_script('ppsgen-backend-eca-newsletters', 'ppsgenNewsletterL10n', [
-          'saving' => __('Saving…', 'ppsgen'),
-          'saved' => __('Saved', 'ppsgen'),
-          'error' => __('Not saved', 'ppsgen'),
-          'badEmail' => __('Enter a valid email address', 'ppsgen'),
-          'saveEmail' => __('Save email', 'ppsgen'),
+          'saving' => __('Saving…', 'popup-by-supsystic'),
+          'saved' => __('Saved', 'popup-by-supsystic'),
+          'error' => __('Not saved', 'popup-by-supsystic'),
+          'badEmail' => __('Enter a valid email address', 'popup-by-supsystic'),
+          'saveEmail' => __('Save email', 'popup-by-supsystic'),
         ]);
-        wp_register_script('ppsgen-backend-eca-chain-step-fields-edit', $moduleAssetsUrl . 'js/backend.chain.step.fields.edit.js', ['jquery'], PPSGEN_VERSION, ['in_footer' => true]);
+        wp_register_script('ppsgen-backend-eca-chain-step-fields-edit', $moduleAssetsUrl . 'js/backend.chain.step.fields.edit.js', ['jquery'], PPSGEN_VERSION . '.' . (int) @filemtime(__DIR__ . '/assets/js/backend.chain.step.fields.edit.js'), ['in_footer' => true]);
         wp_enqueue_script('ppsgen-backend-eca-chain-step-fields-edit');
-        wp_register_script('ppsgen-backend-eca-chain-step-edit', $moduleAssetsUrl . 'js/backend.chain.step.edit.js', ['jquery', 'ppsgen-backend-eca-chain-step-fields-edit'], PPSGEN_VERSION, ['in_footer' => true]);
+        wp_register_script('ppsgen-backend-eca-chain-step-edit', $moduleAssetsUrl . 'js/backend.chain.step.edit.js', ['jquery', 'ppsgen-backend-eca-chain-step-fields-edit'], PPSGEN_VERSION . '.' . (int) @filemtime(__DIR__ . '/assets/js/backend.chain.step.edit.js'), ['in_footer' => true]);
         wp_enqueue_script('ppsgen-backend-eca-chain-step-edit');
+        // B217: the step's Contacts tab (the people of this email by state)
+        wp_enqueue_script('ppsgen-backend-eca-step-people', $moduleAssetsUrl . 'js/backend.step.people.js', ['jquery', 'ppsgen-backend-eca-chain-step-edit'], PPSGEN_VERSION . '.' . (int) @filemtime(__DIR__ . '/assets/js/backend.step.people.js'), ['in_footer' => true]);
+        wp_localize_script('ppsgen-backend-eca-step-people', 'ppsgenStepPeopleL10n', [
+          'wait' => __('Waiting', 'popup-by-supsystic'),
+          'sent' => __('Sent', 'popup-by-supsystic'),
+          'open' => __('Opened', 'popup-by-supsystic'),
+          'click' => __('Clicked', 'popup-by-supsystic'),
+          'unsub' => __('Unsubscribed', 'popup-by-supsystic'),
+          'bounce' => __('Bounced', 'popup-by-supsystic'),
+          'search' => __('Search by email or name', 'popup-by-supsystic'),
+          'contact' => __('Contact', 'popup-by-supsystic'),
+          'contactN' => __('Contact #%d', 'popup-by-supsystic'),
+          'when_wait' => __('Next send', 'popup-by-supsystic'),
+          'when_sent' => __('Sent', 'popup-by-supsystic'),
+          'when_open' => __('Last opened', 'popup-by-supsystic'),
+          'when_click' => __('Last clicked', 'popup-by-supsystic'),
+          'when_unsub' => __('Unsubscribed', 'popup-by-supsystic'),
+          'when_bounce' => __('Last sent', 'popup-by-supsystic'),
+          'empty_wait' => __('Nobody waits for this email.', 'popup-by-supsystic'),
+          'empty_sent' => __('This email has not gone to anyone yet.', 'popup-by-supsystic'),
+          'empty_open' => __('Nobody has opened this email yet.', 'popup-by-supsystic'),
+          'empty_click' => __('Nobody has clicked in this email yet.', 'popup-by-supsystic'),
+          'empty_unsub' => __('Nobody unsubscribed from this email.', 'popup-by-supsystic'),
+          'empty_bounce' => __('No bounced contacts on this step.', 'popup-by-supsystic'),
+          'noMatch' => __('No one matches this search.', 'popup-by-supsystic'),
+          'more' => __('Show more', 'popup-by-supsystic'),
+          'all' => __('Everyone on this step in the Contacts tab', 'popup-by-supsystic'),
+          'paused' => __('This automation is off: the waiting emails go out once it is on.', 'popup-by-supsystic'),
+          'openedMark' => __('opened', 'popup-by-supsystic'),
+          'clickedMark' => __('clicked', 'popup-by-supsystic'),
+          'bouncedMark' => __('bounced', 'popup-by-supsystic'),
+          // the same quick actions (and words) as the automation's Contacts tab
+          'aOpen' => __('Open Contact', 'popup-by-supsystic'),
+          'aFlows' => __('All Flows', 'popup-by-supsystic'),
+          'aLogs' => __('Flow Logs', 'popup-by-supsystic'),
+          'aEvents' => __('Step Events', 'popup-by-supsystic'),
+          'aUnsub' => __('Unsubscribe', 'popup-by-supsystic'),
+          'aExit' => __('Exit Flow', 'popup-by-supsystic'),
+          'aDelete' => __('Delete Flow', 'popup-by-supsystic'),
+          'qUnsub' => __('Unsubscribe this contact from the current flow?', 'popup-by-supsystic'),
+          'qExit' => __('Exit this contact from the current flow?', 'popup-by-supsystic'),
+          'qDelete' => __('Delete this flow for the contact? The contact will be removed from this campaign list.', 'popup-by-supsystic'),
+          'done' => __('Done', 'popup-by-supsystic'),
+          'failed' => __('Failed to update flow', 'popup-by-supsystic'),
+        ]);
+        // CES 2.3.0: newsletter compose screen, automation Entry panel, email step cards (a wrapper over the same fields)
+        wp_register_script('ppsgen-backend-eca-compose', $moduleAssetsUrl . 'js/backend.compose.js', ['jquery', 'ppsgen-backend-eca-chain-step-edit', 'ppsgen-backend-eca-newsletters'], PPSGEN_VERSION . '.' . (int) @filemtime(__DIR__ . '/assets/js/backend.compose.js'), ['in_footer' => true]);
+        wp_enqueue_script('ppsgen-backend-eca-compose');
+        wp_localize_script('ppsgen-backend-eca-compose', 'ppsgenComposeL10n', [
+          'listsUrl' => admin_url('admin.php?page=ppsgen&tab=contact_list'),
+          'save' => __('Save', 'popup-by-supsystic'),
+          'preview' => __('Preview', 'popup-by-supsystic'),
+          'compose' => __('Compose', 'popup-by-supsystic'),
+          'design' => __('Design', 'popup-by-supsystic'),
+          'addTag' => __('Add a tag', 'popup-by-supsystic'),
+          'findTag' => __('Find a tag', 'popup-by-supsystic'),
+          'noMoreTags' => __('No more tags', 'popup-by-supsystic'),
+          'noTags' => __('No tags yet: add them in Contacts › Tags', 'popup-by-supsystic'),
+          'remove' => __('Remove', 'popup-by-supsystic'),
+          'any' => __('any of them', 'popup-by-supsystic'),
+          'all' => __('all of them', 'popup-by-supsystic'),
+          'matchAny' => __('Match any', 'popup-by-supsystic'),
+          'matchAll' => __('Match all', 'popup-by-supsystic'),
+          'addCondition' => __('Add condition', 'popup-by-supsystic'),
+          'subjectPh' => __('What is this email about?', 'popup-by-supsystic'),
+          'subjectHint' => __('Several subjects? One per line: each contact gets one of them, Stats compares them.', 'popup-by-supsystic'),
+          'emailStep' => __('Email step', 'popup-by-supsystic'),
+          'editEmail' => __('Edit email', 'popup-by-supsystic'),
+          'delayCond' => __('Delay & conditions', 'popup-by-supsystic'),
+          'uMin' => __('min', 'popup-by-supsystic'),
+          'uHours' => __('hours', 'popup-by-supsystic'),
+          'uDays' => __('days', 'popup-by-supsystic'),
+          'uDom' => __('day of month', 'popup-by-supsystic'),
+          'uDate' => __('date', 'popup-by-supsystic'),
+          'afterOpen' => __('After open / click', 'popup-by-supsystic'),
+          'tracking' => __('Tracking & expert', 'popup-by-supsystic'),
+          'advanced' => __('Advanced', 'popup-by-supsystic'),
+          'entryWho' => __('Entry — who starts', 'popup-by-supsystic'),
+          'entrySub' => __('Contacts that match all of these start the automation.', 'popup-by-supsystic'),
+          'entryOpen' => __('Who starts, time rules, exit', 'popup-by-supsystic'),
+          'applyNow' => __('Check all contacts now', 'popup-by-supsystic'),
+          'applyHint' => __('Checks every contact against the entry and exit rules now, instead of waiting for them to change', 'popup-by-supsystic'),
+          // CES 2.3.0: who the entry rules match now
+          'matchNow' => __('contacts match now', 'popup-by-supsystic'),
+          'startsOnEvent' => __('Starts when the event happens. Tags and lists only narrow who can enter.', 'popup-by-supsystic'),
+          'eventOnly' => __('This automation starts on an event: people enter when it happens, not from the contact list.', 'popup-by-supsystic'),
+          'seeWho' => __('See who', 'popup-by-supsystic'),
+          'cNew' => __('new', 'popup-by-supsystic'),
+          'cAlready' => __('already in it', 'popup-by-supsystic'),
+          'cExit' => __('excluded by exit rules', 'popup-by-supsystic'),
+          'cUnsub' => __('unsubscribed', 'popup-by-supsystic'),
+          'cBeyond' => __('beyond the Free 500-contact limit', 'popup-by-supsystic'),
+          'loading' => __('Loading…', 'popup-by-supsystic'),
+          'whoEmpty' => __('Nobody matches the entry rules right now.', 'popup-by-supsystic'),
+          'whoMore' => __('and %s more', 'popup-by-supsystic'),
+          'openContacts' => __('Open in Contacts →', 'popup-by-supsystic'),
+          'savedRules' => __('Contacts shows the saved rules: save to include your changes.', 'popup-by-supsystic'),
+          'askOnTitle' => __('Switch the automation on', 'popup-by-supsystic'),
+          'askText' => __('%s existing contacts match the entry rules now. Add them now?', 'popup-by-supsystic'),
+          'addNow' => __('Add them now', 'popup-by-supsystic'),
+          'onlyNew' => __('Only new contacts from now on', 'popup-by-supsystic'),
+          'cancel' => __('Cancel', 'popup-by-supsystic'),
+          'close' => __('Close', 'popup-by-supsystic'),
+          'checkNow' => __('Check now', 'popup-by-supsystic'),
+          'noneMatch' => __('No existing contacts match the entry rules now.', 'popup-by-supsystic'),
+          'noneMatchExit' => __('No new contacts match the entry rules now. Check the people already in it against the exit rules?', 'popup-by-supsystic'),
+          'turnOnFirst' => __('Switch the automation on first. You will be asked then whether to add the %s existing contacts.', 'popup-by-supsystic'),
+          'timeRules' => __('Time rules', 'popup-by-supsystic'),
+          'exitUnsub' => __('Exit & unsubscribe', 'popup-by-supsystic'),
+          'campaign' => __('Automation', 'popup-by-supsystic'),
+          'running' => __('Running', 'popup-by-supsystic'),
+          'off' => __('Off', 'popup-by-supsystic'),
+          'sendTo' => __('Send to', 'popup-by-supsystic'),
+          'mList' => __('List', 'popup-by-supsystic'),
+          'mTags' => __('Tags', 'popup-by-supsystic'),
+          'mAll' => __('All contacts', 'popup-by-supsystic'),
+          'pickList' => __('Pick a list…', 'popup-by-supsystic'),
+          'manageLists' => __('Manage lists', 'popup-by-supsystic'),
+          'noLists' => __('No saved lists yet. Filter your contacts and save the filter as a list.', 'popup-by-supsystic'),
+          'leaveOut' => __('Leave out tags', 'popup-by-supsystic'),
+          'recipients' => __('Recipients', 'popup-by-supsystic'),
+          'subjectSender' => __('Subject & sender', 'popup-by-supsystic'),
+          'contentCard' => __('Content', 'popup-by-supsystic'),
+          'editDesign' => __('Edit design', 'popup-by-supsystic'),
+          'changeTemplate' => __('Change template', 'popup-by-supsystic'),
+          'emptyEmail' => __('Empty — add the first block', 'popup-by-supsystic'),
+          'trackFollow' => __('Tracking & follow-up', 'popup-by-supsystic'),
+          'utm' => __('UTM tags on links', 'popup-by-supsystic'),
+          'audience' => __('Audience', 'popup-by-supsystic'),
+          'audSub' => __('Checked for each contact before the email goes out.', 'popup-by-supsystic'),
+          'exitTitle' => __('Stop for a contact when', 'popup-by-supsystic'),
+          'sendWindow' => __('Sending window', 'popup-by-supsystic'),
+          'theEmail' => __('The email', 'popup-by-supsystic'),
+          'sTo' => __('To', 'popup-by-supsystic'),
+          'sSubject' => __('Subject', 'popup-by-supsystic'),
+          'sContent' => __('Content', 'popup-by-supsystic'),
+          'sSend' => __('Send', 'popup-by-supsystic'),
+          'noSubjectShort' => __('(no subject yet)', 'popup-by-supsystic'),
+          'hasSubject' => __('Has a subject', 'popup-by-supsystic'),
+          'noSubject' => __('No subject yet — write it in Subject & sender', 'popup-by-supsystic'),
+          'noContent' => __('The email is empty — open Design and add blocks', 'popup-by-supsystic'),
+          'hasContent' => __('The email has content', 'popup-by-supsystic'),
+          'edited' => __('Edited %s', 'popup-by-supsystic'),
+          'blocks' => __('%d blocks', 'popup-by-supsystic'),
+          'unsubThis' => __('Add tag(s) on unsubscribe — this email', 'popup-by-supsystic'),
+          'unsubAuto' => __('Add tag(s) on unsubscribe — whole automation', 'popup-by-supsystic'),
+          'unsubNl' => __('Add tag(s) on unsubscribe — whole newsletter', 'popup-by-supsystic'),
+          'emptyCanvas' => __('This email is empty', 'popup-by-supsystic'),
+          'addRow' => __('Add a row', 'popup-by-supsystic'),
+        ]);
         $this->getFrame()->core('component')->loadSortable();
         break;
       case 'eca_options':
@@ -313,59 +463,59 @@ class EcaModulePpsgen extends BaseModulePpsgen
   public function registerModulePageMeta($data)
   {
     $data['eca_overview'] = [
-      'page_title' => __('Email Campaigns Overview', 'ppsgen'),
-      'admin_title' => __('Email Campaigns Overview', 'ppsgen'),
-      'menu_title' => __('Overview', 'ppsgen'),
+      'page_title' => __('Email Campaigns Overview', 'popup-by-supsystic'),
+      'admin_title' => __('Email Campaigns Overview', 'popup-by-supsystic'),
+      'menu_title' => __('Overview', 'popup-by-supsystic'),
     ];
     $data['eca_templates'] = [
-      'page_title' => __('Email Templates', 'ppsgen'),
-      'admin_title' => __('Email Templates', 'ppsgen'),
-      'menu_title' => __('Templates', 'ppsgen'),
+      'page_title' => __('Email Templates', 'popup-by-supsystic'),
+      'admin_title' => __('Email Templates', 'popup-by-supsystic'),
+      'menu_title' => __('Templates', 'popup-by-supsystic'),
     ];
     $data['eca_template_edit'] = [
-      'page_title' => __('Email Template', 'ppsgen'),
+      'page_title' => __('Email Template', 'popup-by-supsystic'),
       'page_title_callback' => [$this, 'getEcaTemplateEditPageTitle'],
       'admin_title_callback' => [$this, 'getEcaTemplateEditPageTitle'],
     ];
     $data['eca_newsletters'] = [
-      'page_title' => __('Newsletters', 'ppsgen'),
-      'admin_title' => __('Newsletters', 'ppsgen'),
-      'menu_title' => __('Newsletters', 'ppsgen'),
+      'page_title' => __('Newsletters', 'popup-by-supsystic'),
+      'admin_title' => __('Newsletters', 'popup-by-supsystic'),
+      'menu_title' => __('Newsletters', 'popup-by-supsystic'),
     ];
     $data['eca_chains'] = [
-      'page_title' => __('Email Campaigns', 'ppsgen'),
-      'admin_title' => __('Email Campaigns', 'ppsgen'),
-      'menu_title' => __('Campaigns', 'ppsgen'),
+      'page_title' => __('Email Campaigns', 'popup-by-supsystic'),
+      'admin_title' => __('Email Campaigns', 'popup-by-supsystic'),
+      'menu_title' => __('Campaigns', 'popup-by-supsystic'),
     ];
     $data['eca_chain_edit'] = [
-      'page_title' => __('Email Campaign', 'ppsgen'),
+      'page_title' => __('Email Campaign', 'popup-by-supsystic'),
       'page_title_callback' => [$this, 'getEcaChainEditPageTitle'],
       'admin_title_callback' => [$this, 'getEcaChainEditPageTitle'],
     ];
     $data['eca_flows'] = [
-      'page_title' => __('Email Flows', 'ppsgen'),
-      'admin_title' => __('Email Flows', 'ppsgen'),
-      'menu_title' => __('Flows', 'ppsgen'),
+      'page_title' => __('Email Flows', 'popup-by-supsystic'),
+      'admin_title' => __('Email Flows', 'popup-by-supsystic'),
+      'menu_title' => __('Flows', 'popup-by-supsystic'),
     ];
     $data['eca_flows_logs'] = [
-      'page_title' => __('Email Flow Logs', 'ppsgen'),
-      'admin_title' => __('Email Flow Logs', 'ppsgen'),
-      'menu_title' => __('Flow Logs', 'ppsgen'),
+      'page_title' => __('Email Flow Logs', 'popup-by-supsystic'),
+      'admin_title' => __('Email Flow Logs', 'popup-by-supsystic'),
+      'menu_title' => __('Flow Logs', 'popup-by-supsystic'),
     ];
     $data['eca_step_events'] = [
-      'page_title' => __('Email Events', 'ppsgen'),
-      'admin_title' => __('Email Events', 'ppsgen'),
-      'menu_title' => __('Email Events', 'ppsgen'),
+      'page_title' => __('Email Events', 'popup-by-supsystic'),
+      'admin_title' => __('Email Events', 'popup-by-supsystic'),
+      'menu_title' => __('Email Events', 'popup-by-supsystic'),
     ];
     $data['eca_conversions'] = [
-      'page_title' => __('Email Conversions', 'ppsgen'),
-      'admin_title' => __('Email Conversions', 'ppsgen'),
-      'menu_title' => __('Conversions', 'ppsgen'),
+      'page_title' => __('Email Conversions', 'popup-by-supsystic'),
+      'admin_title' => __('Email Conversions', 'popup-by-supsystic'),
+      'menu_title' => __('Conversions', 'popup-by-supsystic'),
     ];
     $data['eca_options'] = [
-      'page_title' => __('Email Campaign Options', 'ppsgen'),
-      'admin_title' => __('Email Campaign Options', 'ppsgen'),
-      'menu_title' => __('Options', 'ppsgen'),
+      'page_title' => __('Email Campaign Options', 'popup-by-supsystic'),
+      'admin_title' => __('Email Campaign Options', 'popup-by-supsystic'),
+      'menu_title' => __('Options', 'popup-by-supsystic'),
     ];
     return $data;
   }
@@ -378,13 +528,13 @@ class EcaModulePpsgen extends BaseModulePpsgen
       if (!empty($chain['name'])) {
         return sprintf(
           /* translators: %s: email campaign name */
-          __('Edit Email Campaign: %s', 'ppsgen'),
+          __('Edit Email Campaign: %s', 'popup-by-supsystic'),
           (string) $chain['name']
         );
       }
-      return __('Edit Email Campaign', 'ppsgen');
+      return __('Edit Email Campaign', 'popup-by-supsystic');
     }
-    return __('Email Campaign', 'ppsgen');
+    return __('Email Campaign', 'popup-by-supsystic');
   }
 
   public function getEcaTemplateEditPageTitle(): string
@@ -395,12 +545,12 @@ class EcaModulePpsgen extends BaseModulePpsgen
       if (!empty($template['name'])) {
         return sprintf(
           /* translators: %s: email template name */
-          __('Edit Email Template: %s', 'ppsgen'),
+          __('Edit Email Template: %s', 'popup-by-supsystic'),
           (string) $template['name']
         );
       }
-      return __('Edit Email Template', 'ppsgen');
+      return __('Edit Email Template', 'popup-by-supsystic');
     }
-    return __('Create New Email Template', 'ppsgen');
+    return __('Create New Email Template', 'popup-by-supsystic');
   }
 }

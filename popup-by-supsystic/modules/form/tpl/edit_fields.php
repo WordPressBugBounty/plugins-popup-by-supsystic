@@ -11,12 +11,12 @@ $sprefix = 'data[form][fields]';
 $component->setNamePrefix('');
 $allContactFields = $this->frame->getModule('contact')->getSubmod('contact_field')->getModel()->getAllContactFields();
 $otherFields = [
-  'submit' => esc_html__('Submit Button', 'ppsgen'),
-  'captcha' => esc_html__('Captcha Button', 'ppsgen'),
-  'title' => esc_html__('Title', 'ppsgen'),
-  'description' => esc_html__('Description', 'ppsgen'),
-  'divider' => esc_html__('Row Divider', 'ppsgen'),
-  'empty' => esc_html__('Empty Col', 'ppsgen'),
+  'submit' => esc_html__('Submit Button', 'popup-by-supsystic'),
+  'captcha' => esc_html__('Captcha Button', 'popup-by-supsystic'),
+  'title' => esc_html__('Title', 'popup-by-supsystic'),
+  'description' => esc_html__('Description', 'popup-by-supsystic'),
+  'divider' => esc_html__('Row Divider', 'popup-by-supsystic'),
+  'empty' => esc_html__('Empty Col', 'popup-by-supsystic'),
 ];
 $existFieldTypes = [];
 $existFieldIds = [];
@@ -32,7 +32,7 @@ if (!empty($fields)) {
   <div class="ppsgenFormFieldsLeft">
     <div class="ppsgenCfbContainer">
       <div class="ppsgenCfbAddFieldWrapper">
-        <div class="ppsgenCfbAddFieldLabel"><?php esc_html_e('Contact Field', 'ppsgen'); ?></div>
+        <div class="ppsgenCfbAddFieldLabel"><?php esc_html_e('Contact Field', 'popup-by-supsystic'); ?></div>
         <select class="ppsgenCfbAddFieldList ppsgenCfbAddContactFieldList">
           <?php if (!empty($allContactFields)) {
             foreach ($allContactFields as $cf) {
@@ -60,13 +60,13 @@ if (!empty($fields)) {
                 '</option>';
             }
           } else {
-            echo '<option selected disabled>' . esc_html__('First create field in (Contacts > Contact Field)', 'ppsgen') . '</option>';
+            echo '<option selected disabled>' . esc_html__('First create field in (Contacts > Contact Field)', 'popup-by-supsystic') . '</option>';
           } ?>
         </select>
-        <div class="ppsgenCfbAddFieldBtn ppsgenCfbAddContactFieldBtn"><?php esc_html_e('Add to Form', 'ppsgen'); ?></div>
+        <div class="ppsgenCfbAddFieldBtn ppsgenCfbAddContactFieldBtn"><?php esc_html_e('Add to Form', 'popup-by-supsystic'); ?></div>
       </div>
       <div class="ppsgenCfbAddFieldWrapper">
-        <div class="ppsgenCfbAddFieldLabel"><?php esc_html_e('Special Field', 'ppsgen'); ?></div>
+        <div class="ppsgenCfbAddFieldLabel"><?php esc_html_e('Special Field', 'popup-by-supsystic'); ?></div>
         <select class="ppsgenCfbAddFieldList ppsgenCfbAddOtherFieldList">
           <?php if (!empty($otherFields)) {
             foreach ($otherFields as $type => $of) {
@@ -78,7 +78,7 @@ if (!empty($fields)) {
             }
           } ?>
         </select>
-        <div class="ppsgenCfbAddFieldBtn ppsgenCfbAddOtherFieldBtn"><?php esc_html_e('Add to Form', 'ppsgen'); ?></div>
+        <div class="ppsgenCfbAddFieldBtn ppsgenCfbAddOtherFieldBtn"><?php esc_html_e('Add to Form', 'popup-by-supsystic'); ?></div>
       </div>
 
       <div class="ppsgenCfbFieldsWrapperSizeChanger">
@@ -125,21 +125,21 @@ if (!empty($fields)) {
       </div>
       <div class="ppsgenCffOptionContainerSubtitle">
         <span class="dashicons dashicons-editor-help"></span>
-        <?php esc_html_e('Click and hold the mouse button to drag and change the order of fields inside the container.', 'ppsgen'); ?>
-        <?php esc_html_e('Click on a field you added to display its options in the right panel.', 'ppsgen'); ?>
+        <?php esc_html_e('Click and hold the mouse button to drag and change the order of fields inside the container.', 'popup-by-supsystic'); ?>
+        <?php esc_html_e('Click on a field you added to display its options in the right panel.', 'popup-by-supsystic'); ?>
       </div>
       <div class="ppsgenCffOptionContainerSubtitle">
         <span class="dashicons dashicons-editor-help"></span>
-        <?php esc_html_e('Contact fields can be added only once. Special fields can be added an unlimited number of times.', 'ppsgen'); ?>
+        <?php esc_html_e('Contact fields can be added only once. Special fields can be added an unlimited number of times.', 'popup-by-supsystic'); ?>
       </div>
     </div>
   </div>
   <div class="ppsgenFormFieldsRight" style="display:none;">
     <div class="ppsgenComponentsList ppsgenCffOptionContainer">
-      <div class="ppsgenCffOptionContainerTitle"><?php esc_html_e('Field Options', 'ppsgen'); ?></div>
+      <div class="ppsgenCffOptionContainerTitle"><?php esc_html_e('Field Options', 'popup-by-supsystic'); ?></div>
       <div class="ppsgenCffOptionContainerSubtitle">
         <span class="dashicons dashicons-editor-help"></span>
-        <?php esc_html_e('You can override the selected field options below. Changes will apply only to this Form.', 'ppsgen'); ?>
+        <?php esc_html_e('You can override the selected field options below. Changes will apply only to this Form.', 'popup-by-supsystic'); ?>
       </div>
 
       <?php $component->hidden('field_key'); ?>
@@ -148,8 +148,8 @@ if (!empty($fields)) {
       <?php $component->hidden('order_index'); ?>
 
       <div class="ppsgenCffActionBtns">
-        <div class="ppsgenCffDuplicateBtn"><span class="dashicons dashicons-admin-page"></span> <?php esc_html_e('Duplicate Selected Field', 'ppsgen'); ?></div>
-        <div class="ppsgenCffDeleteBtn"><span class="dashicons dashicons-trash"></span> <?php esc_html_e('Delete Selected Field', 'ppsgen'); ?></div>
+        <div class="ppsgenCffDuplicateBtn"><span class="dashicons dashicons-admin-page"></span> <?php esc_html_e('Duplicate Selected Field', 'popup-by-supsystic'); ?></div>
+        <div class="ppsgenCffDeleteBtn"><span class="dashicons dashicons-trash"></span> <?php esc_html_e('Delete Selected Field', 'popup-by-supsystic'); ?></div>
       </div>
 
       <?php

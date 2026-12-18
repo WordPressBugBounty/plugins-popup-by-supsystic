@@ -40,7 +40,7 @@ class TemplateModelPpsgen extends BaseModelPpsgen
     $this->setShowProPopup(false);
     if (empty($template_type)) {
       $this->setStatus('error');
-      $this->setMessage(esc_html__('Something went wrong. Template type is empty. Please repeat creating from start.', 'ppsgen'));
+      $this->setMessage(esc_html__('Something went wrong. Template type is empty. Please repeat creating from start.', 'popup-by-supsystic'));
     }
     if (empty($template_code)) {
       $redirect = '/';
@@ -56,7 +56,7 @@ class TemplateModelPpsgen extends BaseModelPpsgen
           break;
       }
       $this->setStatus('success');
-      $this->setMessage(esc_html__('Success. Waiting for redirect.', 'ppsgen'));
+      $this->setMessage(esc_html__('Success. Waiting for redirect.', 'popup-by-supsystic'));
       $this->setRedirectUrl($redirect);
       return true;
     }
@@ -64,13 +64,13 @@ class TemplateModelPpsgen extends BaseModelPpsgen
     $templateCodes = array_column($this->getTemplateList(), 'pro', 'code');
     if (!empty($templateCodes[$template_code]) && !(function_exists('ppsgen_is_pro_license_active') && ppsgen_is_pro_license_active())) {
       $this->setStatus('error');
-      $this->setMessage(esc_html__('This template is available in PRO only.', 'ppsgen'));
+      $this->setMessage(esc_html__('This template is available in PRO only.', 'popup-by-supsystic'));
       $this->setShowProPopup(true);
       return true;
     }
     if (!array_key_exists($template_code, $templateCodes)) {
       $this->setStatus('error');
-      $this->setMessage(esc_html__('Unknown template.', 'ppsgen'));
+      $this->setMessage(esc_html__('Unknown template.', 'popup-by-supsystic'));
       return true;
     }
     if (!empty($templateCodes[$template_code])) {
@@ -78,7 +78,7 @@ class TemplateModelPpsgen extends BaseModelPpsgen
       $data = apply_filters('ppsgen_template_install_pro', null, $template_code, $template_name, $template_type);
       if ($data === null) {
         $this->setStatus('error');
-        $this->setMessage(esc_html__('This template is available in PRO only.', 'ppsgen'));
+        $this->setMessage(esc_html__('This template is available in PRO only.', 'popup-by-supsystic'));
         $this->setShowProPopup(true);
         return true;
       }
@@ -95,21 +95,36 @@ class TemplateModelPpsgen extends BaseModelPpsgen
     if (!empty($data)) {
       switch ($template_type) {
         case 'form':
-          $msg = esc_html__('Form Successfully Created. Waiting for redirect.', 'ppsgen');
+          $msg = esc_html__('Form Successfully Created. Waiting for redirect.', 'popup-by-supsystic');
           if (!empty($data['form_id']) && !empty($data['popup_id'])) {
-            $msg = esc_html__('Form and Popup Successfully Created. Waiting for redirect.', 'ppsgen');
+            $msg = esc_html__('Form and Popup Successfully Created. Waiting for redirect.', 'popup-by-supsystic');
+          }
+          // The form list shows the template's picture until its live thumbnail loads (CES 2.3.0)
+          if (!empty($data['form_id'])) {
+            $map = get_option('ppsgen_form_templates', []);
+            $map = is_array($map) ? $map : [];
+            $map[(int) $data['form_id']] = sanitize_key((string) $template_code);
+            update_option('ppsgen_form_templates', $map, false);
           }
           $redirect = admin_url('admin.php?page=ppsgen&tab=form_edit') . '&id=' . (int) $data['form_id'];
           break;
         case 'popup':
-          $msg = esc_html__('Popup Successfully Created. Waiting for redirect.', 'ppsgen');
+          $msg = esc_html__('Popup Successfully Created. Waiting for redirect.', 'popup-by-supsystic');
           if (!empty($data['form_id']) && !empty($data['popup_id'])) {
-            $msg = esc_html__('Popup and Form Successfully Created. Waiting for redirect.', 'ppsgen');
+            $msg = esc_html__('Popup and Form Successfully Created. Waiting for redirect.', 'popup-by-supsystic');
+          }
+          // The popup list shows the template's picture until its live thumbnail loads (CES 2.3.0); kept apart from
+          // the popup's settings, which its editor writes anew on every save
+          if (!empty($data['popup_id'])) {
+            $map = get_option('ppsgen_popup_templates', []);
+            $map = is_array($map) ? $map : [];
+            $map[(int) $data['popup_id']] = sanitize_key((string) $template_code);
+            update_option('ppsgen_popup_templates', $map, false);
           }
           $redirect = admin_url('admin.php?page=ppsgen&tab=popup_edit') . '&id=' . (int) $data['popup_id'];
           break;
         case 'email_template':
-          $msg = esc_html__('Email Template Successfully Created. Waiting for redirect.', 'ppsgen');
+          $msg = esc_html__('Email Template Successfully Created. Waiting for redirect.', 'popup-by-supsystic');
           $redirect = admin_url('admin.php?page=ppsgen&tab=eca_template_edit') . '&id=' . (int) $data['email_template_id'];
           break;
       }
@@ -119,7 +134,7 @@ class TemplateModelPpsgen extends BaseModelPpsgen
       return true;
     }
     $this->setStatus('error');
-    $this->setMessage(esc_html__('The template could not be installed. Please try again or contact support.', 'ppsgen'));
+    $this->setMessage(esc_html__('The template could not be installed. Please try again or contact support.', 'popup-by-supsystic'));
     return true;
   }
 
@@ -161,9 +176,54 @@ class TemplateModelPpsgen extends BaseModelPpsgen
   public function getTemplateThemeOrder()
   {
     return [
+      // CES FREE set 2 (12-10): first among the FREE templates
+      'free_newsletter_card',
+      'free_welcome_code',
+      'free_quick_enquiry',
+      'free_callback',
+      'free_exit_help',
+      'free_exit_offer',
+      'free_shipping_bar',
+      'free_shipping_goal',
+      'free_seasonal_sale',
+      'free_happy_holidays',
+      'free_plans_2027',
+      'free_gift_card',
+      'free_lead_magnet',
+      'free_webinar',
+      'free_launch_waitlist',
+      'free_review_stars',
+      'free_quick_survey',
+      'free_we_miss_you',
+      'free_slidein_subscribe',
+      'free_new_arrival',
+      'free_appointment',
+      'free_video_promo',
+      'free_welcome',
+      'free_enquiry_thanks',
+      'free_follow_up',
+      'free_discount_code',
+      'free_review_request',
+      'free_quote_follow_up',
+      'free_appointment_confirmed',
+      'free_appointment_reminder',
+      'free_sale_announcement',
+      'free_launch_live',
+      'free_feedback_thanks',
+      'free_year_in_review',
+      'free_fresh_start',
       'new_year_midnight_gala',
+      'game_unwrap_new_year',
+      'hol_resolution_quiz',
+      'hol_orthodox_christmas',
+      'hol_blue_monday',
+      'bar_winter_clearance',
+      'hol_winter_clearance',
       'season_lunar_new_year',
+      'game_lunar_red_envelope',
       'valentine_love_letter',
+      'hol_valentine_gift_finder',
+      'bar_presidents_day',
       'season_womens_day',
       'season_eid',
       'easter_egg_hunt',
@@ -184,9 +244,14 @@ class TemplateModelPpsgen extends BaseModelPpsgen
       'cyber_monday_decrypt',
       'game_advent_calendar',
       'early_xmas_sale',
+      'bar_holiday_sale',
+      'hol_holiday_sale_exit',
       'shop_holiday_delivery',
+      'bar_last_minute_gifts',
+      'hol_last_minute_gifts',
       'christmas_party',
       'season_boxing_day',
+      'hol_after_xmas_clearance',
       'ultimate_holiday',
       'flash_sale_lightning',
       'spin_win_fortune',
@@ -273,6 +338,11 @@ class TemplateModelPpsgen extends BaseModelPpsgen
       'fitness_pulse',
       'online_course_atelier',
       'lux_masterclass',
+      'hol_last_shipping',
+      'hol_after_xmas',
+      'hol_new_year_offer',
+      'hol_lunar_new_year',
+      'hol_valentine_guide',
       'editorial_journal',
       'bold_promo',
       'saas_update',
@@ -304,6 +374,484 @@ class TemplateModelPpsgen extends BaseModelPpsgen
   public function getTemplateList()
   {
     return [
+      [
+        'name' => 'Newsletter Card',
+        'code' => 'popup_free_newsletter_card',
+        'module' => ['popup'],
+        'tags' => ['FREE', 'With Forms', 'Subscribe & Leads'],
+        'pro' => false,
+        'features' => ['form'],
+        'preview' => 'popup-free-newsletter-card.webp',
+      ],
+      [
+        'name' => 'Newsletter Card Form',
+        'code' => 'form_free_newsletter_card',
+        'module' => ['form'],
+        'tags' => ['FREE', 'Subscribe & Leads'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'form-free-newsletter-card.webp',
+      ],
+      [
+        'name' => 'Welcome Code Reveal',
+        'code' => 'popup_free_welcome_code',
+        'module' => ['popup'],
+        'tags' => ['FREE', 'With Forms', 'Sales & Promotions', 'Subscribe & Leads', 'Online Store'],
+        'pro' => false,
+        'features' => ['form'],
+        'preview' => 'popup-free-welcome-code.webp',
+      ],
+      [
+        'name' => 'Welcome Code Reveal Form',
+        'code' => 'form_free_welcome_code',
+        'module' => ['form'],
+        'tags' => ['FREE', 'Sales & Promotions', 'Subscribe & Leads', 'Online Store'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'form-free-welcome-code.webp',
+      ],
+      [
+        'name' => 'Quick Enquiry',
+        'code' => 'popup_free_quick_enquiry',
+        'module' => ['popup'],
+        'tags' => ['FREE', 'With Forms', 'Contact & Booking'],
+        'pro' => false,
+        'features' => ['form'],
+        'preview' => 'popup-free-quick-enquiry.webp',
+      ],
+      [
+        'name' => 'Quick Enquiry Form',
+        'code' => 'form_free_quick_enquiry',
+        'module' => ['form'],
+        'tags' => ['FREE', 'Contact & Booking'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'form-free-quick-enquiry.webp',
+      ],
+      [
+        'name' => 'Callback Request',
+        'code' => 'popup_free_callback',
+        'module' => ['popup'],
+        'tags' => ['FREE', 'With Forms', 'Contact & Booking', 'Business & SaaS'],
+        'pro' => false,
+        'features' => ['form'],
+        'preview' => 'popup-free-callback.webp',
+      ],
+      [
+        'name' => 'Callback Request Form',
+        'code' => 'form_free_callback',
+        'module' => ['form'],
+        'tags' => ['FREE', 'Contact & Booking', 'Business & SaaS'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'form-free-callback.webp',
+      ],
+      [
+        'name' => 'Exit: Can We Help?',
+        'code' => 'popup_free_exit_help',
+        'module' => ['popup'],
+        'tags' => ['FREE', 'With Forms', 'Contact & Booking'],
+        'pro' => false,
+        'features' => ['form'],
+        'preview' => 'popup-free-exit-help.webp',
+      ],
+      [
+        'name' => 'Exit: Can We Help? Form',
+        'code' => 'form_free_exit_help',
+        'module' => ['form'],
+        'tags' => ['FREE', 'Contact & Booking'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'form-free-exit-help.webp',
+      ],
+      [
+        'name' => 'Exit: Wait, 10% Off',
+        'code' => 'popup_free_exit_offer',
+        'module' => ['popup'],
+        'tags' => ['FREE', 'With Forms', 'Sales & Promotions', 'Subscribe & Leads'],
+        'pro' => false,
+        'features' => ['form'],
+        'preview' => 'popup-free-exit-offer.webp',
+      ],
+      [
+        'name' => 'Exit: Wait, 10% Off Form',
+        'code' => 'form_free_exit_offer',
+        'module' => ['form'],
+        'tags' => ['FREE', 'Sales & Promotions', 'Subscribe & Leads'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'form-free-exit-offer.webp',
+      ],
+      [
+        'name' => 'Free Shipping Bar',
+        'code' => 'popup_free_shipping_bar',
+        'module' => ['popup'],
+        'tags' => ['FREE', 'Sales & Promotions', 'Site Notices', 'Online Store'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'popup-free-shipping-bar.webp',
+      ],
+      [
+        'name' => 'Free Shipping Goal Bar',
+        'code' => 'popup_free_shipping_goal',
+        'module' => ['popup'],
+        'tags' => ['FREE', 'Sales & Promotions', 'Site Notices', 'Online Store'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'popup-free-shipping-goal.webp',
+      ],
+      [
+        'name' => 'Seasonal Sale',
+        'code' => 'popup_free_seasonal_sale',
+        'module' => ['popup'],
+        'tags' => ['FREE', 'Sales & Promotions', 'Online Store'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'popup-free-seasonal-sale.webp',
+      ],
+      [
+        'name' => 'Happy Holidays Greeting',
+        'code' => 'popup_free_happy_holidays',
+        'module' => ['popup'],
+        'tags' => ['FREE', 'With Forms', 'Holidays & Seasons', 'Subscribe & Leads'],
+        'pro' => false,
+        'features' => ['form'],
+        'preview' => 'popup-free-happy-holidays.webp',
+      ],
+      [
+        'name' => 'Happy Holidays Greeting Form',
+        'code' => 'form_free_happy_holidays',
+        'module' => ['form'],
+        'tags' => ['FREE', 'Holidays & Seasons', 'Subscribe & Leads'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'form-free-happy-holidays.webp',
+      ],
+      [
+        'name' => '2027 Plans Signup',
+        'code' => 'popup_free_plans_2027',
+        'module' => ['popup'],
+        'tags' => ['FREE', 'With Forms', 'Holidays & Seasons', 'Subscribe & Leads'],
+        'pro' => false,
+        'features' => ['form'],
+        'preview' => 'popup-free-plans-2027.webp',
+      ],
+      [
+        'name' => '2027 Plans Signup Form',
+        'code' => 'form_free_plans_2027',
+        'module' => ['form'],
+        'tags' => ['FREE', 'Holidays & Seasons', 'Subscribe & Leads'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'form-free-plans-2027.webp',
+      ],
+      [
+        'name' => 'E-Gift Card Request',
+        'code' => 'popup_free_gift_card',
+        'module' => ['popup'],
+        'tags' => ['FREE', 'With Forms', 'Holidays & Seasons', 'Sales & Promotions', 'Online Store'],
+        'pro' => false,
+        'features' => ['form'],
+        'preview' => 'popup-free-gift-card.webp',
+      ],
+      [
+        'name' => 'E-Gift Card Request Form',
+        'code' => 'form_free_gift_card',
+        'module' => ['form'],
+        'tags' => ['FREE', 'Holidays & Seasons', 'Sales & Promotions', 'Online Store'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'form-free-gift-card.webp',
+      ],
+      [
+        'name' => 'Free Guide Download',
+        'code' => 'popup_free_lead_magnet',
+        'module' => ['popup'],
+        'tags' => ['FREE', 'With Forms', 'Subscribe & Leads'],
+        'pro' => false,
+        'features' => ['form'],
+        'preview' => 'popup-free-lead-magnet.webp',
+      ],
+      [
+        'name' => 'Free Guide Download Form',
+        'code' => 'form_free_lead_magnet',
+        'module' => ['form'],
+        'tags' => ['FREE', 'Subscribe & Leads'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'form-free-lead-magnet.webp',
+      ],
+      [
+        'name' => 'Webinar Registration',
+        'code' => 'popup_free_webinar',
+        'module' => ['popup'],
+        'tags' => ['FREE', 'With Forms', 'Subscribe & Leads', 'Education', 'Business & SaaS'],
+        'pro' => false,
+        'features' => ['form'],
+        'preview' => 'popup-free-webinar.webp',
+      ],
+      [
+        'name' => 'Webinar Registration Form',
+        'code' => 'form_free_webinar',
+        'module' => ['form'],
+        'tags' => ['FREE', 'Subscribe & Leads', 'Education', 'Business & SaaS'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'form-free-webinar.webp',
+      ],
+      [
+        'name' => 'Launch Waitlist',
+        'code' => 'popup_free_launch_waitlist',
+        'module' => ['popup'],
+        'tags' => ['FREE', 'With Forms', 'Subscribe & Leads', 'Business & SaaS'],
+        'pro' => false,
+        'features' => ['form'],
+        'preview' => 'popup-free-launch-waitlist.webp',
+      ],
+      [
+        'name' => 'Launch Waitlist Form',
+        'code' => 'form_free_launch_waitlist',
+        'module' => ['form'],
+        'tags' => ['FREE', 'Subscribe & Leads', 'Business & SaaS'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'form-free-launch-waitlist.webp',
+      ],
+      [
+        'name' => 'Rate Your Experience',
+        'code' => 'popup_free_review_stars',
+        'module' => ['popup'],
+        'tags' => ['FREE', 'With Forms', 'Contact & Booking', 'Online Store'],
+        'pro' => false,
+        'features' => ['form'],
+        'preview' => 'popup-free-review-stars.webp',
+      ],
+      [
+        'name' => 'Rate Your Experience Form',
+        'code' => 'form_free_review_stars',
+        'module' => ['form'],
+        'tags' => ['FREE', 'Contact & Booking', 'Online Store'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'form-free-review-stars.webp',
+      ],
+      [
+        'name' => 'One-Question Survey',
+        'code' => 'popup_free_quick_survey',
+        'module' => ['popup'],
+        'tags' => ['FREE', 'With Forms', 'Contact & Booking'],
+        'pro' => false,
+        'features' => ['form'],
+        'preview' => 'popup-free-quick-survey.webp',
+      ],
+      [
+        'name' => 'One-Question Survey Form',
+        'code' => 'form_free_quick_survey',
+        'module' => ['form'],
+        'tags' => ['FREE', 'Contact & Booking'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'form-free-quick-survey.webp',
+      ],
+      [
+        'name' => 'We Miss You',
+        'code' => 'popup_free_we_miss_you',
+        'module' => ['popup'],
+        'tags' => ['FREE', 'With Forms', 'Sales & Promotions', 'Online Store'],
+        'pro' => false,
+        'features' => ['form'],
+        'preview' => 'popup-free-we-miss-you.webp',
+      ],
+      [
+        'name' => 'We Miss You Form',
+        'code' => 'form_free_we_miss_you',
+        'module' => ['form'],
+        'tags' => ['FREE', 'Sales & Promotions', 'Online Store'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'form-free-we-miss-you.webp',
+      ],
+      [
+        'name' => 'Corner Subscribe',
+        'code' => 'popup_free_slidein_subscribe',
+        'module' => ['popup'],
+        'tags' => ['FREE', 'With Forms', 'Subscribe & Leads'],
+        'pro' => false,
+        'features' => ['form'],
+        'preview' => 'popup-free-slidein-subscribe.webp',
+      ],
+      [
+        'name' => 'Corner Subscribe Form',
+        'code' => 'form_free_slidein_subscribe',
+        'module' => ['form'],
+        'tags' => ['FREE', 'Subscribe & Leads'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'form-free-slidein-subscribe.webp',
+      ],
+      [
+        'name' => 'New Arrival Spotlight',
+        'code' => 'popup_free_new_arrival',
+        'module' => ['popup'],
+        'tags' => ['FREE', 'Sales & Promotions', 'Online Store'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'popup-free-new-arrival.webp',
+      ],
+      [
+        'name' => 'Appointment Request',
+        'code' => 'popup_free_appointment',
+        'module' => ['popup'],
+        'tags' => ['FREE', 'With Forms', 'Contact & Booking'],
+        'pro' => false,
+        'features' => ['form'],
+        'preview' => 'popup-free-appointment.webp',
+      ],
+      [
+        'name' => 'Appointment Request Form',
+        'code' => 'form_free_appointment',
+        'module' => ['form'],
+        'tags' => ['FREE', 'Contact & Booking'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'form-free-appointment.webp',
+      ],
+      [
+        'name' => 'Video Promo',
+        'code' => 'popup_free_video_promo',
+        'module' => ['popup'],
+        'tags' => ['FREE', 'Subscribe & Leads', 'Video & Embeds'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'popup-free-video-promo.webp',
+      ],
+      [
+        'name' => 'Welcome',
+        'code' => 'email_free_welcome',
+        'module' => ['email_template'],
+        'tags' => ['FREE', 'First Steps'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'email-free-welcome.webp',
+      ],
+      [
+        'name' => 'Thanks for Your Enquiry',
+        'code' => 'email_free_enquiry_thanks',
+        'module' => ['email_template'],
+        'tags' => ['FREE', 'First Steps'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'email-free-enquiry-thanks.webp',
+      ],
+      [
+        'name' => 'Follow-up (Day 2)',
+        'code' => 'email_free_follow_up',
+        'module' => ['email_template'],
+        'tags' => ['FREE', 'First Steps'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'email-free-follow-up.webp',
+      ],
+      [
+        'name' => 'Your Discount Code',
+        'code' => 'email_free_discount_code',
+        'module' => ['email_template'],
+        'tags' => ['FREE', 'First Steps'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'email-free-discount-code.webp',
+      ],
+      [
+        'name' => 'Review Request',
+        'code' => 'email_free_review_request',
+        'module' => ['email_template'],
+        'tags' => ['FREE', 'First Steps'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'email-free-review-request.webp',
+      ],
+      [
+        'name' => 'We Miss You',
+        'code' => 'email_free_we_miss_you',
+        'module' => ['email_template'],
+        'tags' => ['FREE', 'First Steps'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'email-free-we-miss-you.webp',
+      ],
+      [
+        'name' => 'Quote Follow-up',
+        'code' => 'email_free_quote_follow_up',
+        'module' => ['email_template'],
+        'tags' => ['FREE', 'First Steps'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'email-free-quote-follow-up.webp',
+      ],
+      // CES FREE set 3 (12-10): the emails of the Book appointments, Run a sale, Launch a product and Get feedback plays
+      [
+        'name' => 'Appointment Confirmed',
+        'code' => 'email_free_appointment_confirmed',
+        'module' => ['email_template'],
+        'tags' => ['FREE', 'First Steps'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'email-free-appointment-confirmed.webp',
+      ],
+      [
+        'name' => 'Appointment Reminder',
+        'code' => 'email_free_appointment_reminder',
+        'module' => ['email_template'],
+        'tags' => ['FREE', 'First Steps'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'email-free-appointment-reminder.webp',
+      ],
+      [
+        'name' => 'Sale Announcement',
+        'code' => 'email_free_sale_announcement',
+        'module' => ['email_template'],
+        'tags' => ['FREE', 'First Steps'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'email-free-sale-announcement.webp',
+      ],
+      [
+        'name' => 'It’s Live (Launch)',
+        'code' => 'email_free_launch_live',
+        'module' => ['email_template'],
+        'tags' => ['FREE', 'First Steps'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'email-free-launch-live.webp',
+      ],
+      [
+        'name' => 'Thanks for Your Feedback',
+        'code' => 'email_free_feedback_thanks',
+        'module' => ['email_template'],
+        'tags' => ['FREE', 'First Steps'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'email-free-feedback-thanks.webp',
+      ],
+      [
+        'name' => 'Thank You for 2026',
+        'code' => 'email_free_year_in_review',
+        'module' => ['email_template'],
+        'tags' => ['FREE', 'First Steps'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'email-free-year-in-review.webp',
+      ],
+      [
+        'name' => 'New Year, Fresh Start',
+        'code' => 'email_free_fresh_start',
+        'module' => ['email_template'],
+        'tags' => ['FREE', 'First Steps'],
+        'pro' => false,
+        'features' => [],
+        'preview' => 'email-free-fresh-start.webp',
+      ],
       [
         'name' => 'Login Form Alpha',
         'code' => 'form_login_alpha',
@@ -1367,6 +1915,51 @@ class TemplateModelPpsgen extends BaseModelPpsgen
         'preview' => 'email-saas-update.webp',
       ],
       [
+        'name' => 'Last Day for Christmas Delivery',
+        'code' => 'email_hol_last_shipping',
+        'module' => ['email_template'],
+        'tags' => ['PRO', 'Holidays & Seasons', 'Sales & Promotions', 'Online Store'],
+        'pro' => true,
+        'features' => [],
+        'preview' => 'email-hol-last-shipping.webp',
+      ],
+      [
+        'name' => 'After-Christmas Clearance Email',
+        'code' => 'email_hol_after_xmas',
+        'module' => ['email_template'],
+        'tags' => ['PRO', 'Holidays & Seasons', 'Sales & Promotions', 'Online Store'],
+        'pro' => true,
+        'features' => [],
+        'preview' => 'email-hol-after-xmas.webp',
+      ],
+      [
+        'name' => 'New Year Gift Offer',
+        'code' => 'email_hol_new_year_offer',
+        'module' => ['email_template'],
+        'tags' => ['PRO', 'Holidays & Seasons', 'Sales & Promotions'],
+        'pro' => true,
+        'features' => [],
+        'preview' => 'email-hol-new-year-offer.webp',
+      ],
+      [
+        'name' => 'Lunar New Year Lucky Envelope',
+        'code' => 'email_hol_lunar_new_year',
+        'module' => ['email_template'],
+        'tags' => ['PRO', 'Holidays & Seasons', 'Sales & Promotions'],
+        'pro' => true,
+        'features' => [],
+        'preview' => 'email-hol-lunar-new-year.webp',
+      ],
+      [
+        'name' => 'Valentine’s Gift Guide',
+        'code' => 'email_hol_valentine_guide',
+        'module' => ['email_template'],
+        'tags' => ['PRO', 'Holidays & Seasons', 'Sales & Promotions', 'Online Store'],
+        'pro' => true,
+        'features' => [],
+        'preview' => 'email-hol-valentine-guide.webp',
+      ],
+      [
         'name' => 'Cruise Itinerary Map',
         'code' => 'popup_cruise_itinerary',
         'module' => ['popup'],
@@ -1898,6 +2491,186 @@ class TemplateModelPpsgen extends BaseModelPpsgen
         'preview' => 'popup-shop-holiday-delivery.webp',
       ],
       [
+        'name' => 'Holiday Sale Bar',
+        'code' => 'popup_bar_holiday_sale',
+        'module' => ['popup'],
+        'tags' => ['PRO', 'Holidays & Seasons', 'Sales & Promotions'],
+        'pro' => true,
+        'features' => [],
+        'preview' => 'popup-bar-holiday-sale.webp',
+      ],
+      [
+        'name' => 'Holiday Sale Exit Offer',
+        'code' => 'popup_hol_holiday_sale_exit',
+        'module' => ['popup'],
+        'tags' => ['PRO', 'Holidays & Seasons', 'Sales & Promotions'],
+        'pro' => true,
+        'features' => [],
+        'preview' => 'popup-hol-holiday-sale-exit.webp',
+      ],
+      [
+        'name' => 'Last-Minute Gifts Bar',
+        'code' => 'popup_bar_last_minute_gifts',
+        'module' => ['popup'],
+        'tags' => ['PRO', 'Holidays & Seasons', 'Sales & Promotions', 'Online Store'],
+        'pro' => true,
+        'features' => [],
+        'preview' => 'popup-bar-last-minute-gifts.webp',
+      ],
+      [
+        'name' => 'Last-Minute Gift Guide',
+        'code' => 'popup_hol_last_minute_gifts',
+        'module' => ['popup'],
+        'tags' => ['PRO', 'Holidays & Seasons', 'Sales & Promotions', 'Online Store'],
+        'pro' => true,
+        'features' => [],
+        'preview' => 'popup-hol-last-minute-gifts.webp',
+      ],
+      [
+        'name' => 'After-Christmas Clearance',
+        'code' => 'popup_hol_after_xmas_clearance',
+        'module' => ['popup'],
+        'tags' => ['PRO', 'With Forms', 'Holidays & Seasons', 'Sales & Promotions', 'Online Store'],
+        'pro' => true,
+        'features' => ['form'],
+        'preview' => 'popup-hol-after-xmas-clearance.webp',
+      ],
+      [
+        'name' => 'After-Christmas Clearance Form',
+        'code' => 'form_hol_after_xmas_clearance',
+        'module' => ['form'],
+        'tags' => ['PRO', 'Holidays & Seasons', 'Sales & Promotions', 'Online Store'],
+        'pro' => true,
+        'features' => [],
+        'preview' => 'form-hol-after-xmas-clearance.webp',
+      ],
+      [
+        'name' => 'Unwrap Your New Year Gift',
+        'code' => 'popup_game_unwrap_new_year',
+        'module' => ['popup'],
+        'tags' => ['PRO', 'With Forms', 'Holidays & Seasons', 'Sales & Promotions', 'Subscribe & Leads'],
+        'pro' => true,
+        'features' => ['form'],
+        'preview' => 'popup-game-unwrap-new-year.webp',
+      ],
+      [
+        'name' => 'Unwrap Your New Year Gift Form',
+        'code' => 'form_game_unwrap_new_year',
+        'module' => ['form'],
+        'tags' => ['PRO', 'Holidays & Seasons', 'Sales & Promotions', 'Subscribe & Leads'],
+        'pro' => true,
+        'features' => [],
+        'preview' => 'form-game-unwrap-new-year.webp',
+      ],
+      [
+        'name' => 'New Year Resolution Quiz',
+        'code' => 'popup_hol_resolution_quiz',
+        'module' => ['popup'],
+        'tags' => ['PRO', 'With Forms', 'Holidays & Seasons', 'Subscribe & Leads'],
+        'pro' => true,
+        'features' => ['form'],
+        'preview' => 'popup-hol-resolution-quiz.webp',
+      ],
+      [
+        'name' => 'New Year Resolution Quiz Form',
+        'code' => 'form_hol_resolution_quiz',
+        'module' => ['form'],
+        'tags' => ['PRO', 'Holidays & Seasons', 'Subscribe & Leads'],
+        'pro' => true,
+        'features' => [],
+        'preview' => 'form-hol-resolution-quiz.webp',
+      ],
+      [
+        'name' => 'Orthodox Christmas Greeting',
+        'code' => 'popup_hol_orthodox_christmas',
+        'module' => ['popup'],
+        'tags' => ['PRO', 'With Forms', 'Holidays & Seasons', 'Subscribe & Leads'],
+        'pro' => true,
+        'features' => ['form'],
+        'preview' => 'popup-hol-orthodox-christmas.webp',
+      ],
+      [
+        'name' => 'Orthodox Christmas Greeting Form',
+        'code' => 'form_hol_orthodox_christmas',
+        'module' => ['form'],
+        'tags' => ['PRO', 'Holidays & Seasons', 'Subscribe & Leads'],
+        'pro' => true,
+        'features' => [],
+        'preview' => 'form-hol-orthodox-christmas.webp',
+      ],
+      [
+        'name' => 'Blue Monday Pick-Me-Up',
+        'code' => 'popup_hol_blue_monday',
+        'module' => ['popup'],
+        'tags' => ['PRO', 'Holidays & Seasons', 'Sales & Promotions'],
+        'pro' => true,
+        'features' => [],
+        'preview' => 'popup-hol-blue-monday.webp',
+      ],
+      [
+        'name' => 'Winter Clearance Bar',
+        'code' => 'popup_bar_winter_clearance',
+        'module' => ['popup'],
+        'tags' => ['PRO', 'Holidays & Seasons', 'Sales & Promotions', 'Online Store'],
+        'pro' => true,
+        'features' => [],
+        'preview' => 'popup-bar-winter-clearance.webp',
+      ],
+      [
+        'name' => 'Winter Clearance',
+        'code' => 'popup_hol_winter_clearance',
+        'module' => ['popup'],
+        'tags' => ['PRO', 'Holidays & Seasons', 'Sales & Promotions', 'Online Store'],
+        'pro' => true,
+        'features' => [],
+        'preview' => 'popup-hol-winter-clearance.webp',
+      ],
+      [
+        'name' => 'Valentine’s Gift Finder',
+        'code' => 'popup_hol_valentine_gift_finder',
+        'module' => ['popup'],
+        'tags' => ['PRO', 'With Forms', 'Holidays & Seasons', 'Subscribe & Leads'],
+        'pro' => true,
+        'features' => ['form'],
+        'preview' => 'popup-hol-valentine-gift-finder.webp',
+      ],
+      [
+        'name' => 'Valentine’s Gift Finder Form',
+        'code' => 'form_hol_valentine_gift_finder',
+        'module' => ['form'],
+        'tags' => ['PRO', 'Holidays & Seasons', 'Subscribe & Leads'],
+        'pro' => true,
+        'features' => [],
+        'preview' => 'form-hol-valentine-gift-finder.webp',
+      ],
+      [
+        'name' => 'Lucky Red Envelope',
+        'code' => 'popup_game_lunar_red_envelope',
+        'module' => ['popup'],
+        'tags' => ['PRO', 'With Forms', 'Holidays & Seasons', 'Sales & Promotions', 'Subscribe & Leads'],
+        'pro' => true,
+        'features' => ['form'],
+        'preview' => 'popup-game-lunar-red-envelope.webp',
+      ],
+      [
+        'name' => 'Lucky Red Envelope Form',
+        'code' => 'form_game_lunar_red_envelope',
+        'module' => ['form'],
+        'tags' => ['PRO', 'Holidays & Seasons', 'Sales & Promotions', 'Subscribe & Leads'],
+        'pro' => true,
+        'features' => [],
+        'preview' => 'form-game-lunar-red-envelope.webp',
+      ],
+      [
+        'name' => 'Presidents’ Day Sale Bar',
+        'code' => 'popup_bar_presidents_day',
+        'module' => ['popup'],
+        'tags' => ['PRO', 'Holidays & Seasons', 'Sales & Promotions'],
+        'pro' => true,
+        'features' => [],
+        'preview' => 'popup-bar-presidents-day.webp',
+      ],
+      [
         'name' => 'Review Request Stars',
         'code' => 'popup_shop_review_stars',
         'module' => ['popup'],
@@ -2380,9 +3153,9 @@ class TemplateModelPpsgen extends BaseModelPpsgen
   public function templateTypeList()
   {
     return [
-      'form' => __('Form', 'ppsgen'),
-      'popup' => __('Popup', 'ppsgen'),
-      'email_template' => __('Email Template', 'ppsgen'),
+      'form' => __('Form', 'popup-by-supsystic'),
+      'popup' => __('Popup', 'popup-by-supsystic'),
+      'email_template' => __('Email Template', 'popup-by-supsystic'),
     ];
   }
 
@@ -2448,6 +3221,70 @@ class TemplateModelPpsgen extends BaseModelPpsgen
     return $ids;
   }
 
+  /**
+   * CES 2.3.0: a package form may name its tags and manual lists ("default_tag_names": ["subscriber"],
+   * "default_list_names": ["Newsletter"]) — tag ids are per site. Each tag is found by its name (or the slug of it)
+   * or made; each manual list is found by its name or made; their ids are added to specific_tags / specific_lists and
+   * the name keys are dropped. Settings without those keys come back as they are.
+   */
+  protected function applyDefaultTagsAndLists(string $json): string
+  {
+    $settings = json_decode($json, true);
+    if (!is_array($settings) || (empty($settings['default_tag_names']) && empty($settings['default_list_names']))) {
+      return $json;
+    }
+    global $wpdb;
+    $names = static function ($v): array {
+      return array_values(array_unique(array_filter(array_map(static function ($n) {
+        return trim(sanitize_text_field((string) $n));
+      }, (array) $v), 'strlen')));
+    };
+    $tagIds = array_map('strval', (array) ($settings['specific_tags'] ?? []));
+    foreach ($names($settings['default_tag_names'] ?? []) as $name) {
+      $table = $wpdb->prefix . 'ppsgen_contact_tags';
+      $id = (int) $wpdb->get_var($wpdb->prepare("SELECT id FROM {$table} WHERE slug = %s LIMIT 1", $name));
+      $slug = sanitize_title($name);
+      if (!$id && $slug !== '') {
+        $id = (int) $wpdb->get_var($wpdb->prepare("SELECT id FROM {$table} WHERE slug = %s LIMIT 1", $slug));
+      }
+      if (!$id && $slug !== '') {
+        $now = current_time('mysql');
+        $wpdb->insert($table, ['slug' => $slug, 'created_at' => $now, 'updated_at' => $now]);
+        $id = (int) $wpdb->insert_id;
+      }
+      if ($id > 0) {
+        $tagIds[] = (string) $id;
+      }
+    }
+    $listIds = array_map('strval', (array) ($settings['specific_lists'] ?? []));
+    $contact = $this->getFrame()->getModule('contact');
+    $cm = $contact ? $contact->getModel() : null;
+    if ($cm && method_exists($cm, 'getManualLists') && method_exists($cm, 'createManualList')) {
+      foreach ($names($settings['default_list_names'] ?? []) as $name) {
+        $found = '';
+        foreach ($cm->getManualLists() as $list) {
+          if (strcasecmp((string) $list['name'], $name) === 0) {
+            $found = (string) $list['id'];
+            break;
+          }
+        }
+        if ($found === '') {
+          $made = $cm->createManualList($name);
+          $found = !empty($made['ok']) ? (string) $made['id'] : '';
+        }
+        if ($found !== '') {
+          $listIds[] = $found;
+        }
+      }
+    }
+    $settings['specific_tags'] = array_values(array_unique(array_filter($tagIds, 'strlen')));
+    if ($listIds) {
+      $settings['specific_lists'] = array_values(array_unique(array_filter($listIds, 'strlen')));
+    }
+    unset($settings['default_tag_names'], $settings['default_list_names']);
+    return (string) wp_json_encode($settings, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+  }
+
   public function installTemplate($remoteData, $template_name = 'Installed Template ')
   {
     global $wpdb;
@@ -2467,7 +3304,9 @@ class TemplateModelPpsgen extends BaseModelPpsgen
       $form_data = [
         'name' => !empty($template_name) ? $template_name : 'Installed at ' . $now,
         'form_type' => $form['form_type'] ?? 'submit',
-        'settings' => $this->localFormEmailTemplate((string) ($form['settings'] ?? '{}')),
+        // CES 2.3.0: tags / manual lists named in the package (default_tag_names, default_list_names) become this
+        // site's ids in specific_tags / specific_lists
+        'settings' => $this->applyDefaultTagsAndLists($this->localFormEmailTemplate((string) ($form['settings'] ?? '{}'))),
         'design' => $form['design'] ?? '{}',
         'active' => 1,
         'created_at' => $now,
@@ -2475,6 +3314,7 @@ class TemplateModelPpsgen extends BaseModelPpsgen
       ];
       $wpdb->insert("{$wpdb->prefix}ppsgen_forms", $form_data);
       $form_id_new = $wpdb->insert_id;
+      ppsgen_reset_new_object('form', (int) $form_id_new);
       if (!$form_id_new) {
         // $this->setStatus('error');
         // $this->setMessage('Failed to create form: ' . $wpdb->last_error);
@@ -2489,11 +3329,19 @@ class TemplateModelPpsgen extends BaseModelPpsgen
           if (!empty($slug)) {
             $local_cf_id = $contactFieldIds[$slug] ?? (int) $wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}ppsgen_contact_fields WHERE slug = %s AND is_enabled = 1 LIMIT 1", $slug));
           }
+          // CES 2.3.0 (B211): the package names its contact field by slug and by the id it has on the site the
+          // template was made on ("field_id": "3" was email there). Only this site's id may stay in the settings:
+          // the editor takes the field's type and link from it on save (the email field became a textarea).
+          $fieldSettings = $field['settings'] ?? '{}';
+          if ($local_cf_id > 0 && is_array($settings) && (string) ($settings['field_id'] ?? '') !== (string) $local_cf_id) {
+            $settings['field_id'] = (string) $local_cf_id;
+            $fieldSettings = (string) wp_json_encode($settings, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+          }
           $field_data = [
             'form_id' => $form_id_new,
             'cf_id' => $local_cf_id,
             'fkey' => $field['fkey'] ?? '',
-            'settings' => $field['settings'] ?? '{}',
+            'settings' => $fieldSettings,
             'options' => $field['options'] ?? '[]',
             'order_index' => $field['order_index'] ?? 0,
             'created_date' => $now,
@@ -2510,7 +3358,8 @@ class TemplateModelPpsgen extends BaseModelPpsgen
       $popup = $template['popup'];
       $popup_data = [
         'name' => !empty($template_name) ? $template_name : 'Installed at ' . $now,
-        'settings' => $popup['settings'] ?? '{}',
+        // CES 2.3.0 defaults of a new popup (On exit on phones too); keys the package sets are kept
+        'settings' => class_exists('PopupTargetingPpsgen') ? PopupTargetingPpsgen::newPopupSettings($popup['settings'] ?? '{}') : ($popup['settings'] ?? '{}'),
         'design' => $popup['design'] ?? '{}',
         'active' => 0,
         'created_at' => $now,
@@ -2518,6 +3367,7 @@ class TemplateModelPpsgen extends BaseModelPpsgen
       ];
       $wpdb->insert("{$wpdb->prefix}ppsgen_popups", $popup_data);
       $popup_id_new = $wpdb->insert_id;
+      ppsgen_reset_new_object('popup', (int) $popup_id_new);
       if (!$popup_id_new) {
         // $this->setStatus('error');
         // $this->setMessage('Failed to create popup: ' . $wpdb->last_error);

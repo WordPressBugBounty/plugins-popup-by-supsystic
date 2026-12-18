@@ -1,10 +1,10 @@
-=== CES – Popup Builder, Optin Forms, Lead Generation, CRM & Email Marketing Automation ===
+=== CES – AI Popup Builder, Optin Forms, Lead Generation, CRM & Email Marketing Automation ===
 Contributors: supsysticcom
 Tags: lead generation, optin, crm, popup, email marketing
 Requires at least: 5.9
 Tested up to: 7.2
 Requires PHP: 7.3
-Stable tag: 2.2.2
+Stable tag: 2.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,151 +12,230 @@ Popups, opt-in forms, notification bars, a WordPress CRM and email marketing aut
 
 == Description ==
 
-**Customer Engagement System (CES) by Supsystic** turns visitors into contacts and contacts into customers. A popup builder, a form builder, a CRM and email marketing automation share one contact base inside your WordPress, so an exit-intent popup can capture an email, the form tags the contact, and the right follow-up email goes out on its own. No Zapier, no syncing between services, no per-contact fees.
+**[Customer Engagement System (CES)](https://supsystic.com/plugins/customer-engagement-system/) by [Supsystic](https://supsystic.com/)** turns visitors into contacts and contacts into customers. A [popup builder](https://supsystic.com/plugins/wordpress-popup-plugin/), a [form builder](https://supsystic.com/plugins/contact-form-plugin/), a [CRM](https://supsystic.com/plugins/wordpress-crm-plugin/), [email campaigns and marketing automation](https://supsystic.com/plugins/wordpress-email-newsletters-campaigns-automations-plugin/) share one contact base inside your WordPress. An exit-intent popup captures an email, the form tags the contact, and the right follow-up goes out on its own. No Zapier, no syncing between services, no per-contact fees.
 
 Popups, forms and contacts are unlimited, and your contacts stay in your own WordPress database.
 
 **Try it in your browser:** [open a live demo in WordPress Playground](https://playground.wordpress.net/?plugin=popup-by-supsystic) – no install, no account.
 
+## AI Assistant: create and edit popups, forms and emails with Claude, ChatGPT, Gemini or DeepSeek
+
+Tell CES what you need in plain words. The AI Assistant builds it from the best matching template or designs it from scratch, in your brand colours and your brand voice, and everything stays editable in the normal editors.
+
+* **Create** popups, forms, newsletters, welcome series and whole campaigns from one sentence
+* **Looks right the first time:** every popup, form and email the AI makes is checked for contrast, text size, a visible close button and the phone width, fixed where needed, and shown in a phone and desktop preview
+* **Edit** texts, design, triggers, targeting, form fields and automation steps, and test a variant B (PRO)
+* **Contacts:** import a CSV, find duplicates and sleeping contacts, tag, segment and export
+* **Reports and ideas:** what worked last month, which popup converts worst on phones and why, and what to try next, from your own CES numbers
+* **Asks before it acts:** sending emails, deleting, changing many contacts and going live wait for your yes, and every action is in the Activity log with Undo
+* **Private by default:** personal data of contacts stays masked unless you allow it, and the AI never sees passwords, the licence key or API keys
+* **In wp-admin:** the AI Assistant chat on every CES page, with the AI key you add in WordPress 7.0+ (Settings › Connectors: Anthropic Claude, OpenAI GPT or Google Gemini). Pick the model level: Economy (the default), Balanced or Best. The assistant sends only the tools a task needs, so every request stays small. You pay the AI provider directly, by use; CES adds nothing.
+* **In your AI app:** connect Claude, ChatGPT, Gemini or any app that supports MCP connectors with sign-in, whatever model it runs, DeepSeek included. It works within your own plan of that app. CES has its own MCP server with secure sign-in, off until an administrator switches it on.
+
+[See everything CES can do](https://supsystic.com/plugins/customer-engagement-system/)
+
 = From visitor to customer in five steps =
 
-1. **Capture** – a popup with an offer appears at the right moment: on exit intent, after a scroll or delay, or on a click.
-2. **Collect** – the form inside the popup saves the visitor as a contact in your CRM.
-3. **Organize** – tags, custom fields and an engagement score show who is ready to buy.
-4. **Follow up** – a tag starts an email automation: a welcome email, a reminder, an offer.
-5. **Sell** – every order is credited to the email, popup or form that brought it in.
+1. **Capture** – a popup appears at the right moment: on exit intent, after a scroll or a delay, on a click or a hover.
+2. **Collect** – the form inside it saves the visitor as a contact in your CRM.
+3. **Organize** – tags, custom fields, lists and an engagement score show who is ready to buy.
+4. **Follow up** – a tag starts an automation: a welcome email, a reminder, an offer.
+5. **Sell** – opens, clicks and sales are counted per email, so you see what works.
 
-Each step writes to the same contact, so your sales funnel builds itself and you can see where every customer came from.
+= What you can build =
 
-= Four modules, one contact base =
+* An email list with a newsletter popup, a lead magnet or a slide-in
+* More enquiries with quote, contact, callback and booking forms
+* Appointment bookings with a reminder the day before, moved when the visitor picks a new time
+* Abandoned cart emails, unique coupons for every signup, and back-in-stock and price-drop alerts for your store (PRO)
+* Announcement bars, free-shipping bars that count down as the cart grows, cookie notices, video popups
+* Quizzes that send people to the right offer and tag them by their result (PRO)
+* Welcome series, quote follow-ups, review requests and win-back emails
+* Newsletters and one-off campaigns to a tag or a saved list
+* Login, signup and password reset forms in the style of your site
 
-* **Popup** – modals, slide-ins, notification bars and full-screen welcome mats with 10+ triggers and 10+ targeting rules.
-* **Forms** – contact, lead, newsletter, quote, login and signup forms with conditional logic and spam protection.
-* **CRM** – contacts, tags, custom fields and a timeline of everything each contact did on your site.
-* **Email Campaigns & Automations** – newsletters, welcome series and follow-ups started by tags, with open, click and revenue tracking.
+= 12 Plays: pick a goal, CES builds the rest =
 
-Every module writes to the same contact. A popup view, a form submit, an email click and a WooCommerce order all end up on one record.
-
-= Pick a goal – CES builds the rest =
-
-You don't have to learn four modules first. Open **Plays**, choose an outcome and answer a few plain questions. CES creates the popup, the form, the contact tags and the emails for it, and you switch it on.
+Open **Plays**, choose an outcome and answer a few plain questions. CES creates the popup, the form, the tags, the emails and the automation, and you switch it on. Everything stays editable in the full editors.
 
 * Get more enquiries
-* Build an email list
+* Build my email list
 * Follow up a quote
-* Re-engage past customers
-* Welcome series, discount offers, review requests and exit-intent rescue
+* Welcome a new lead
+* Promote an offer
+* Request a review
+* Recover an abandoned enquiry
+* Re-engage old customers
+* Book appointments
+* Run a sale
+* Launch a product
+* Get feedback
 
-Everything a play creates stays editable in the full editors.
+= 300+ templates =
 
-= 200+ templates for popups, forms and emails =
+Pick a template, change the words and go live. Popup templates come with their own form, emails, trigger and targeting: seasonal sales, spin-to-win wheels and scratch cards, exit-intent offers, free-shipping bars, countdowns, lead magnets, webinars, quote, booking and callback forms, welcome and follow-up emails. With **My colours**, every template previews in your own brand colours. See them on [popup examples](https://supsystic.com/popup-examples/), [form examples](https://supsystic.com/form-examples/) and [newsletter examples](https://supsystic.com/newsletter-examples/).
 
-Pick a template, change the words and colours, and go live. Popup templates arrive fully set up: animated, with their own form, matching emails, triggers and targeting.
+= Popups =
 
-* Black Friday, Cyber Monday, Christmas, New Year, Halloween, Valentine's Day and other seasonal sales
-* Spin-to-win wheels, scratch cards, mystery boxes and advent calendars
-* Exit-intent pop-ups, cart recovery, free shipping bars and countdown timers
-* Newsletter sign-ups, lead magnets, webinars and ebooks
-* Contact, quote, booking and callback forms
-* Restaurants, hotels, travel, real estate, beauty, fitness and luxury brands
-* Welcome, thank-you, follow-up and newsletter emails
+[See all popup features](https://supsystic.com/plugins/wordpress-popup-plugin/)
 
-One-click colour palettes restyle the background, text, form and buttons together.
+* **Every kind of popup:** centre modals, corner and side slide-ins, top and bottom bars, full-screen welcome mats, popups placed next to a page element or the element that was clicked, and popups built into the page
+* **Visual editor:** rows, columns, titles, text, buttons, icons, SVG, dividers, video and forms; click to select, double-click to edit text; overlay with colour, image and blur; 30+ show and hide animations
+* **Phones:** columns stack or the popup scales; each element can show on phone, tablet or desktop only
+* **Triggers:** page load with a delay, click on any button, link or menu item, scroll by %, scroll to an element, hover, exit intent (on phones too: fast scroll up, Back button, return to the tab), bottom of the page, inactivity, after a comment or review, after WooCommerce checkout, a #link, AdBlock detected, number of pages viewed, and your own JavaScript event
+* **Who sees it:** pages, posts, any post type, categories and tags, the front page, blog, archives, search and 404 pages, store pages, URL rules, devices, user roles, guests or logged-in users, languages, countries, IP addresses, referrers and search engines, UTM parameters, new or returning visitors, browsers and operating systems, contacts with a tag or in a list, the WooCommerce cart and past orders
+* **Shop targeting:** people who bought or never bought a product or category, total spent, number of orders, carts with a product from a category, product pages on sale or out of stock, and no popup for people who already bought the product on the page (PRO)
+* **Smart tags:** the visitor's first name, UTM source and campaign, country, the product of the page, the cart total and what is left for free shipping, each with a fallback and updated live when the cart changes
+* **Come-back tab title:** while the visitor is in another tab, your tab title calls them back
+* **When:** dates, hours and days of the week; every time, first visit only, N times a day or week, or until the visitor acts
+* **Priority:** set which popup wins and how many popups one visit may see
+* **Closing:** the close button in your style, click outside; close after the form is sent or after N seconds (PRO)
+* **A/B tests:** up to 3 variants, a traffic split and an automatic winner (PRO)
+* **Popup chains:** show a popup to people who saw, closed or sent another one; conditions on pages visited, cookies, page elements and cart totals (PRO)
+* **Countdown timers, multi-step popups and quizzes** with points per answer, answers that pick the next step, and results that show a message, open a page and tag the contact (PRO)
+* **Stats:** views, unique views, actions, submits, bounces, CTR and time on screen, a funnel, devices, top pages, UTM sources and a trend chart
 
-= Popup builder =
+= Forms =
 
-* Centre modals, corner and side slide-ins, full-screen welcome mats and notification bars – announcement bars fixed to the top or bottom of the screen
-* Triggers: page load with delay, click on any button or element, scroll, exit intent, bottom of page, inactivity, after WooCommerce checkout, AdBlock detected and number of pages visited
-* Targeting: pages, posts, categories, post types, devices, languages, schedule, frequency, logged-in state, user roles, referrers, URL rules and countries
-* Audience rules from the CRM: show a popup only to new visitors, known contacts, contacts with a tag or contacts in a list
-* Multi-step popups, quizzes, yes/no flows and countdown timers
-* Visual editor with a live preview: click an element to select it, double-click text to edit it in place
-* Stats per popup: views, unique views, CTR, submits, bounces, time and UTM source
-* Move your popups from Classic Popup into CES in a few clicks
+[See all form features](https://supsystic.com/plugins/contact-form-plugin/)
 
-= Form builder =
+* Contact, lead, newsletter, quote, booking, callback, feedback and survey forms; WordPress login, signup, logout and password reset forms
+* Text, email, phone with input masks, number, textarea, password, dropdown, checkboxes, radio buttons, date, range, star rating, hidden fields and a consent checkbox
+* File uploads, date and time pickers, URL, colour, address search, country and language lists, posts, pages and WooCommerce product fields (PRO)
+* **Conditional logic:** show, hide or fill fields and redirect, based on answers, the page, the language or login state
+* **Spam protection:** honeypot, ALTCHA with no keys at all, reCAPTCHA v2 and v3, hCaptcha and Cloudflare Turnstile; double opt-in
+* After a send: a thank-you message or redirect, tags and manual lists for the contact (the automations they start are shown), updated contact fields, an admin alert and a branded thank-you email
+* **Webhooks:** every send also goes to Zapier, Make or your own app as signed JSON, tried again if it fails
+* **Unique coupons:** every signup gets its own one-use WooCommerce coupon, shown in the popup and in the emails; spin-to-win prizes become real codes (PRO)
+* **Partly filled forms** are kept with a "Partial" badge, and a typed email starts your follow-up (PRO)
+* Optional email: a callback form with a phone only still saves the contact
+* Re-booking: a visitor who books again confirms the new time by email, and the reminder moves with it
+* Columns per device, regex validation and placeholders in emails
+* Auto-insert a form into your posts after paragraph N, and lock the rest of the post until the form is sent (PRO)
+* Submissions with search and stats per form
 
-* Contact, lead, newsletter opt-in, quote, booking, feedback and survey forms
-* WordPress login, signup and password reset forms styled like the rest of your site
-* 30+ field types, from text, email, phone and dropdowns to dates, ratings, ranges, file uploads, address search and WooCommerce products
-* Conditional logic to show, hide or require fields based on earlier answers
-* Built-in spam protection with honeypot and CAPTCHA, plus double opt-in
-* Admin notifications and branded auto-reply emails
-* Tags added on submit that can start an automation
-* Embed with a block or shortcode, or place the form inside a popup
+= CRM =
 
-= WordPress CRM =
+[See all CRM features](https://supsystic.com/plugins/wordpress-crm-plugin/)
 
-* Unlimited contacts in your own WordPress database, with no per-contact pricing
-* Tags, custom fields and saved lists for segmentation
-* Activity timeline per contact: popups seen, forms submitted, emails opened and clicked, automations and orders
-* Hot, warm and cold engagement score based on real opens, clicks and submits
-* Import from CSV, WordPress users and WooCommerce, with automatic import of new users and orders
-* Email replies collected over IMAP and shown on the contact as a chat
-* Export everything to CSV at any time
+* Unlimited contacts in your WordPress database, with custom fields and tags
+* Smart lists from any filter and manual lists you fill by hand, bulk tags and export
+* An engagement score that marks contacts Hot, Medium or Cold from real opens, clicks and form sends
+* A timeline per contact: popups, forms, emails, automations and orders, plus a history of every change
+* Email replies read over IMAP and shown on the contact as a chat, answered from the contact card
+* Import from CSV, WordPress users and WooCommerce (guest orders too), and add new users and customers by themselves
+* Contacts with a phone and no email: kept, tagged and never emailed, and given the email when they send it later
+* Suspicious opens and clicks by mail scanners spotted and tagged
 
-= Email marketing and automation =
+= Email marketing =
 
-* Automations started by a tag from a popup, form, import or order: welcome series, lead nurturing, quote follow-ups, post-purchase and win-back emails
-* Delays in minutes, hours or days, allowed sending hours, conditions and tag actions on open, click or unsubscribe
-* Newsletters and one-off campaigns to tags, lists or field segments, sent now or scheduled
-* Visual email editor with live preview, reusable branded templates and placeholders such as the contact's first name
-* Open, click, unsubscribe and bounce tracking per email and per contact
-* Conversion and revenue tracking that credits each sale to the email, popup, form or UTM source behind it
-* Send through PHP mail or your SMTP server with IMAP bounce handling, or connect Microsoft 365, Google Workspace, Zoho, Fastmail, SendGrid, Mailgun, Brevo, Postmark, SMTP2GO, Resend or Amazon SES
-* Sending-domain check for SPF and DMARC
+[See all email features](https://supsystic.com/plugins/wordpress-email-newsletters-campaigns-automations-plugin/)
+
+* Drag-and-drop editor with live preview on desktop, tablet and phone: titles, text, images, buttons, illustrations and ready blocks
+* Merge tags such as {{contact.first_name|there}} in the text, links and subject; cart items, coupon codes and product names in shop emails
+* Newsletters to tags or a saved list, sent now or scheduled, with preview text, reply-to, UTM tags, checks before sending and a test send
+* Subject line tests: several subjects with the opens of each; send the winning subject to the rest (PRO)
+* Open and click tracking, bounce handling over IMAP, one-click unsubscribe per campaign
+* Send with website mail or SMTP (presets for Gmail, Outlook, Yahoo, Zoho and your host), with daily limits and an SPF and DMARC check
+* Google Workspace, Microsoft 365, Zoho Mail, Fastmail, SendGrid, Mailgun, Brevo, Postmark, SMTP2GO, Resend and Amazon SES (PRO)
+* Latest posts and WooCommerce product blocks (PRO)
+
+= Automations =
+
+[See all automation features](https://supsystic.com/plugins/wordpress-email-newsletters-campaigns-automations-plugin/)
+
+* Started by tags from forms, imports, bulk actions and new WooCommerce customers, by a saved list, or when a WooCommerce order is placed or completed
+* Shop starts: a first order, a product or category bought, an order total, a refund, no order for N days, an abandoned cart, a product back in stock and a price drop (PRO)
+* Webhook steps that send the contact to Zapier, Make or your own app between your emails (PRO)
+* "N contacts match now", with **See who** before you switch it on
+* Delays in minutes, hours or days, on a day of the month or a set date
+* Wait for a date in a contact field (a booking, a birthday, a renewal), before or after it, and every year
+* Sending days and hours, required tags per step and what to do when they are missing
+* The flow log shows every contact's step, wait and reason
+* Exit rules, field conditions, tags on open and click, loops, and every automation running at once (PRO)
+
+= Reports and dashboard =
+
+* Home shows new enquiries, this month's results and what needs your attention
+* Reports for popups, forms, email activity and conversions: WooCommerce orders recorded by themselves, other sales with one PHP call
+* Analytics events for Google Tag Manager, GA4 and the Meta Pixel: popup views, closes and sends, form sends
+* A monthly summary email
+
+= Design tools =
+
+* **Brand kit:** your colours, font, logo and roundness, set once or taken from your theme
+* **My blocks:** save a section, a button or a form and reuse it
+* **Undo and redo** in every builder, and a history of the last saves
+* **Check before you publish:** contrast, close button, tap size and phone width, each fixed in one click
+* A light and a dark admin, made for phones too
 
 = Works with WooCommerce =
 
-* Exit-intent coupons, free shipping bars and popups after checkout
-* WooCommerce customers and orders imported into the CRM, guest orders included
-* Total spent, order count and average order value on every contact
-* Product, category and attribute fields in forms, product blocks in emails
-* Win-back and post-purchase automations based on real orders
+* New customers and orders become contacts with tags, guest orders included
+* Total spent, orders and average order value on every contact
+* Automations that start when an order is placed or completed
+* Free-shipping bars that count down live: "Add $12 more for free shipping"
+* Orders on the Conversions report, credited to the email that brought the buyer
+* Popups after checkout or a review, and audience rules on the cart and past orders
+* Abandoned cart emails, unique coupons, purchase-history targeting, back-in-stock and price-drop alerts (PRO)
+* Added-to-cart trigger, product fields in forms and product blocks in emails (PRO)
 
-= Works with Gutenberg, Elementor and widgets =
+= Works with your editor =
 
-* **Gutenberg blocks** – "CES Form" and "CES Popup" in the Supsystic category, with a live preview and every setting in the sidebar
-* **Block widget editor** – the same blocks in any widget area of your theme
-* **Classic WordPress widgets** – "CES Form by Supsystic" and "CES Popup by Supsystic"
-* **Elementor** – CES Form and CES Popup widgets with a live preview and their settings in the panel
-* **Classic editor** – "Insert a CES Form" and "Insert a CES Popup" toolbar buttons, plus shortcodes for any page builder
+Gutenberg blocks, Elementor widgets, classic and block widgets, classic editor buttons and shortcodes for any page builder.
 
-= Why one system instead of five plugins =
+= Multilingual =
 
-* **No Zapier, no webhooks.** The popup, form, CRM and email tool share one database and react to each other instantly.
-* **No per-contact fees.** 500 or 50,000 contacts cost the same.
-* **Your data stays yours.** Contacts, campaigns and statistics live in your WordPress database. Nothing about your contacts is sent to Supsystic.
-* **One plugin to update.** Fewer integrations to break, one place to look when something needs a change.
+CES speaks your language. The whole admin and every text CES itself shows on your site (form messages, validation, system emails) are translated into:
 
-= Made for =
+* English
+* French (Français)
+* German (Deutsch)
+* Spanish (Español)
+* Portuguese (Português)
+* Italian (Italiano)
+* Dutch (Nederlands)
+* Polish (Polski)
+* Japanese (日本語)
+* Russian (Русский)
 
-* WooCommerce stores
-* Bloggers, publishers and newsletters
-* Agencies and freelancers who build client sites
-* Courses, memberships and communities
-* B2B and service businesses that live on enquiries
-* Restaurants, hotels, travel and local businesses
+CES follows the language of your WordPress: every admin user sees CES in their own profile language, and visitors see it in your site language. To use one language for CES everywhere, pick it in Settings › Plugin language.
 
-= CES PRO =
+= For developers =
 
-PRO switches on the advanced options in all four modules at once:
+* `CES.open(id)`, `CES.close(id)` and a `ces:open` event to open a popup from your code
+* PHP functions to tag contacts by email and to record conversions
+* Webhooks from forms with an HMAC signature, and analytics events (ces_popup_view, ces_popup_submit, ces_popup_close, ces_form_submit)
+* Actions when popups, forms and contacts change
+* Custom CSS per popup and form; custom JavaScript (PRO)
+* Every text is translation-ready
 
-* Country targeting and the full set of advanced popup triggers
-* 20+ more field types, input masks, regex validation, file and multi-file uploads
-* Email verification before a contact is created
-* Branching automations with conditions and unlimited steps
-* Direct connections to 10+ mail providers
-* 120+ premium animated popup, form, email templates and extra colour palettes
-* Custom JavaScript per popup and per form
-* Premium support
+= Coming from Classic Popup =
+
+Classic Popup popups move into CES automatically, with their look, subscribers and statistics.
+
+= Why one system =
+
+* **No Zapier needed.** Popups, forms, the CRM and email share one database and react to each other instantly. When you do want another app, a webhook sends it the data.
+* **No per-contact fees.** Your list can grow without a bigger bill.
+* **Your data stays yours.** Contacts, campaigns and statistics live in your WordPress database.
+* **One plugin to update.** Fewer integrations to break.
+
+[See how the five tools work together](https://supsystic.com/plugins/customer-engagement-system/)
 
 = Learn more =
 
-* [Official plugin page](https://supsystic.com/plugins/customer-engagement-system/)
-* [Pro features](https://supsystic.com/plugins/customer-engagement-system/#compare)
-* [Pricing](https://supsystic.com/plugins/customer-engagement-system/#pricing)
+* [Customer Engagement System](https://supsystic.com/plugins/customer-engagement-system/)
+* [Popup builder](https://supsystic.com/plugins/wordpress-popup-plugin/)
+* [Forms](https://supsystic.com/plugins/contact-form-plugin/)
+* [CRM](https://supsystic.com/plugins/wordpress-crm-plugin/)
+* [Email marketing and automations](https://supsystic.com/plugins/wordpress-email-newsletters-campaigns-automations-plugin/)
+* [Free and PRO compared](https://supsystic.com/plugins/customer-engagement-system/#compare)
+* [Pricing](https://supsystic.com/pricing/?plugin=ces)
+* [Popup, form and newsletter examples](https://supsystic.com/popup-examples/)
 * [FAQ](https://supsystic.com/plugins/customer-engagement-system/#faq)
+* [Documentation](https://supsystic.com/documentation/)
+* [Supsystic](https://supsystic.com/)
 
 == Installation ==
 
@@ -172,47 +251,215 @@ For scheduled emails on a live site, a real server cron that calls `wp-cron.php`
 
 = What is the Customer Engagement System? =
 
-It is a WordPress plugin with four connected modules – Popup, Forms, CRM and Email Campaigns & Automations – that share one contact base. It grew out of Popup by Supsystic.
+A WordPress plugin with five connected tools – [popups](https://supsystic.com/plugins/wordpress-popup-plugin/), [forms](https://supsystic.com/plugins/contact-form-plugin/), [CRM](https://supsystic.com/plugins/wordpress-crm-plugin/), [email campaigns and automations](https://supsystic.com/plugins/wordpress-email-newsletters-campaigns-automations-plugin/) – that share one contact base. It grew out of Popup by Supsystic. [More about CES](https://supsystic.com/plugins/customer-engagement-system/)
 
-= Do I have to learn all four modules before I start? =
+= Do I have to learn everything before I start? =
 
-No. Open Plays, choose the outcome you want and answer a few questions. CES builds the popup, form, contact tags and emails together. Every piece opens in its full editor when you want more control.
+No. Open Plays, choose the outcome you want and answer a few questions. CES builds the popup, form, tags and emails together, and each piece opens in its full editor when you want more control.
 
 = Where is my contact data stored? =
 
-In your own WordPress database. Nothing about your contacts is sent to Supsystic. You can export every contact to CSV at any time.
+In your own WordPress database. Nothing about your contacts is sent to Supsystic, and you can export every contact to CSV at any time.
 
-= Is there a limit on contacts or popups? =
+= Is there a limit on popups, forms or contacts? =
 
-No. Popups, forms and contacts are unlimited, and contacts are never counted or charged.
+No. Popups, forms and contacts are unlimited, with no per-contact fees.
 
-= Do I still need Mailchimp, Brevo or a similar service? =
+= Can I build an email list with a popup? =
 
-Not for lists, newsletters or automations – CES handles those. You only need something that delivers the mail: PHP mail, your own SMTP server, or a direct connection to a provider such as Brevo, SendGrid, Mailgun or Amazon SES.
+Yes. Start the "Build my email list" play, or pick a newsletter template. The form saves each visitor as a contact with your tag, sends a welcome email and adds them to a saved list you can send newsletters to. [See the popup builder](https://supsystic.com/plugins/wordpress-popup-plugin/)
 
-= Does it work with WooCommerce? =
+= Can I show a popup when a visitor is about to leave? =
 
-Yes. Customers and orders, including guest orders, are imported into the CRM with total spent and average order value, popups can appear after checkout, and automations can follow up on real orders.
+Yes. Choose the Exit intent trigger. On phones it reacts to a fast scroll up, the Back button and a return to the tab. You can limit it to the top edge of the window on desktop.
 
-= Does it have exit-intent popups and spin-to-win wheels? =
+= Can I open a popup from a button, a link or a menu item? =
 
-Yes. Exit intent is one of the built-in triggers, and the template library includes spin-to-win wheels, scratch cards, mystery boxes and other gamified popups.
+Yes. Choose "Click on an element" and add `#supsystic-ces-popup-ID` to a link or menu item, or call `CES.open(ID)` from your own code.
+
+= Can I show a popup only on some pages? =
+
+Yes. In "Where", pick pages, posts, any post type, categories or tags, special pages like the front page, search or 404, store pages, or a URL rule. "Never show on" works the same way.
+
+= Can I show a popup only to visitors from certain countries? =
+
+Yes. Countries are part of "Who sees it". CES finds the country from the visitor's IP address with a database that ships with the plugin.
+
+= Can I show a popup only to new visitors, or only to my contacts? =
+
+Yes. Choose new visitors, returning visitors or a visit number, or use the CRM rules: not yet a contact, a known contact, a contact with a tag or a contact in a saved list.
+
+= Can I show a popup to visitors from Google or from an ad campaign? =
+
+Yes. Use the referrer rules for search engines, social networks and other sites, or the UTM rules for your campaign links.
+
+= Can I hide a popup on phones, or show it only to logged-in users? =
+
+Yes. Pick phones, tablets or desktops under Devices, and everyone, guests only, logged-in users only or chosen user roles under the audience.
+
+= Can I show a popup when someone adds a product to the cart? =
+
+Yes, with CES PRO: the "Added to cart" trigger works with the classic cart, AJAX buttons and the block cart. Free popups can already depend on what is in the cart, the cart subtotal and past orders.
+
+= Can I stop a popup from showing again and again? =
+
+Yes. Show it every time, on the first visit only, N times a day, week or month, or until the visitor acts. Priority and "popups per visit" decide which popup wins when several match.
+
+= Can I schedule a popup for a sale? =
+
+Yes. Set the dates, the hours and the days of the week. A countdown timer to the end of the offer comes with PRO.
 
 = Can I show a notification bar or announcement bar? =
 
-Yes. Start from the Announcement Top Bar template, or set any popup to the top-centre or bottom-centre position with full width and no overlay. The bar stays fixed at the edge of the screen and uses the same triggers, targeting, schedule and show-again rules as any other popup.
+Yes. Start from a bar template, or set any popup to the top or bottom position with full width and no overlay. It uses the same triggers, targeting and schedule as any popup.
+
+= Can I put a popup inside the page instead of over it? =
+
+Yes. Use the "Build-in page" trigger, the CES Popup block or the shortcode with `embed="1"`.
+
+= Can I show a video in a popup? =
+
+Yes. Add a video element with a YouTube, Vimeo or Facebook link, or any iframe. Videos pause when the popup closes.
+
+= Can I test two popup designs against each other? =
+
+Yes, with CES PRO. Add up to 3 variants, split the traffic, and let CES pick the winner once the numbers are clear.
+
+= Can I show a second popup to people who closed the first one? =
+
+Yes, with CES PRO. Popup chains show a popup to people who saw, closed or sent the form of another popup.
 
 = Can I use the forms without a popup? =
 
-Yes. Every form can be embedded on any page or post with a block or shortcode, or placed inside a popup.
+Yes. Embed any form with the CES Form block, the Elementor widget, a widget or the shortcode, or place it inside a popup. [See the form builder](https://supsystic.com/plugins/contact-form-plugin/)
+
+= Can I collect phone numbers without an email? =
+
+Yes. Make the email field optional. CES saves the contact by phone, tags it "no-email" and never emails it. When the same phone sends an email later, the contact gets it.
+
+= Can people book an appointment and get a reminder? =
+
+Yes. The "Book appointments" play builds a booking popup with a date and a time, a confirmation email and a reminder automation that waits for the booked date. If the visitor books again, they confirm the new time by email and the reminder moves.
+
+= Can I send a discount code after someone signs up? =
+
+Yes. The "Promote an offer" play builds the offer popup and form and an email with your code and link, and tags everyone who asks for it. With CES PRO, every signup can get its own one-use WooCommerce coupon instead.
+
+= Can CES send abandoned cart emails? =
+
+Yes, with CES PRO. The email typed at checkout is kept with the cart. When no order comes for the hours you set, the automation sends your emails with the cart items, a link that refills the cart and an optional coupon. An order stops it.
+
+= Can I connect CES to Zapier or Make? =
+
+Yes. A form can send every entry to a webhook URL as JSON, with a signature you can check. With CES PRO, an automation can send a webhook at any step too.
+
+= Can I see popup and form events in Google Analytics? =
+
+Yes. Switch on Settings › Popups › Analytics events. Views, closes and sends go to Google Tag Manager, GA4 or the Meta Pixel, whichever is on your pages.
+
+= Can I put a form inside a popup? =
+
+Yes. Add the form element to any popup, or start from a popup template that comes with its own form. One form can live in several popups and on pages at the same time.
+
+= Can I show or hide form fields based on answers? =
+
+Yes. Conditional logic shows, hides or fills fields and can redirect, based on answers, the page, the language or whether the visitor is logged in.
+
+= How does CES stop form spam? =
+
+A honeypot is always on. Add ALTCHA (no keys, runs on your server), reCAPTCHA v2 or v3, hCaptcha or Cloudflare Turnstile, and switch on double opt-in when you want confirmed emails.
+
+= Can I get an email for every form send? =
+
+Yes. Add one or more admin addresses to the form. The visitor can get a branded thank-you email too, with placeholders for their answers.
+
+= Can I replace the WordPress login and signup pages? =
+
+Yes. Login, signup, logout and password reset forms take your site's style, can live in a popup, and signup can give a role and create a contact.
+
+= How do I segment my contacts? =
+
+With tags, custom fields and saved lists. Filter the contact list by tags, dates, fields or engagement and save it as a list for newsletters and automations. [See the CRM](https://supsystic.com/plugins/wordpress-crm-plugin/)
+
+= Can I import my existing subscribers? =
+
+Yes. Import a CSV file, your WordPress users or your WooCommerce customers, and choose to skip, update or overwrite contacts that already exist.
+
+= Can I see what one contact did on my site? =
+
+Yes. The contact card shows the popups they saw, the forms they sent, the emails they opened and clicked, their automations, their orders and every change to their details.
+
+= Can I reply to a contact from WordPress? =
+
+Yes. Connect an IMAP mailbox and replies appear on the contact as a chat. Answer from the contact card, with a template if you like.
+
+= Do I still need Mailchimp, Brevo or a similar service? =
+
+Not for lists, newsletters or automations – CES does those. You only need something that delivers the mail: website mail, your SMTP server, or a direct connection to a provider such as SendGrid, Mailgun, Brevo or Amazon SES with PRO. [See email marketing and automations](https://supsystic.com/plugins/wordpress-email-newsletters-campaigns-automations-plugin/)
+
+= Can I send a newsletter to part of my list? =
+
+Yes. Send to contacts with chosen tags or to a saved list, now or at a set time. A test send and checks before sending come first.
+
+= Can I test subject lines? =
+
+Yes. Write several subjects, one per line. Each contact always gets the same one, and Stats shows the opens of each. With PRO, send the winning subject to the rest of the list.
+
+= Can I send emails with my Gmail or Google Workspace account? =
+
+Yes. Use the Gmail preset with an app password in Settings › Email sending, or connect Google Workspace directly with CES PRO. Microsoft 365, Zoho Mail, Fastmail and the big sending services connect the same way with PRO.
+
+= Can I see which emails bring sales? =
+
+Yes. Opens and clicks are counted for every email and step. Switch on "Record WooCommerce orders" in Conversions and every order is credited to the email that brought the buyer; other sales are recorded with one PHP function.
+
+= Can I send a welcome series automatically? =
+
+Yes. Start the "Welcome a new lead" play, or make an automation that starts on a tag and add emails with delays between them.
+
+= Can I send an email on a contact's birthday or before a booking? =
+
+Yes. A step can wait for a date in a contact field, before or after it, at a set time, and every year if you like.
+
+= Can I see who will get an automation before I switch it on? =
+
+Yes. The automation shows how many contacts match now, and **See who** opens them in Contacts.
+
+= Can I tag people who open or click an email? =
+
+Yes, with CES PRO: each step can add or remove tags on open, on click and on unsubscribe, so a click can start the next automation.
+
+= Can I see why a contact did not get an email? =
+
+Yes. The flow log lists every step for every contact: sent, waiting until a date, skipped with the reason, or exited.
+
+= Does it work with WooCommerce? =
+
+Yes. Customers and orders, guest orders included, become contacts with their total spent and average order. Popups can show after checkout or depend on the cart and past orders, and automations follow up on tags.
+
+= Does it work with Elementor and Gutenberg? =
+
+Yes. CES Form and CES Popup are Gutenberg blocks and Elementor widgets with a live preview, and shortcodes work in any page builder.
+
+= Can I match the plugin to my brand? =
+
+Yes. Set your colours, font, logo and roundness once in the Brand kit, or take them from your theme. Templates preview in your colours with My colours.
+
+= Can I undo a change in the editor? =
+
+Yes. Undo and redo work with Ctrl+Z and Ctrl+Y, and the history keeps the last saves to go back to.
+
+= Can I add my own CSS or JavaScript? =
+
+Custom CSS per popup and form is built in. Custom JavaScript per popup and form comes with PRO.
 
 = Will it slow down my site? =
 
 Popups are rendered only on the pages where their targeting rules match.
 
-= Does it work with my theme and page builder? =
+= What does CES PRO add? =
 
-Yes. Popups and forms work with modern WordPress themes, and the shortcodes work in any page builder.
+A/B tests, popup chains, countdowns and multi-step popups, more triggers and conditions, more field types, exit rules and field conditions in automations, every automation running at once, direct mail providers and custom JavaScript. See [Free and PRO compared](https://supsystic.com/plugins/customer-engagement-system/#compare) and [pricing](https://supsystic.com/pricing/?plugin=ces).
 
 = How can I report a security issue? =
 
@@ -222,30 +469,173 @@ Please report security issues through the [Patchstack Vulnerability Disclosure P
 
 Customer Engagement System connects to the services below only for the features that use them.
 
-* **Google Fonts** – only when a popup or form uses a Google font. The visitor's browser loads the font from `fonts.googleapis.com`. [Google Fonts privacy FAQ](https://developers.google.com/fonts/faq/privacy).
-
-* Forms with **Google reCAPTCHA** switched on send the visitor's CAPTCHA response to Google to verify the submission ([privacy policy](https://policies.google.com/privacy), [terms](https://policies.google.com/terms)).
+* **Google Fonts** – only when a popup or form uses a Google font: the visitor's browser loads it from `fonts.googleapis.com` ([privacy FAQ](https://developers.google.com/fonts/faq/privacy)).
+* **CAPTCHA** – forms with Google reCAPTCHA, hCaptcha or Cloudflare Turnstile switched on send the visitor's CAPTCHA response to that service to verify the send ([Google privacy policy](https://policies.google.com/privacy), [terms](https://policies.google.com/terms)).
+* **Mail** – emails go out through the mail server or provider you choose under Settings › Email sending.
+* **Webhooks** – only when you enter a webhook URL in a form (or an automation step in CES PRO): the entry, or the contact with its tags, is sent to that URL. You choose the service and its terms apply.
+* **Analytics events** – only when you switch them on: popup and form events are handed to Google Tag Manager, Google Analytics or the Meta Pixel already on your pages. CES loads none of them.
 
 == Screenshots ==
 
-1. Template library: animated popups installed in one click together with their forms and emails.
-2. Popup editor with live preview: click any element to edit it.
-3. Form builder with conditional logic, spam protection and branded auto-replies.
-4. Plays: pick a goal and CES builds the popup, form, tags and emails.
-5. Home dashboard: enquiries, new contacts, opened emails and conversions at a glance.
-6. CRM contacts with tags, engagement score, opens, clicks and last activity.
-7. One contact, the whole story: score, emails, automations, form submits and orders.
-8. Email automations with the people in each chain, sends, opens and clicks.
-9. Visual email editor with live preview and placeholders.
-10. Revenue attribution: every sale tied to the campaign, step and source behind it.
+1. From visitor to customer: a popup captures the email, the contact lands in the CRM, an automation sends the code and the sale shows up in your reports.
+2. Five tools, one contact base: popups, forms, CRM, email campaigns and automations inside your WordPress.
+3. Your genie in WordPress: make a wish in your own language and the AI Assistant grants it – a file becomes tagged, segmented contacts, a popup and a contact form appear from scratch, and your contacts start an automation.
+4. 300+ ready templates for popups, forms and emails – every niche, holiday and goal, installed in one click.
+5. Popups that come alive: spin-to-win wheels, scratch cards, countdowns, slide-ins and bars.
+6. Every format: modal popups, top and bottom bars, slide-ins, in-page blocks and video – perfect on phones.
+7. Plays: pick a goal and CES builds the popup, the form, the tags and the emails for you.
+8. Visual editor with live preview: click any element, drop in ready blocks, pick a colour style, check before you publish.
+9. The right popup for the right visitor: 15+ triggers, exit intent, scroll, clicks, UTM, countries, carts, CRM tags and more.
+10. Works with WooCommerce: back-in-stock and price-drop alerts, a live free-shipping goal, abandoned cart emails with a unique coupon.
+11. Forms that do the work: conditional logic, quizzes with points, day-and-time booking and callbacks – every contact tagged on submit.
+12. A real WordPress CRM: tags, smart and manual lists, engagement score and the whole story of every contact.
+13. Visual email editor and ready emails that look great on every screen.
+14. Automations that run by themselves: welcome series, birthdays every year, order follow-ups, VIP-only steps and webhooks.
+15. Newsletters to any list or tag, with subject line tests, opens, clicks and the sales each email brought.
+16. See what brings money: every WooCommerce order credited to the email, popup or form that brought it, with revenue per automation, popup and form.
+17. Home dashboard in light or dark, on desktop and phone – works with Gutenberg, Elementor, WooCommerce, GA4 and Zapier.
 
 == Changelog ==
 
-= 2026 =
+= 2.3.0 — December 18, 2026 =
 
-= 2.2.2 — December 9, 2026 =
+**Updating is automatic and safe**
+* Popup by Supsystic 1.10, 1.11, 1.12 and 1.13 and CES 2.0, 2.1 and 2.2 move to 2.3.0 by themselves: every popup with all its settings, your subscribers and registrations, statistics and A/B tests, and the keys of your newsletter services. Nothing to import or click: the move runs in the background, even if nobody opens the admin.
+* Your popups keep working as before: the same look, triggers, display rules and frequency. Visitors who already closed a popup or subscribed do not see it again. Shortcodes, #ppsShowPopUp links and ppsShowPopup() open the same popups, and confirmation links in emails sent before the update still work.
+* Your PRO licence moves over and activates by itself, and your PRO features keep working.
+* Your old data stays in place, nothing is duplicated, and an interrupted move carries on where it stopped. If a newsletter service is down, the subscriber is still saved in CES.
+* Free or PRO, whichever updates first, your site keeps working, and CES PRO 2.3.0 brings an older free plugin up to date.
+* Includes every security fix of the 1.x and 2.x lines. We recommend updating every site.
 
-* General code improvements and security fixes.
+**New: AI Assistant**
+* Chat with the AI Assistant in wp-admin (the new AI Assistant tab and a button on every CES page): it creates and edits popups, forms, emails and automations, imports and cleans up contacts, and explains your reports with ideas for what to try next. It uses the AI key you add in WordPress 7.0+ (Settings › Connectors: Anthropic Claude, OpenAI GPT or Google Gemini).
+* Connect Claude, ChatGPT, Gemini and other apps that support MCP connectors to your site: CES has its own MCP server with OAuth sign-in. It is off until an administrator switches it on (Settings › AI & MCP or AI Assistant › Connectors), with a connection check and Disconnect for every app. Connected apps work within your own plan of that app.
+* Designs from a template or from scratch: offer, sign-up and announcement layouts, a close button in the tone of the popup, form fields that match the background, and a coupon block in emails.
+* Design check: contrast, text size, form fields in tone, the close button, the phone width and the unsubscribe link of emails are checked after every change the AI makes; what can be fixed is fixed, the rest goes back to the AI before it reports. Every change comes with a phone and desktop preview.
+* Model level for each AI provider: Economy (the default), Balanced or Best, or an exact model. The chat shows which model answered and how many tokens it used.
+* Small requests: the assistant sends only the tools a task needs and keeps long answers short in the chat history.
+* Chats: name them, delete them and come back to any of them.
+* Brand voice: your company, audience, tone and words, used in every text the AI writes.
+* Permissions: personal data of contacts masked by default, JavaScript only when you allow it and only as a draft, a yes before sending, deleting, bulk changes and going live, and which parts of CES and which administrators may use the AI.
+* Activity: every AI action with its result, filters, CSV export, token use and Undo. Clear the log in one click, or switch on the auto-cleanup (off by default; monthly when on). The AI can never clear its own log.
+* The AI uses what your edition has: PRO features without PRO answer that PRO is needed.
+
+**New: Languages**
+* CES in French, German, Spanish, Portuguese, Italian, Dutch, Polish, Japanese and Russian, Free and PRO: the whole admin and the texts CES shows on your site.
+* CES follows each user's WordPress language by itself, or one language you pick in Settings › Plugin language.
+
+**New: Popups**
+* Popup triggers: scroll to an element, hover, your own JavaScript event, exit intent on phones, and popups placed next to an element.
+* Audience rules: referrers, UTM parameters, new or returning visitors, browsers and operating systems, the WooCommerce cart and past orders, contacts with a tag or in a list.
+* Countries and "until the visitor acts" are now free for every popup.
+* Popup priority and a limit of popups per visit.
+* Smart tags in popups: first name, UTM, country, product, cart total and a live free-shipping line.
+* Clear trigger names in the popup editor.
+* Come-back tab title while the visitor is in another tab.
+* Content locker: the rest of a post opens when the form is sent (PRO).
+* Quizzes with points, branching and results that tag the contact (PRO).
+* Classic Popup popups move into CES automatically; their newsletter keys become accounts in Settings › Classic Popup integrations.
+* Moved Classic Popup popups keep, in Free, everything that is Free in CES: exit intent, page bottom, inactivity, after a comment, inside the page, AdBlock and several-pages triggers, login and registration forms, captcha, and their registrations as contacts.
+* Top bars can push the site down instead of covering it: the page, a fixed or sticky header and the admin bar make room while the bar shows and come back when it closes ("Push the site header down" in Design › Position).
+
+**New: Forms**
+* "What to do with the contact" in After submit: add tags and put the contact in lists, see which automations that starts; with double opt-in it waits for the confirmation.
+* Conditional logic as plain rules, with fields named the way your visitors see them.
+* Moving your Contact Form by Supsystic forms and entries shows its progress and copes with thousands of entries.
+* Partly filled forms kept with a "Partial" badge and a follow-up tag (PRO).
+* Webhooks: forms send every entry to Zapier, Make or your own app (PRO).
+
+**New: CRM**
+* Manual contact lists: tick contacts or import a CSV into a list, then send it a newsletter or start an automation when someone is added.
+* Contacts without an email: a phone-only callback is saved, tagged and never emailed, and gets the email later.
+* Bounced contacts get their own state and are left out of newsletters and automations by themselves; one click marks them deliverable again.
+* Tags as chips with search and "create", and the WordPress user of a contact found by search.
+* Incoming email: "New" lists only what still needs an answer, "All" shows everything.
+
+**New: Email & Automations**
+* Automations as a flow of steps, "N contacts match now" with See who, waits for a date in a contact field (every year too), and reminders that move when the date changes.
+* Every email step has a Contacts tab: who waits for it, got it, opened, clicked, unsubscribed or bounced, with search and quick actions. A click on any counter opens it.
+* Compact counters on every step and in the Automations and Newsletters lists.
+* Subject line tests with the opens of each subject.
+* Re-booking: the visitor confirms a new time by email, and the reminder moves.
+* An unsubscribe link in the emails your forms send.
+* Webhook steps in automations (PRO).
+
+**New: Reports**
+* Popup and form reports by visitor country.
+* Sales for every popup and every form.
+* Conversions show what CES brought, what an email possibly helped, or every order, with the revenue from CES next to your total.
+* Reports link straight to the contact, campaign, email step, popup or form, the order and the product.
+* Analytics events for Google Tag Manager, GA4 and the Meta Pixel.
+
+**New: WooCommerce**
+* WooCommerce orders on the Conversions report.
+* Purchase triggers: automations start when an order is placed or completed; first order, product, category, order total, refund and no-order-for-N-days starts (PRO).
+* Abandoned cart emails with the cart items, a restore link and an optional coupon (PRO).
+* Unique coupons for every signup, in the popup and in the emails (PRO).
+* Shop targeting: purchase history, cart categories and product pages on sale or out of stock (PRO).
+* Back-in-stock and price-drop alerts (PRO).
+
+**New: Design**
+* A fresh admin in light and dark, on every screen and on phones.
+* Home with your enquiries, results and next steps, and 12 Plays that build a whole goal from FREE templates.
+* Brand kit, My colours, My blocks and ready blocks, undo and redo, and a history of the last saves.
+* A popup or form started from scratch opens with a ready layout in your brand colours.
+* The email footer shows your company name and address from the Brand kit.
+* Check before you publish: contrast, close button, tap size and phone width, fixed in one click.
+* New FREE templates: Happy Holidays, 2027 Plans, E-Gift Card, Thank You for 2026 and New Year, Fresh Start emails, Callback with an optional email and more, and refreshed Plays emails.
+* Holiday and seasonal popups, forms and emails in the catalogue (PRO).
+
+**Improved**
+* Stats with a funnel, devices, top pages and a 7, 30 or 90-day chart; searchable submissions.
+* Email activity at a glance: names, device and browser in short, and the country under every IP, in Free too.
+* Email templates with previews and where each one is used.
+* The flow log shows "Waiting until…" and the reason for every skip.
+* Email sending: pick your mailbox or sending service from one list, and the settings fill in by themselves.
+* Background images from the Media Library or ready presets, with size, position and a colour over the image.
+* The editors always keep an element selected, and the options column stays put.
+* Roundness shows its value, and every slider fills up to its handle.
+* The Brand kit shows your whole logo, whatever its shape.
+* One translation domain for CES and CES PRO.
+* One page switcher in every list: "Showing 1–100 of 4,182", Prev / Next and a working "Show per page", compact on phones.
+* New automations, newsletters, steps, lists and blocks are named for you (rename them in place), no browser pop-up asking for a name.
+* A Classic Popup popup whose newsletter service fails still keeps the subscriber in CES contacts.
+
+**Fixed**
+* Subject variants go one per line, and a comma stays part of the subject.
+* Refunds are not counted in the Conversions totals, and completed orders stay in the revenue.
+* Popup stats keep UTM tags and show the right time on screen.
+* A new form or popup starts with empty statistics.
+* The email field of forms built by Plays is a real email field.
+* The form preview shows the desktop field widths.
+* The Home preview no longer covers the template strip.
+* New sites open on Home.
+* The contact history reads in plain words.
+* The contact page opens on new installs.
+* Phone masks work in popups, and a number that fits the mask is accepted.
+* Forms with a User Agreement checkbox send again.
+* The country database shows as included in CES PRO (PRO).
+* A countdown whose date has passed keeps its popup closed (PRO).
+* The countdown date shows in the editor and can be changed.
+* The Contact Form by Supsystic form editor opens next to CES again.
+* {{contact.*}} merge tags are filled in email subjects.
+* An email the mail server keeps refusing no longer holds up the rest of the queue.
+* An invalid address is skipped instead of retried again and again.
+* Edit icons stay visible when you point at them in the lists.
+* Opening a form in the admin no longer counts as a view.
+* The Announcement Top Bar template on phones: its line sits in the middle and the close button in the corner, and the bar never runs past the screen edges (new bars made from it).
+* Classic Popup texts saved with CES 2.2.1 on WordPress 7.2 get their links back when they move: the subscription confirmation link, https: of links, link targets (styles and extra classes WordPress removed then cannot come back).
+
+= 2.2.2 — December 2, 2026 =
+
+* Fixed: automations react to tags added in the contact editor, with Bulk add tags and by CSV import, exit conditions included.
+* Fixed: the unsubscribe link works in every email, also after the automation has finished.
+* Fixed: clicks on links with an #anchor are counted, and the anchor still opens.
+* Fixed: merge tags like {{contact.first_name}} work in button and image links.
+* Fixed: quotes in form answers are saved as typed.
+* Improved: the Google Maps templates show a map right away, no API key needed.
+* Improved: moving forms from Contact Form tells you which forms still have the standard look before your pages switch.
+* Updated: the CES PRO offer on the Overview, together with the Bundle of all PRO plugins.
 
 = 2.2.1 — November 25, 2026 =
 
@@ -394,13 +784,13 @@ Customer Engagement System connects to the services below only for the features 
 
 == Upgrade Notice ==
 
+= 2.3.0 =
+
+Your popups, settings, subscribers, stats and PRO licence move automatically from Popup by Supsystic 1.10–1.13 and CES 2.0–2.2 and keep working as before. Includes all security fixes, so we recommend updating every site. Plus a new admin, 12 Plays, a brand kit and revenue for every popup and form.
+
 = 2.2.2 =
 
-General code improvements and security fixes.
-
-= 2.2.1 =
-
-General code improvements and security fixes.
+Automation, unsubscribe and form fixes, and Google Maps templates without an API key.
 
 = 2.2.0 =
 

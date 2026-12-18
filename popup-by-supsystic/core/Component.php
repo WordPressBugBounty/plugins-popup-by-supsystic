@@ -229,6 +229,15 @@ class ComponentPpsgen
     echo '<select name="' . esc_attr($this->namePrefix) . esc_attr($name) . '" ' . ' class="' . esc_attr($class) . '" ' . esc_attr($attrs) . '>';
 
     foreach ($params['options'] as $value => $label) {
+      // CES 2.3.0: an array is a group of options (<optgroup label="key">)
+      if (is_array($label)) {
+        echo '<optgroup label="' . esc_attr((string) $value) . '">';
+        foreach ($label as $groupValue => $groupLabel) {
+          echo '<option value="' . esc_attr($groupValue) . '"' . esc_attr(selected($selected, $groupValue, false)) . '>' . esc_html($groupLabel) . '</option>';
+        }
+        echo '</optgroup>';
+        continue;
+      }
       $isSelected = selected($selected, $value, false);
       echo '<option value="' . esc_attr($value) . '"' . esc_attr($isSelected) . '>' . esc_html($label) . '</option>';
     }
@@ -251,6 +260,73 @@ class ComponentPpsgen
     echo '</select>';
   }
 
+  /**
+   * Searchable multi-select of pages, posts, products (any public post type), terms of public taxonomies and special
+   * pages. Values: 'post:<ID>', 'term:<taxonomy>:<term_id>', 'special:<key>' (PopupTargetingPpsgen). Only the chosen
+   * items are printed (as chips with their titles); the rest comes from the admin AJAX search (popup › searchTargets).
+   *
+   * @param string $name   field name without "[]", e.g. '[show_targets]' (the name prefix is added)
+   * @param array  $params selected: chosen targets; scope: 'all' or 'products' (products only); placeholder; id
+   */
+  public function targetPicker($name, $params = [])
+  {
+    $params = wp_parse_args($params, ['selected' => [], 'scope' => 'all', 'placeholder' => '', 'id' => '', 'label' => '']);
+    $this->loadTargetPicker();
+    $scope = in_array($params['scope'], ['products', 'shop'], true) ? $params['scope'] : 'all';
+    $selected = $scope === 'shop' ? PopupTargetingPpsgen::sanitizeShopTargets($params['selected']) : PopupTargetingPpsgen::sanitizeTargets($params['selected'], $scope === 'products');
+    $labels = PopupTargetingPpsgen::describeTargets($selected);
+    $fieldName = $this->namePrefix . $name . '[]';
+    $id = $params['id'] !== '' ? (string) $params['id'] : 'ppsgenTargetPicker' . $this->nameToClassId($name) . wp_rand(10, 99999);
+    $placeholder = $params['placeholder'] !== '' ? (string) $params['placeholder'] : ($scope === 'products' ? __('Search products…', 'popup-by-supsystic') : ($scope === 'shop' ? __('Search products, categories…', 'popup-by-supsystic') : __('Search pages, posts, products, categories, tags…', 'popup-by-supsystic')));
+    $label = $params['label'] !== '' ? (string) $params['label'] : $placeholder;
+    echo '<div class="ppsgenTargetPicker" id="' . esc_attr($id) . '" data-name="' . esc_attr($fieldName) . '" data-scope="' . esc_attr($scope) . '">';
+    // Always sent, so the saved settings keep the key (= this format) even with nothing chosen
+    echo '<input type="hidden" name="' . esc_attr($fieldName) . '" value="" />';
+    echo '<ul class="ppsgenTargetPickerChips">';
+    foreach ($selected as $target) {
+      $chipLabel = $labels[$target]['label'] ?? $target;
+      echo '<li class="ppsgenTargetPickerChip" data-value="' . esc_attr($target) . '">';
+      echo '<span class="ppsgenTargetPickerChipType">' . esc_html($labels[$target]['type'] ?? '') . '</span>';
+      echo '<span class="ppsgenTargetPickerChipLabel">' . esc_html($chipLabel) . '</span>';
+      /* translators: %s: name of a page, post, product, category... chosen in the picker */
+      echo '<button type="button" class="ppsgenTargetPickerChipRemove" aria-label="' . esc_attr(sprintf(__('Remove %s', 'popup-by-supsystic'), $chipLabel)) . '">&times;</button>';
+      echo '<input type="hidden" name="' . esc_attr($fieldName) . '" value="' . esc_attr($target) . '" />';
+      echo '</li>';
+    }
+    echo '</ul>';
+    echo '<div class="ppsgenTargetPickerField">';
+    echo '<span class="dashicons dashicons-search" aria-hidden="true"></span>';
+    echo '<input type="text" class="ppsgenTargetPickerSearch" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="' . esc_attr($id . '-list') . '" aria-label="' . esc_attr($label) . '" placeholder="' . esc_attr($placeholder) . '" autocomplete="off" spellcheck="false" data-ppsgen-no-dirty="1" />';
+    echo '</div>';
+    echo '<div class="ppsgenTargetPickerDrop" id="' . esc_attr($id . '-list') . '" role="listbox" aria-multiselectable="true" aria-label="' . esc_attr($label) . '" hidden></div>';
+    echo '</div>';
+  }
+
+  /** Script and styles of targetPicker() (admin), once */
+  public function loadTargetPicker()
+  {
+    if (wp_script_is('ppsgen-backend-targetpicker', 'enqueued')) {
+      return;
+    }
+    $css = 'public/assets/css/ppsgen.backend.targetpicker.css';
+    $js = 'public/assets/js/ppsgen.backend.targetpicker.js';
+    wp_register_style('ppsgen-backend-targetpicker', PPSGEN_PLUGIN_URL . $css, [], PPSGEN_VERSION . '.' . (int) @filemtime(PPSGEN_PLUGIN_DIR . $css));
+    wp_enqueue_style('ppsgen-backend-targetpicker');
+    wp_register_script('ppsgen-backend-targetpicker', PPSGEN_PLUGIN_URL . $js, ['jquery'], PPSGEN_VERSION . '.' . (int) @filemtime(PPSGEN_PLUGIN_DIR . $js), ['in_footer' => true]);
+    wp_enqueue_script('ppsgen-backend-targetpicker');
+    wp_localize_script('ppsgen-backend-targetpicker', 'ppsgenTargetPickerL10n', [
+      'url' => admin_url('admin-ajax.php'),
+      'nonce' => wp_create_nonce('ppsgenAjaxNonce'),
+      'i18n' => [
+        'searching' => __('Searching…', 'popup-by-supsystic'),
+        'nothing' => __('Nothing found', 'popup-by-supsystic'),
+        'error' => __('The list could not be loaded. Reload the page and try again.', 'popup-by-supsystic'),
+        /* translators: %s: name of a page, post, product, category... chosen in the picker */
+        'remove' => __('Remove %s', 'popup-by-supsystic'),
+      ],
+    ]);
+  }
+
   public function fontFamilySelect($name, $params = ['attrs' => '', 'class' => '', 'selected' => ''])
   {
     $attrs = isset($params['attrs']) ? $params['attrs'] : '';
@@ -262,14 +338,14 @@ class ComponentPpsgen
 
     echo '<span class="ppsgenFontFamilyPicker">';
     echo '<select name="' . esc_attr($selectName) . '" class="' . esc_attr($class) . '" ' . esc_attr($attrs) . '>';
-    echo '<optgroup label="' . esc_attr__('Default Fonts', 'ppsgen') . '">';
+    echo '<optgroup label="' . esc_attr__('Default Fonts', 'popup-by-supsystic') . '">';
     foreach ($systemFonts as $value => $label) {
       $style = $this->getSystemFontInlineCss((string) $value);
       $isSelected = selected($selected, (string) $value, false);
       echo '<option value="' . esc_attr($value) . '"' . esc_attr($isSelected) . ' style="' . esc_attr($style) . '">' . esc_html($label) . '</option>';
     }
     echo '</optgroup>';
-    echo '<optgroup label="' . esc_attr__('Google Fonts', 'ppsgen') . '">';
+    echo '<optgroup label="' . esc_attr__('Google Fonts', 'popup-by-supsystic') . '">';
     foreach ($googleFonts as $font) {
       $font = (string) $font;
       $value = 'google:' . $font;
@@ -278,7 +354,7 @@ class ComponentPpsgen
     }
     echo '</optgroup>';
     echo '</select>';
-    echo '<span class="ppsgenFontFamilyPreview" aria-hidden="true">' . esc_html__('Font Preview:', 'ppsgen') . ' <span class="ppsgenFontFamilyPreviewText">Aa</span></span>';
+    echo '<span class="ppsgenFontFamilyPreview" aria-hidden="true">' . esc_html__('Font Preview:', 'popup-by-supsystic') . ' <span class="ppsgenFontFamilyPreviewText">Aa</span></span>';
     echo '</span>';
   }
 
@@ -863,7 +939,11 @@ class ComponentPpsgen
 
     $css = '';
     foreach ($this->requestedGoogleFonts as $font) {
-      $css .= "@import url('https://fonts.googleapis.com/css?family=" . esc_attr(urlencode($font)) . "&display=swap');";
+      // the regular, medium, semi-bold, bold, extra-bold and black faces (and italics): without them the browser drew
+      // every bold title and button by thickening the regular face. Google sends only the faces a font has, and the
+      // browser downloads only the ones the page uses. A name that already lists its faces ("Name:400,700") is kept.
+      $family = strpos($font, ':') === false ? urlencode($font) . ':400,400i,500,600,700,700i,800,900' : urlencode($font);
+      $css .= "@import url('https://fonts.googleapis.com/css?family=" . esc_attr($family) . "&display=swap');";
     }
 
     if ($flush) {
@@ -946,69 +1026,152 @@ class ComponentPpsgen
     return $value === null || $value === 'null' ? '' : $value;
   }
 
-  public function getAdminPaginator(int $page, int $totalPages): string
+  /**
+   * CES 2.3.0: the one pager of every admin list (theme.css "list pager"): "Showing 1–100 of 4,182",
+   * ‹ Prev 1 … 4 [5] 6 … 42 Next ›, "Show per page". Only the look changed: each page is still a submit button of the
+   * list's own form (name="page" value="N", the current page disabled), the per-page field is the same select
+   * (name="per_page": 10 / 20 / 50 / 100 / 500; a new value applies at once, ppsgen.backend.lists.js).
+   * $a: page, total, per_page (rows on a page), pages (only when there is no total), page_name ('page'),
+   *     per_name (the per-page select's name; '' = no select), per_values.
+   */
+  public function getAdminPager(array $a): string
   {
-    if ($totalPages <= 1) {
+    $per = max(1, (int) ($a['per_page'] ?? 100));
+    $total = isset($a['total']) ? max(0, (int) $a['total']) : null;
+    $pages = $total !== null ? (int) ceil($total / $per) : max(0, (int) ($a['pages'] ?? 0));
+    $page = max(1, (int) ($a['page'] ?? 1));
+    $pageName = (string) ($a['page_name'] ?? 'page');
+    $perName = (string) ($a['per_name'] ?? '');
+    $hasInfo = $total !== null && $total > 0;
+    if (!$hasInfo && $pages <= 1 && $perName === '') {
       return '';
     }
+    $num = static function ($n): string {
+      return number_format_i18n((int) $n);
+    };
+    // pages next to the current one; the first and the last always; "…" never hides a single page
     $range = 2;
-    $start = max(2, $page - $range);
-    $end = min($totalPages - 1, $page + $range);
+    $lo = max(2, $page - $range);
+    $hi = min($pages - 1, $page + $range);
+    if ($lo === 3) {
+      $lo = 2;
+    }
+    if ($hi === $pages - 2) {
+      $hi = $pages - 1;
+    }
+    $btn = static function (int $n, string $cls, string $label, string $aria = '') use ($pageName, $page): string {
+      $on = $n === $page;
+      return '<button type="submit" class="cesPagerBtn ' . esc_attr($cls) . ($on && $cls === 'cesPagerNum' ? ' cesOn' : '') . '" name="' . esc_attr($pageName) . '" value="' . esc_attr((string) $n) . '"'
+        . ($aria !== '' ? ' aria-label="' . esc_attr($aria) . '"' : '')
+        . ($on && $cls === 'cesPagerNum' ? ' aria-current="page"' : '')
+        . ($on ? ' disabled="disabled"' : '') . '>' . $label . '</button>';
+    };
     ob_start();
     ?>
-<div class="tablenav ppsgen-pagination">
-  <button name="page" value="1" <?php disabled(1, $page); ?>>
-    <?php echo esc_html(1); ?>
-  </button>
-  <?php if ($start > 2): ?>
-  <span class="ppsgen-pagination-dots">&hellip;</span>
-  <?php endif; ?>
-  <?php for ($i = $start; $i <= $end; $i++): ?>
-  <button name="page" value="<?php ppsgen_esc_attr($i); ?>" <?php disabled($i, $page); ?>>
-    <?php echo esc_html($i); ?>
-  </button>
-  <?php endfor; ?>
-  <?php if ($end < $totalPages - 1): ?>
-  <span class="ppsgen-pagination-dots">&hellip;</span>
-  <?php endif; ?>
-  <button name="page" value="<?php ppsgen_esc_attr($totalPages); ?>" <?php disabled($totalPages, $page); ?>>
-    <?php echo esc_html($totalPages); ?>
-  </button>
-</div>
-<?php return ob_get_clean();
-  }
-
-  public function getAdminTableTotal(int $start, int $end, int $total): string
-  {
-    ob_start(); ?>
-<div class="tablenav top">
-  <div class="tablenav-pages">
-    <span class="displaying-num">
-      <?php printf(
-        // translators: %1$d = start entry number, %2$d = end entry number, %3$d = total entries
-        esc_html__('Showing %1$d to %2$d of %3$d entries', 'ppsgen'),
-        esc_html($start),
-        esc_html($end),
-        esc_html($total),
-      ); ?>
-    </span>
+<div class="cesPager">
+  <div class="cesPagerInfo">
+    <?php if ($hasInfo) {
+      $to = min($page * $per, $total);
+      $from = min(($page - 1) * $per + 1, $to); ?>
+    <span class="cesPagerLong"><?php
+      /* translators: 1: the first row shown, 2: the last row shown, 3: all rows (e.g. "Showing 1–100 of 4,182") */
+      echo esc_html(sprintf(__('Showing %1$s–%2$s of %3$s', 'popup-by-supsystic'), $num($from), $num($to), $num($total))); ?></span>
+    <span class="cesPagerShort"><?php
+      /* translators: short form on phones: 1: the first row shown, 2: the last row shown, 3: all rows (e.g. "1–100 of 4,182") */
+      echo esc_html(sprintf(__('%1$s–%2$s of %3$s', 'popup-by-supsystic'), $num($from), $num($to), $num($total))); ?></span>
+    <?php } ?>
+  </div>
+  <?php if ($pages > 1) { ?>
+  <nav class="cesPagerNav" aria-label="<?php esc_attr_e('Pages', 'popup-by-supsystic'); ?>">
+    <?php
+    $prev = min($page - 1, $pages);
+    // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- $btn escapes its parts
+    echo $page > 1
+      ? $btn($prev, 'cesPagerStep cesPagerPrev', '<span class="cesPagerArrow" aria-hidden="true">‹</span><span class="cesPagerWord">' . esc_html__('Prev', 'popup-by-supsystic') . '</span>', __('Previous page', 'popup-by-supsystic'))
+      : '<button type="submit" class="cesPagerBtn cesPagerStep cesPagerPrev" name="' . esc_attr($pageName) . '" value="1" aria-label="' . esc_attr__('Previous page', 'popup-by-supsystic') . '" disabled="disabled"><span class="cesPagerArrow" aria-hidden="true">‹</span><span class="cesPagerWord">' . esc_html__('Prev', 'popup-by-supsystic') . '</span></button>';
+    echo $btn(1, 'cesPagerNum', esc_html($num(1)));
+    if ($lo > 2) {
+      echo '<span class="cesPagerGap" aria-hidden="true">…</span>';
+    }
+    for ($i = $lo; $i <= $hi; $i++) {
+      echo $btn($i, 'cesPagerNum', esc_html($num($i)));
+    }
+    if ($hi < $pages - 1) {
+      echo '<span class="cesPagerGap" aria-hidden="true">…</span>';
+    }
+    echo $btn($pages, 'cesPagerNum', esc_html($num($pages)));
+    ?>
+    <span class="cesPagerOf"><?php echo esc_html(($page <= $pages ? $num($page) : '–') . ' / ' . $num($pages)); ?></span>
+    <?php
+    echo $page < $pages
+      ? $btn($page + 1, 'cesPagerStep cesPagerNext', '<span class="cesPagerWord">' . esc_html__('Next', 'popup-by-supsystic') . '</span><span class="cesPagerArrow" aria-hidden="true">›</span>', __('Next page', 'popup-by-supsystic'))
+      : '<button type="submit" class="cesPagerBtn cesPagerStep cesPagerNext" name="' . esc_attr($pageName) . '" value="' . esc_attr((string) $pages) . '" aria-label="' . esc_attr__('Next page', 'popup-by-supsystic') . '" disabled="disabled"><span class="cesPagerWord">' . esc_html__('Next', 'popup-by-supsystic') . '</span><span class="cesPagerArrow" aria-hidden="true">›</span></button>';
+    // phpcs:enable
+    ?>
+  </nav>
+  <?php } ?>
+  <div class="cesPagerEnd">
+    <?php if ($perName !== '') {
+      // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in adminPerPageSelect()
+      echo $this->adminPerPageSelect($perName, $per, $a['per_values'] ?? null);
+    } ?>
   </div>
 </div>
 <?php return ob_get_clean();
   }
 
-  public function getAdminTableLimitFilter($order_by, $order_dir, $per_page): string
+  /** "Show per page" of the list pager (the same field as before: name, values, the selected one) */
+  private function adminPerPageSelect(string $name, $perPage, $values = null): string
+  {
+    $values = is_array($values) && $values ? $values : [10, 20, 50, 100, 500];
+    $out = '<label class="cesPagerPer"><span class="cesPagerPerWord">' . esc_html__('Show per page:', 'popup-by-supsystic') . '</span>'
+      . '<select name="' . esc_attr($name) . '" class="cesPagerSel" aria-label="' . esc_attr__('Show per page:', 'popup-by-supsystic') . '">';
+    foreach ($values as $n) {
+      $out .= '<option value="' . esc_attr((string) $n) . '"' . selected((int) $n, (int) $perPage, false) . '>' . esc_html(number_format_i18n((int) $n)) . '</option>';
+    }
+    return $out . '</select></label>';
+  }
+
+  /** Page buttons only (lists that print the total and the per-page field elsewhere): the list pager */
+  public function getAdminPaginator(int $page, int $totalPages): string
+  {
+    return $this->getAdminPager(['page' => $page, 'pages' => $totalPages]);
+  }
+
+  /** "Showing … of …" alone (older templates; "tablenav" lets ppsgen.backend.tables.js keep one of two such lines) */
+  public function getAdminTableTotal(int $start, int $end, int $total): string
+  {
+    if ($total <= 0) {
+      return '';
+    }
+    ob_start(); ?>
+<div class="tablenav cesPager cesPagerSolo">
+  <div class="cesPagerInfo">
+    <span class="cesPagerLong"><?php
+      /* translators: 1: the first row shown, 2: the last row shown, 3: all rows (e.g. "Showing 1–100 of 4,182") */
+      echo esc_html(sprintf(__('Showing %1$s–%2$s of %3$s', 'popup-by-supsystic'), number_format_i18n(min($start, $end)), number_format_i18n($end), number_format_i18n($total))); ?></span>
+    <span class="cesPagerShort"><?php
+      /* translators: short form on phones: 1: the first row shown, 2: the last row shown, 3: all rows (e.g. "1–100 of 4,182") */
+      echo esc_html(sprintf(__('%1$s–%2$s of %3$s', 'popup-by-supsystic'), number_format_i18n(min($start, $end)), number_format_i18n($end), number_format_i18n($total))); ?></span>
+  </div>
+</div>
+<?php return ob_get_clean();
+  }
+
+  /**
+   * The list's sort fields and its Apply button, with "Show per page" ($withPerPage = false: the per-page select is in
+   * the list pager under the list instead, getAdminPager(['per_name' => 'per_page']))
+   */
+  public function getAdminTableLimitFilter($order_by, $order_dir, $per_page, bool $withPerPage = true): string
   {
     ob_start(); ?>
 <input type="hidden" name="order_by" id="order_by" value="<?php ppsgen_esc_attr($order_by); ?>">
 <input type="hidden" name="order_dir" id="order_dir" value="<?php ppsgen_esc_attr($order_dir); ?>">
-<label><?php esc_html_e('Show per page:', 'ppsgen'); ?></label>
-<select name="per_page" onchange="this.form.submit()">
-  <?php foreach ([10, 20, 50, 100, 500] as $n) { ?>
-  <option value="<?php ppsgen_esc_attr($n); ?>" <?php selected($n, $per_page); ?>><?php ppsgen_esc_attr($n); ?></option>
-  <?php } ?>
-</select>
-<button class="ppsgenTableListBtn ppsgenTableListSearch" type="submit"><span class="dashicons dashicons-search"></span> <?php esc_html_e('Apply Filters', 'ppsgen'); ?></button>
+<?php if ($withPerPage) {
+  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in adminPerPageSelect()
+  echo $this->adminPerPageSelect('per_page', $per_page);
+} ?>
+<button class="ppsgenTableListBtn ppsgenTableListSearch" type="submit"><span class="dashicons dashicons-search"></span> <?php esc_html_e('Apply Filters', 'popup-by-supsystic'); ?></button>
 <?php return ob_get_clean();
   }
 
@@ -1023,11 +1186,43 @@ class ComponentPpsgen
       //'admin_url' => admin_url('admin.php'),
       'prefix' => 'ppsgen',
       'cookiePath' => defined('COOKIEPATH') && COOKIEPATH ? COOKIEPATH : '/',
+      // CES 2.3.0 smart tags: the line of {{cart.left_for_free_shipping}} once free shipping is reached
+      'fsReached' => __("You've got free shipping!", 'popup-by-supsystic'),
+      // CES 2.3.0 unique coupon
+      'couponCopy' => __('Copy', 'popup-by-supsystic'),
+      'couponCopied' => __('Copied ✓', 'popup-by-supsystic'),
+      /* translators: %s: a date */
+      'couponUntil' => __('Valid until %s', 'popup-by-supsystic'),
       'cfvNotices' => [
-        'captchaRequired' => esc_html__('Captcha is required.', 'ppsgen'),
-        'required' => esc_html__('This field is required.', 'ppsgen'),
+        'captchaRequired' => esc_html__('Captcha is required.', 'popup-by-supsystic'),
+        'required' => esc_html__('This field is required.', 'popup-by-supsystic'),
       ],
       'cfvInputMaskDef' => $this->getInputMaskDef(),
+    ]);
+  }
+
+  /** Bot protection on the site (CES 2.3.0): one script for every provider, it loads the provider's own script once */
+  public function loadCaptcha(array $s)
+  {
+    if (wp_script_is('ppsgen-frontend-captcha', 'enqueued')) {
+      return;
+    }
+    $file = PPSGEN_PLUGIN_DIR . 'public/assets/js/ppsgen.frontend.captcha.js';
+    wp_enqueue_script('ppsgen-frontend-captcha', PPSGEN_PLUGIN_URL . 'public/assets/js/ppsgen.frontend.captcha.js', [], PPSGEN_VERSION . (is_file($file) ? '.' . filemtime($file) : ''), ['in_footer' => true]);
+    wp_localize_script('ppsgen-frontend-captcha', 'ppsgenCaptchaCfg', [
+      'type' => $s['type'],
+      'site' => $s['site'],
+      'action' => CesCaptchaPpsgen::V3_ACTION,
+      // asked with POST (a GET to admin-ajax is not routed to CES, and page caches leave POST alone)
+      'challenge' => $s['type'] === 'altcha' ? admin_url('admin-ajax.php') : '',
+      'msg' => [
+        'blocked' => __('The anti-spam check could not load. Check your connection or allow it in your content blocker, then try again.', 'popup-by-supsystic'),
+        'failed' => __('The anti-spam check could not start. Please reload the page.', 'popup-by-supsystic'),
+        'confirm' => __('Please confirm that you are not a robot.', 'popup-by-supsystic'),
+        'working' => __('Checking that you are not a robot…', 'popup-by-supsystic'),
+        'altchaFail' => __('The anti-spam check could not run in this browser. Please try again.', 'popup-by-supsystic'),
+        'network' => __('The form could not be sent. Check your connection and try again.', 'popup-by-supsystic'),
+      ],
     ]);
   }
 
@@ -1058,44 +1253,51 @@ class ComponentPpsgen
     wp_enqueue_script('ppsgen-inputmask-core');
     wp_register_script('ppsgen-inputmask-jquery', PPSGEN_PLUGIN_URL . 'public/assets/libs/inputmask/jquery.inputmask.min.js', ['ppsgen-inputmask-core'], PPSGEN_VERSION, ['in_footer' => true]);
     wp_enqueue_script('ppsgen-inputmask-jquery');
-    if (is_admin()) {
-      // ppsgenAjax exists only on CES pages; a form rendered on another admin screen (the Elementor editor renders
-      // shortcodes there) has ppsgenFrontendAjax instead, so use whichever is present instead of a ReferenceError
-      wp_add_inline_script(
-        'ppsgen-frontend',
-        "jQuery(document).ready(function () {
-        var ppsgenMaskDef = (typeof ppsgenAjax !== 'undefined' && ppsgenAjax.cfvInputMaskDef) || (typeof ppsgenFrontendAjax !== 'undefined' && ppsgenFrontendAjax.cfvInputMaskDef);
-        if (ppsgenMaskDef) {
-          Inputmask.extendDefinitions(ppsgenMaskDef);
-        }
-        jQuery('input[data-mask]').each(function () {
-          const mask = jQuery(this).data('mask');
-          if (mask) {
-            new Inputmask({
-              mask: mask,
-              regex: true,
-            }).mask(this);
-          }
-        });
-      });",
-      );
-    } else {
-      wp_add_inline_script(
-        'ppsgen-frontend',
-        "jQuery(document).ready(function () {
-        Inputmask.extendDefinitions(ppsgenFrontendAjax.cfvInputMaskDef);
-        jQuery('input[data-mask]').each(function () {
-          const mask = jQuery(this).data('mask');
-          if (mask) {
-            new Inputmask({
-              mask: mask,
-              regex: true,
-            }).mask(this);
-          }
-        });
-      });",
-      );
+    // CES 2.3.0: the masks start right after the library (once), for every masked field on the page and for fields
+    // added later (forms inside popups, lazy or late content). It ran on 'ppsgen-frontend' before, which a popup page
+    // had already printed in the head, so phone fields in popups had no mask and the server refused the number.
+    // ppsgenAjax exists only on CES pages; a form rendered elsewhere (the Elementor editor) has ppsgenFrontendAjax.
+    static $maskInit = false;
+    if ($maskInit) {
+      return;
     }
+    $maskInit = true;
+    wp_add_inline_script(
+      'ppsgen-inputmask-jquery',
+      "(function () {
+        if (window.ppsgenMasksOn) return;
+        window.ppsgenMasksOn = true;
+        var defsOn = false;
+        function mask(root) {
+          if (!window.Inputmask || !root || !root.querySelectorAll) return;
+          if (!defsOn) {
+            var d = (typeof ppsgenAjax !== 'undefined' && ppsgenAjax.cfvInputMaskDef) || (typeof ppsgenFrontendAjax !== 'undefined' && ppsgenFrontendAjax.cfvInputMaskDef);
+            if (d) Inputmask.extendDefinitions(d);
+            defsOn = true;
+          }
+          root.querySelectorAll('input[data-mask]').forEach(function (el) {
+            var m = el.getAttribute('data-mask');
+            if (m && !el.inputmask) new Inputmask({ mask: m, regex: true }).mask(el);
+          });
+        }
+        window.ppsgenInitMasks = mask;
+        function start() {
+          mask(document);
+          if (!window.MutationObserver) return;
+          new MutationObserver(function (records) {
+            records.forEach(function (r) {
+              r.addedNodes.forEach(function (n) {
+                if (n.nodeType !== 1) return;
+                if (n.matches && n.matches('input[data-mask]')) mask(n.parentNode || document);
+                else if (n.querySelector && n.querySelector('input[data-mask]')) mask(n);
+              });
+            });
+          }).observe(document.body || document.documentElement, { childList: true, subtree: true });
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+        else start();
+      })();"
+    );
   }
 
   public function loadAnimate()
@@ -1138,75 +1340,75 @@ class ComponentPpsgen
   {
     if ($onlyPx) {
       return [
-        'px' => esc_attr__('px', 'ppsgen'),
+        'px' => esc_attr__('px', 'popup-by-supsystic'),
       ];
     }
     return [
-      'px' => esc_attr__('px', 'ppsgen'),
-      'em' => esc_attr__('em', 'ppsgen'),
+      'px' => esc_attr__('px', 'popup-by-supsystic'),
+      'em' => esc_attr__('em', 'popup-by-supsystic'),
     ];
   }
 
   public function getTableUnits()
   {
     return $units = [
-      'px' => esc_attr__('px', 'ppsgen'),
-      'percent' => esc_attr__('%', 'ppsgen'),
+      'px' => esc_attr__('px', 'popup-by-supsystic'),
+      'percent' => esc_attr__('%', 'popup-by-supsystic'),
     ];
   }
 
   public function backdropFilterUnits()
   {
     return $units = [
-      'blur' => esc_attr__('blur', 'ppsgen'),
-      'brightness' => esc_attr__('brightness', 'ppsgen'),
-      'contrast' => esc_attr__('contrast', 'ppsgen'),
-      'grayscale' => esc_attr__('grayscale', 'ppsgen'),
-      'invert' => esc_attr__('invert', 'ppsgen'),
-      'opacity' => esc_attr__('opacity', 'ppsgen'),
-      'sepia' => esc_attr__('sepia', 'ppsgen'),
-      'saturate' => esc_attr__('saturate', 'ppsgen'),
+      'blur' => esc_attr__('blur', 'popup-by-supsystic'),
+      'brightness' => esc_attr__('brightness', 'popup-by-supsystic'),
+      'contrast' => esc_attr__('contrast', 'popup-by-supsystic'),
+      'grayscale' => esc_attr__('grayscale', 'popup-by-supsystic'),
+      'invert' => esc_attr__('invert', 'popup-by-supsystic'),
+      'opacity' => esc_attr__('opacity', 'popup-by-supsystic'),
+      'sepia' => esc_attr__('sepia', 'popup-by-supsystic'),
+      'saturate' => esc_attr__('saturate', 'popup-by-supsystic'),
     ];
   }
 
   public function getUnits()
   {
     return $units = [
-      'px' => esc_attr__('px', 'ppsgen'),
-      'percent' => esc_attr__('%', 'ppsgen'),
-      'em' => esc_attr__('em', 'ppsgen'),
-      'rem' => esc_attr__('rem', 'ppsgen'),
-      'vw' => esc_attr__('vw', 'ppsgen'),
-      'vh' => esc_attr__('vh', 'ppsgen'),
-      'vmin' => esc_attr__('vmin', 'ppsgen'),
-      'vmax' => esc_attr__('vmax', 'ppsgen'),
-      'pt' => esc_attr__('pt', 'ppsgen'),
-      'pc' => esc_attr__('pc', 'ppsgen'),
-      'cm' => esc_attr__('cm', 'ppsgen'),
-      'mm' => esc_attr__('mm', 'ppsgen'),
-      'in' => esc_attr__('in', 'ppsgen'),
+      'px' => esc_attr__('px', 'popup-by-supsystic'),
+      'percent' => esc_attr__('%', 'popup-by-supsystic'),
+      'em' => esc_attr__('em', 'popup-by-supsystic'),
+      'rem' => esc_attr__('rem', 'popup-by-supsystic'),
+      'vw' => esc_attr__('vw', 'popup-by-supsystic'),
+      'vh' => esc_attr__('vh', 'popup-by-supsystic'),
+      'vmin' => esc_attr__('vmin', 'popup-by-supsystic'),
+      'vmax' => esc_attr__('vmax', 'popup-by-supsystic'),
+      'pt' => esc_attr__('pt', 'popup-by-supsystic'),
+      'pc' => esc_attr__('pc', 'popup-by-supsystic'),
+      'cm' => esc_attr__('cm', 'popup-by-supsystic'),
+      'mm' => esc_attr__('mm', 'popup-by-supsystic'),
+      'in' => esc_attr__('in', 'popup-by-supsystic'),
     ];
   }
 
   public function getTextAlign()
   {
     return $units = [
-      '' => esc_attr__('Align', 'ppsgen'),
-      'left' => esc_attr__('left', 'ppsgen'),
-      'right' => esc_attr__('right', 'ppsgen'),
-      'center' => esc_attr__('center', 'ppsgen'),
-      'justify' => esc_attr__('justify', 'ppsgen'),
+      '' => esc_attr__('Align', 'popup-by-supsystic'),
+      'left' => esc_attr__('left', 'popup-by-supsystic'),
+      'right' => esc_attr__('right', 'popup-by-supsystic'),
+      'center' => esc_attr__('center', 'popup-by-supsystic'),
+      'justify' => esc_attr__('justify', 'popup-by-supsystic'),
     ];
   }
 
   public function getFontStyles()
   {
     return $units = [
-      '' => esc_attr__('Font Style', 'ppsgen'),
-      'normal' => esc_attr__('normal', 'ppsgen'),
-      'italic' => esc_attr__('italic', 'ppsgen'),
-      'inherit' => esc_attr__('inherit', 'ppsgen'),
-      'initial' => esc_attr__('initial', 'ppsgen'),
+      '' => esc_attr__('Font Style', 'popup-by-supsystic'),
+      'normal' => esc_attr__('normal', 'popup-by-supsystic'),
+      'italic' => esc_attr__('italic', 'popup-by-supsystic'),
+      'inherit' => esc_attr__('inherit', 'popup-by-supsystic'),
+      'initial' => esc_attr__('initial', 'popup-by-supsystic'),
     ];
   }
 
@@ -1214,29 +1416,29 @@ class ComponentPpsgen
   {
     return $units = [
       '' => '',
-      'square' => esc_attr__('square', 'ppsgen'),
-      'rounded' => esc_attr__('rounded', 'ppsgen'),
-      'circle' => esc_attr__('circle', 'ppsgen'),
+      'square' => esc_attr__('square', 'popup-by-supsystic'),
+      'rounded' => esc_attr__('rounded', 'popup-by-supsystic'),
+      'circle' => esc_attr__('circle', 'popup-by-supsystic'),
     ];
   }
 
   public function getFontWeight()
   {
     return $units = [
-      '' => esc_attr__('Font Weight', 'ppsgen'),
-      'normal' => esc_attr__('normal', 'ppsgen'),
-      'bold' => esc_attr__('bold', 'ppsgen'),
-      'lighter' => esc_attr__('lighter', 'ppsgen'),
-      'bolder' => esc_attr__('bolder', 'ppsgen'),
-      '100' => esc_attr__('100', 'ppsgen'),
-      '200' => esc_attr__('200', 'ppsgen'),
-      '300' => esc_attr__('300', 'ppsgen'),
-      '400' => esc_attr__('400', 'ppsgen'),
-      '500' => esc_attr__('500', 'ppsgen'),
-      '600' => esc_attr__('600', 'ppsgen'),
-      '700' => esc_attr__('700', 'ppsgen'),
-      '800' => esc_attr__('800', 'ppsgen'),
-      '900' => esc_attr__('900', 'ppsgen'),
+      '' => esc_attr__('Font Weight', 'popup-by-supsystic'),
+      'normal' => esc_attr__('normal', 'popup-by-supsystic'),
+      'bold' => esc_attr__('bold', 'popup-by-supsystic'),
+      'lighter' => esc_attr__('lighter', 'popup-by-supsystic'),
+      'bolder' => esc_attr__('bolder', 'popup-by-supsystic'),
+      '100' => esc_attr__('100', 'popup-by-supsystic'),
+      '200' => esc_attr__('200', 'popup-by-supsystic'),
+      '300' => esc_attr__('300', 'popup-by-supsystic'),
+      '400' => esc_attr__('400', 'popup-by-supsystic'),
+      '500' => esc_attr__('500', 'popup-by-supsystic'),
+      '600' => esc_attr__('600', 'popup-by-supsystic'),
+      '700' => esc_attr__('700', 'popup-by-supsystic'),
+      '800' => esc_attr__('800', 'popup-by-supsystic'),
+      '900' => esc_attr__('900', 'popup-by-supsystic'),
     ];
   }
 
@@ -1261,137 +1463,137 @@ class ComponentPpsgen
   public function getLanguages()
   {
     return [
-      'af' => esc_html__('Afrikaans', 'ppsgen'),
-      'am' => esc_html__('Amharic', 'ppsgen'),
-      'an' => esc_html__('Aragonese', 'ppsgen'),
-      'ar' => esc_html__('Arabic', 'ppsgen'),
-      'ary' => esc_html__('Moroccan Arabic', 'ppsgen'),
-      'as' => esc_html__('Assamese', 'ppsgen'),
-      'az' => esc_html__('South Azerbaijani', 'ppsgen'),
-      'aze' => esc_html__('Azerbaijani', 'ppsgen'),
-      'be' => esc_html__('Belarusian', 'ppsgen'),
-      'bg' => esc_html__('Bulgarian', 'ppsgen'),
-      'bn' => esc_html__('Bengali', 'ppsgen'),
-      'bo' => esc_html__('Tibetan', 'ppsgen'),
-      'bs' => esc_html__('Bosnian', 'ppsgen'),
-      'ca' => esc_html__('Catalan', 'ppsgen'),
-      'ceb' => esc_html__('Cebuano', 'ppsgen'),
-      'cs' => esc_html__('Czech', 'ppsgen'),
-      'cy' => esc_html__('Welsh', 'ppsgen'),
-      'da' => esc_html__('Danish', 'ppsgen'),
-      'de' => esc_html__('German (Switzerland)', 'ppsgen'),
-      'de_DE' => esc_html__('German', 'ppsgen'),
-      'de_DE_formal' => esc_html__('German (Formal)', 'ppsgen'),
-      'de_CH_informal' => esc_html__('German (Switzerland, Informal)', 'ppsgen'),
-      'de_AT' => esc_html__('German (Austria)', 'ppsgen'),
-      'dsb' => esc_html__('Lower Sorbian', 'ppsgen'),
-      'dz' => esc_html__('Dzongkha', 'ppsgen'),
-      'el' => esc_html__('Greek', 'ppsgen'),
-      'en' => esc_html__('English (South Africa)', 'ppsgen'),
-      'eng' => esc_html__('English (UK)', 'ppsgen'),
-      'en_AU' => esc_html__('English (Australia)', 'ppsgen'),
-      'en_CA' => esc_html__('English (Canada)', 'ppsgen'),
-      'en_NZ' => esc_html__('English (New Zealand)', 'ppsgen'),
-      'eo' => esc_html__('Esperanto', 'ppsgen'),
-      'es' => esc_html__('Spanish (Costa Rica)', 'ppsgen'),
-      'spa' => esc_html__('Spanish (Peru)', 'ppsgen'),
-      'es_CL' => esc_html__('Spanish (Chile)', 'ppsgen'),
-      'es_AR' => esc_html__('Spanish (Argentina)', 'ppsgen'),
-      'es_CO' => esc_html__('Spanish (Colombia)', 'ppsgen'),
-      'es_ES' => esc_html__('Spanish', 'ppsgen'),
-      'es_VE' => esc_html__('Spanish (Venezuela)', 'ppsgen'),
-      'es_EC' => esc_html__('Spanish (Ecuador)', 'ppsgen'),
-      'es_DO' => esc_html__('Spanish (Dominican Republic)', 'ppsgen'),
-      'es_UY' => esc_html__('Spanish (Uruguay)', 'ppsgen'),
-      'es_PR' => esc_html__('Spanish (Puerto Rico)', 'ppsgen'),
-      'es_MX' => esc_html__('Spanish (Mexico)', 'ppsgen'),
-      'es_GT' => esc_html__('Spanish (Guatemala)', 'ppsgen'),
-      'et' => esc_html__('Estonian', 'ppsgen'),
-      'eu' => esc_html__('Basque', 'ppsgen'),
-      'fa' => esc_html__('Persian (Afghanistan)', 'ppsgen'),
-      'fas' => esc_html__('Persian', 'ppsgen'),
-      'fi' => esc_html__('Finnish', 'ppsgen'),
-      'fr' => esc_html__('French (Canada)', 'ppsgen'),
-      'fr_FR' => esc_html__('French', 'ppsgen'),
-      'fra' => esc_html__('French (Belgium)', 'ppsgen'),
-      'fur' => esc_html__('Friulian', 'ppsgen'),
-      'fy' => esc_html__('Frisian', 'ppsgen'),
-      'gd' => esc_html__('Scottish Gaelic', 'ppsgen'),
-      'gl' => esc_html__('Galician', 'ppsgen'),
-      'gu' => esc_html__('Gujarati', 'ppsgen'),
-      'haz' => esc_html__('Hazaragi', 'ppsgen'),
-      'he' => esc_html__('Hebrew', 'ppsgen'),
-      'hi' => esc_html__('Hindi', 'ppsgen'),
-      'hr' => esc_html__('Croatian', 'ppsgen'),
-      'hsb' => esc_html__('Upper Sorbian', 'ppsgen'),
-      'hu' => esc_html__('Hungarian', 'ppsgen'),
-      'hy' => esc_html__('Armenian', 'ppsgen'),
-      'id' => esc_html__('Indonesian', 'ppsgen'),
-      'is' => esc_html__('Icelandic', 'ppsgen'),
-      'it' => esc_html__('Italian', 'ppsgen'),
-      'ja' => esc_html__('Japanese', 'ppsgen'),
-      'jv' => esc_html__('Javanese', 'ppsgen'),
-      'ka' => esc_html__('Georgian', 'ppsgen'),
-      'kab' => esc_html__('Kabyle', 'ppsgen'),
-      'kk' => esc_html__('Kazakh', 'ppsgen'),
-      'km' => esc_html__('Khmer', 'ppsgen'),
-      'kn' => esc_html__('Kannada', 'ppsgen'),
-      'ko' => esc_html__('Korean', 'ppsgen'),
-      'ku' => esc_html__('Kurdish', 'ppsgen'),
-      'ky' => esc_html__('Kyrgyz', 'ppsgen'),
-      'lo' => esc_html__('Lao', 'ppsgen'),
-      'lt' => esc_html__('Lithuanian', 'ppsgen'),
-      'lv' => esc_html__('Latvian', 'ppsgen'),
-      'mk' => esc_html__('Macedonian', 'ppsgen'),
-      'ml' => esc_html__('Malayalam', 'ppsgen'),
-      'mn' => esc_html__('Mongolian', 'ppsgen'),
-      'mr' => esc_html__('Marathi', 'ppsgen'),
-      'ms' => esc_html__('Malay', 'ppsgen'),
-      'my' => esc_html__('Burmese', 'ppsgen'),
-      'nb' => esc_html__('Norwegian BokmГҐl', 'ppsgen'),
-      'ne' => esc_html__('Nepali', 'ppsgen'),
-      'nl' => esc_html__('Dutch (Belgium)', 'ppsgen'),
-      'nld' => esc_html__('Dutch', 'ppsgen'),
-      'nl_NL_formal' => esc_html__('Dutch (Formal)', 'ppsgen'),
-      'nn' => esc_html__('Norwegian Nynorsk', 'ppsgen'),
-      'oc' => esc_html__('Occitan', 'ppsgen'),
-      'pa' => esc_html__('Punjabi', 'ppsgen'),
-      'pl' => esc_html__('Polish', 'ppsgen'),
-      'ps' => esc_html__('Pashto', 'ppsgen'),
-      'pt' => esc_html__('Portuguese (Brazil)', 'ppsgen'),
-      'pt_PT' => esc_html__('Portuguese', 'ppsgen'),
-      'pt_PT_ao90' => esc_html__('Portuguese (AO90)', 'ppsgen'),
-      'pt_AO' => esc_html__('Portuguese (Angola)', 'ppsgen'),
-      'rhg' => esc_html__('Rohingya', 'ppsgen'),
-      'ro' => esc_html__('Romanian', 'ppsgen'),
-      'ru' => esc_html__('Russian', 'ppsgen'),
-      'sah' => esc_html__('Sakha', 'ppsgen'),
-      'sd' => esc_html__('Sindhi', 'ppsgen'),
-      'si' => esc_html__('Sinhala', 'ppsgen'),
-      'sk' => esc_html__('Slovak', 'ppsgen'),
-      'skr' => esc_html__('Saraiki', 'ppsgen'),
-      'sl' => esc_html__('Slovenian', 'ppsgen'),
-      'sq' => esc_html__('Albanian', 'ppsgen'),
-      'sr' => esc_html__('Serbian', 'ppsgen'),
-      'sv' => esc_html__('Swedish', 'ppsgen'),
-      'sw' => esc_html__('Swahili', 'ppsgen'),
-      'szl' => esc_html__('Silesian', 'ppsgen'),
-      'ta' => esc_html__('Tamil', 'ppsgen'),
-      'tam' => esc_html__('Tamil', 'ppsgen'),
-      'te' => esc_html__('Telugu', 'ppsgen'),
-      'th' => esc_html__('Thai', 'ppsgen'),
-      'tl' => esc_html__('Tagalog', 'ppsgen'),
-      'tr' => esc_html__('Turkish', 'ppsgen'),
-      'tt' => esc_html__('Tatar', 'ppsgen'),
-      'ty' => esc_html__('Tahitian', 'ppsgen'),
-      'ug' => esc_html__('Uyghur', 'ppsgen'),
-      'uk' => esc_html__('Ukrainian', 'ppsgen'),
-      'ur' => esc_html__('Urdu', 'ppsgen'),
-      'uz' => esc_html__('Uzbek', 'ppsgen'),
-      'vi' => esc_html__('Vietnamese', 'ppsgen'),
-      'zh' => esc_html__('Chinese (Simplified)', 'ppsgen'),
-      'zho' => esc_html__('Chinese (Traditional)', 'ppsgen'),
-      'zh_HK' => esc_html__('Chinese (Hong Kong)', 'ppsgen'),
+      'af' => esc_html__('Afrikaans', 'popup-by-supsystic'),
+      'am' => esc_html__('Amharic', 'popup-by-supsystic'),
+      'an' => esc_html__('Aragonese', 'popup-by-supsystic'),
+      'ar' => esc_html__('Arabic', 'popup-by-supsystic'),
+      'ary' => esc_html__('Moroccan Arabic', 'popup-by-supsystic'),
+      'as' => esc_html__('Assamese', 'popup-by-supsystic'),
+      'az' => esc_html__('South Azerbaijani', 'popup-by-supsystic'),
+      'aze' => esc_html__('Azerbaijani', 'popup-by-supsystic'),
+      'be' => esc_html__('Belarusian', 'popup-by-supsystic'),
+      'bg' => esc_html__('Bulgarian', 'popup-by-supsystic'),
+      'bn' => esc_html__('Bengali', 'popup-by-supsystic'),
+      'bo' => esc_html__('Tibetan', 'popup-by-supsystic'),
+      'bs' => esc_html__('Bosnian', 'popup-by-supsystic'),
+      'ca' => esc_html__('Catalan', 'popup-by-supsystic'),
+      'ceb' => esc_html__('Cebuano', 'popup-by-supsystic'),
+      'cs' => esc_html__('Czech', 'popup-by-supsystic'),
+      'cy' => esc_html__('Welsh', 'popup-by-supsystic'),
+      'da' => esc_html__('Danish', 'popup-by-supsystic'),
+      'de' => esc_html__('German (Switzerland)', 'popup-by-supsystic'),
+      'de_DE' => esc_html__('German', 'popup-by-supsystic'),
+      'de_DE_formal' => esc_html__('German (Formal)', 'popup-by-supsystic'),
+      'de_CH_informal' => esc_html__('German (Switzerland, Informal)', 'popup-by-supsystic'),
+      'de_AT' => esc_html__('German (Austria)', 'popup-by-supsystic'),
+      'dsb' => esc_html__('Lower Sorbian', 'popup-by-supsystic'),
+      'dz' => esc_html__('Dzongkha', 'popup-by-supsystic'),
+      'el' => esc_html__('Greek', 'popup-by-supsystic'),
+      'en' => esc_html__('English (South Africa)', 'popup-by-supsystic'),
+      'eng' => esc_html__('English (UK)', 'popup-by-supsystic'),
+      'en_AU' => esc_html__('English (Australia)', 'popup-by-supsystic'),
+      'en_CA' => esc_html__('English (Canada)', 'popup-by-supsystic'),
+      'en_NZ' => esc_html__('English (New Zealand)', 'popup-by-supsystic'),
+      'eo' => esc_html__('Esperanto', 'popup-by-supsystic'),
+      'es' => esc_html__('Spanish (Costa Rica)', 'popup-by-supsystic'),
+      'spa' => esc_html__('Spanish (Peru)', 'popup-by-supsystic'),
+      'es_CL' => esc_html__('Spanish (Chile)', 'popup-by-supsystic'),
+      'es_AR' => esc_html__('Spanish (Argentina)', 'popup-by-supsystic'),
+      'es_CO' => esc_html__('Spanish (Colombia)', 'popup-by-supsystic'),
+      'es_ES' => esc_html__('Spanish', 'popup-by-supsystic'),
+      'es_VE' => esc_html__('Spanish (Venezuela)', 'popup-by-supsystic'),
+      'es_EC' => esc_html__('Spanish (Ecuador)', 'popup-by-supsystic'),
+      'es_DO' => esc_html__('Spanish (Dominican Republic)', 'popup-by-supsystic'),
+      'es_UY' => esc_html__('Spanish (Uruguay)', 'popup-by-supsystic'),
+      'es_PR' => esc_html__('Spanish (Puerto Rico)', 'popup-by-supsystic'),
+      'es_MX' => esc_html__('Spanish (Mexico)', 'popup-by-supsystic'),
+      'es_GT' => esc_html__('Spanish (Guatemala)', 'popup-by-supsystic'),
+      'et' => esc_html__('Estonian', 'popup-by-supsystic'),
+      'eu' => esc_html__('Basque', 'popup-by-supsystic'),
+      'fa' => esc_html__('Persian (Afghanistan)', 'popup-by-supsystic'),
+      'fas' => esc_html__('Persian', 'popup-by-supsystic'),
+      'fi' => esc_html__('Finnish', 'popup-by-supsystic'),
+      'fr' => esc_html__('French (Canada)', 'popup-by-supsystic'),
+      'fr_FR' => esc_html__('French', 'popup-by-supsystic'),
+      'fra' => esc_html__('French (Belgium)', 'popup-by-supsystic'),
+      'fur' => esc_html__('Friulian', 'popup-by-supsystic'),
+      'fy' => esc_html__('Frisian', 'popup-by-supsystic'),
+      'gd' => esc_html__('Scottish Gaelic', 'popup-by-supsystic'),
+      'gl' => esc_html__('Galician', 'popup-by-supsystic'),
+      'gu' => esc_html__('Gujarati', 'popup-by-supsystic'),
+      'haz' => esc_html__('Hazaragi', 'popup-by-supsystic'),
+      'he' => esc_html__('Hebrew', 'popup-by-supsystic'),
+      'hi' => esc_html__('Hindi', 'popup-by-supsystic'),
+      'hr' => esc_html__('Croatian', 'popup-by-supsystic'),
+      'hsb' => esc_html__('Upper Sorbian', 'popup-by-supsystic'),
+      'hu' => esc_html__('Hungarian', 'popup-by-supsystic'),
+      'hy' => esc_html__('Armenian', 'popup-by-supsystic'),
+      'id' => esc_html__('Indonesian', 'popup-by-supsystic'),
+      'is' => esc_html__('Icelandic', 'popup-by-supsystic'),
+      'it' => esc_html__('Italian', 'popup-by-supsystic'),
+      'ja' => esc_html__('Japanese', 'popup-by-supsystic'),
+      'jv' => esc_html__('Javanese', 'popup-by-supsystic'),
+      'ka' => esc_html__('Georgian', 'popup-by-supsystic'),
+      'kab' => esc_html__('Kabyle', 'popup-by-supsystic'),
+      'kk' => esc_html__('Kazakh', 'popup-by-supsystic'),
+      'km' => esc_html__('Khmer', 'popup-by-supsystic'),
+      'kn' => esc_html__('Kannada', 'popup-by-supsystic'),
+      'ko' => esc_html__('Korean', 'popup-by-supsystic'),
+      'ku' => esc_html__('Kurdish', 'popup-by-supsystic'),
+      'ky' => esc_html__('Kyrgyz', 'popup-by-supsystic'),
+      'lo' => esc_html__('Lao', 'popup-by-supsystic'),
+      'lt' => esc_html__('Lithuanian', 'popup-by-supsystic'),
+      'lv' => esc_html__('Latvian', 'popup-by-supsystic'),
+      'mk' => esc_html__('Macedonian', 'popup-by-supsystic'),
+      'ml' => esc_html__('Malayalam', 'popup-by-supsystic'),
+      'mn' => esc_html__('Mongolian', 'popup-by-supsystic'),
+      'mr' => esc_html__('Marathi', 'popup-by-supsystic'),
+      'ms' => esc_html__('Malay', 'popup-by-supsystic'),
+      'my' => esc_html__('Burmese', 'popup-by-supsystic'),
+      'nb' => esc_html__('Norwegian BokmГҐl', 'popup-by-supsystic'),
+      'ne' => esc_html__('Nepali', 'popup-by-supsystic'),
+      'nl' => esc_html__('Dutch (Belgium)', 'popup-by-supsystic'),
+      'nld' => esc_html__('Dutch', 'popup-by-supsystic'),
+      'nl_NL_formal' => esc_html__('Dutch (Formal)', 'popup-by-supsystic'),
+      'nn' => esc_html__('Norwegian Nynorsk', 'popup-by-supsystic'),
+      'oc' => esc_html__('Occitan', 'popup-by-supsystic'),
+      'pa' => esc_html__('Punjabi', 'popup-by-supsystic'),
+      'pl' => esc_html__('Polish', 'popup-by-supsystic'),
+      'ps' => esc_html__('Pashto', 'popup-by-supsystic'),
+      'pt' => esc_html__('Portuguese (Brazil)', 'popup-by-supsystic'),
+      'pt_PT' => esc_html__('Portuguese', 'popup-by-supsystic'),
+      'pt_PT_ao90' => esc_html__('Portuguese (AO90)', 'popup-by-supsystic'),
+      'pt_AO' => esc_html__('Portuguese (Angola)', 'popup-by-supsystic'),
+      'rhg' => esc_html__('Rohingya', 'popup-by-supsystic'),
+      'ro' => esc_html__('Romanian', 'popup-by-supsystic'),
+      'ru' => esc_html__('Russian', 'popup-by-supsystic'),
+      'sah' => esc_html__('Sakha', 'popup-by-supsystic'),
+      'sd' => esc_html__('Sindhi', 'popup-by-supsystic'),
+      'si' => esc_html__('Sinhala', 'popup-by-supsystic'),
+      'sk' => esc_html__('Slovak', 'popup-by-supsystic'),
+      'skr' => esc_html__('Saraiki', 'popup-by-supsystic'),
+      'sl' => esc_html__('Slovenian', 'popup-by-supsystic'),
+      'sq' => esc_html__('Albanian', 'popup-by-supsystic'),
+      'sr' => esc_html__('Serbian', 'popup-by-supsystic'),
+      'sv' => esc_html__('Swedish', 'popup-by-supsystic'),
+      'sw' => esc_html__('Swahili', 'popup-by-supsystic'),
+      'szl' => esc_html__('Silesian', 'popup-by-supsystic'),
+      'ta' => esc_html__('Tamil', 'popup-by-supsystic'),
+      'tam' => esc_html__('Tamil', 'popup-by-supsystic'),
+      'te' => esc_html__('Telugu', 'popup-by-supsystic'),
+      'th' => esc_html__('Thai', 'popup-by-supsystic'),
+      'tl' => esc_html__('Tagalog', 'popup-by-supsystic'),
+      'tr' => esc_html__('Turkish', 'popup-by-supsystic'),
+      'tt' => esc_html__('Tatar', 'popup-by-supsystic'),
+      'ty' => esc_html__('Tahitian', 'popup-by-supsystic'),
+      'ug' => esc_html__('Uyghur', 'popup-by-supsystic'),
+      'uk' => esc_html__('Ukrainian', 'popup-by-supsystic'),
+      'ur' => esc_html__('Urdu', 'popup-by-supsystic'),
+      'uz' => esc_html__('Uzbek', 'popup-by-supsystic'),
+      'vi' => esc_html__('Vietnamese', 'popup-by-supsystic'),
+      'zh' => esc_html__('Chinese (Simplified)', 'popup-by-supsystic'),
+      'zho' => esc_html__('Chinese (Traditional)', 'popup-by-supsystic'),
+      'zh_HK' => esc_html__('Chinese (Hong Kong)', 'popup-by-supsystic'),
     ];
   }
 
@@ -1405,246 +1607,246 @@ class ComponentPpsgen
       return $countries;
     }
     return [
-      'AF' => esc_html__('Afghanistan', 'ppsgen'),
-      'AL' => esc_html__('Albania', 'ppsgen'),
-      'DZ' => esc_html__('Algeria', 'ppsgen'),
-      'AS' => esc_html__('American Samoa', 'ppsgen'),
-      'AD' => esc_html__('Andorra', 'ppsgen'),
-      'AO' => esc_html__('Angola', 'ppsgen'),
-      'AI' => esc_html__('Anguilla', 'ppsgen'),
-      'AQ' => esc_html__('Antarctica', 'ppsgen'),
-      'AG' => esc_html__('Antigua and Barbuda', 'ppsgen'),
-      'AR' => esc_html__('Argentina', 'ppsgen'),
-      'AM' => esc_html__('Armenia', 'ppsgen'),
-      'AW' => esc_html__('Aruba', 'ppsgen'),
-      'AU' => esc_html__('Australia', 'ppsgen'),
-      'AT' => esc_html__('Austria', 'ppsgen'),
-      'AZ' => esc_html__('Azerbaijan', 'ppsgen'),
-      'BS' => esc_html__('Bahamas', 'ppsgen'),
-      'BH' => esc_html__('Bahrain', 'ppsgen'),
-      'BD' => esc_html__('Bangladesh', 'ppsgen'),
-      'BB' => esc_html__('Barbados', 'ppsgen'),
-      'BY' => esc_html__('Belarus', 'ppsgen'),
-      'BE' => esc_html__('Belgium', 'ppsgen'),
-      'BZ' => esc_html__('Belize', 'ppsgen'),
-      'BJ' => esc_html__('Benin', 'ppsgen'),
-      'BM' => esc_html__('Bermuda', 'ppsgen'),
-      'BT' => esc_html__('Bhutan', 'ppsgen'),
-      'BO' => esc_html__('Bolivia', 'ppsgen'),
-      'BA' => esc_html__('Bosnia and Herzegowina', 'ppsgen'),
-      'BW' => esc_html__('Botswana', 'ppsgen'),
-      'BV' => esc_html__('Bouvet Island', 'ppsgen'),
-      'BR' => esc_html__('Brazil', 'ppsgen'),
-      'IO' => esc_html__('British Indian Ocean Territory', 'ppsgen'),
-      'BN' => esc_html__('Brunei Darussalam', 'ppsgen'),
-      'BG' => esc_html__('Bulgaria', 'ppsgen'),
-      'BF' => esc_html__('Burkina Faso', 'ppsgen'),
-      'BI' => esc_html__('Burundi', 'ppsgen'),
-      'KH' => esc_html__('Cambodia', 'ppsgen'),
-      'CM' => esc_html__('Cameroon', 'ppsgen'),
-      'CA' => esc_html__('Canada', 'ppsgen'),
-      'CV' => esc_html__('Cape Verde', 'ppsgen'),
-      'KY' => esc_html__('Cayman Islands', 'ppsgen'),
-      'CF' => esc_html__('Central African Republic', 'ppsgen'),
-      'TD' => esc_html__('Chad', 'ppsgen'),
-      'CL' => esc_html__('Chile', 'ppsgen'),
-      'CN' => esc_html__('China', 'ppsgen'),
-      'CX' => esc_html__('Christmas Island', 'ppsgen'),
-      'CC' => esc_html__('Cocos (Keeling) Islands', 'ppsgen'),
-      'CO' => esc_html__('Colombia', 'ppsgen'),
-      'KM' => esc_html__('Comoros', 'ppsgen'),
-      'CG' => esc_html__('Congo', 'ppsgen'),
-      'CK' => esc_html__('Cook Islands', 'ppsgen'),
-      'CR' => esc_html__('Costa Rica', 'ppsgen'),
-      'CI' => esc_html__('Cote D\'Ivoire', 'ppsgen'),
-      'HR' => esc_html__('Croatia', 'ppsgen'),
-      'CU' => esc_html__('Cuba', 'ppsgen'),
-      'CY' => esc_html__('Cyprus', 'ppsgen'),
-      'CZ' => esc_html__('Czech Republic', 'ppsgen'),
-      'DK' => esc_html__('Denmark', 'ppsgen'),
-      'DJ' => esc_html__('Djibouti', 'ppsgen'),
-      'DM' => esc_html__('Dominica', 'ppsgen'),
-      'DO' => esc_html__('Dominican Republic', 'ppsgen'),
-      'TP' => esc_html__('East Timor', 'ppsgen'),
-      'EC' => esc_html__('Ecuador', 'ppsgen'),
-      'EG' => esc_html__('Egypt', 'ppsgen'),
-      'SV' => esc_html__('El Salvador', 'ppsgen'),
-      'GQ' => esc_html__('Equatorial Guinea', 'ppsgen'),
-      'ER' => esc_html__('Eritrea', 'ppsgen'),
-      'EE' => esc_html__('Estonia', 'ppsgen'),
-      'ET' => esc_html__('Ethiopia', 'ppsgen'),
-      'FK' => esc_html__('Falkland Islands (Malvinas)', 'ppsgen'),
-      'FO' => esc_html__('Faroe Islands', 'ppsgen'),
-      'FJ' => esc_html__('Fiji', 'ppsgen'),
-      'FI' => esc_html__('Finland', 'ppsgen'),
-      'FR' => esc_html__('France', 'ppsgen'),
-      'FX' => esc_html__('France, Metropolitan', 'ppsgen'),
-      'GF' => esc_html__('French Guiana', 'ppsgen'),
-      'PF' => esc_html__('French Polynesia', 'ppsgen'),
-      'TF' => esc_html__('French Southern Territories', 'ppsgen'),
-      'GA' => esc_html__('Gabon', 'ppsgen'),
-      'GM' => esc_html__('Gambia', 'ppsgen'),
-      'GE' => esc_html__('Georgia', 'ppsgen'),
-      'DE' => esc_html__('Germany', 'ppsgen'),
-      'GH' => esc_html__('Ghana', 'ppsgen'),
-      'GI' => esc_html__('Gibraltar', 'ppsgen'),
-      'GR' => esc_html__('Greece', 'ppsgen'),
-      'GL' => esc_html__('Greenland', 'ppsgen'),
-      'GD' => esc_html__('Grenada', 'ppsgen'),
-      'GP' => esc_html__('Guadeloupe', 'ppsgen'),
-      'GU' => esc_html__('Guam', 'ppsgen'),
-      'GT' => esc_html__('Guatemala', 'ppsgen'),
-      'GN' => esc_html__('Guinea', 'ppsgen'),
-      'GW' => esc_html__('Guinea-bissau', 'ppsgen'),
-      'GY' => esc_html__('Guyana', 'ppsgen'),
-      'HT' => esc_html__('Haiti', 'ppsgen'),
-      'HM' => esc_html__('Heard and Mc Donald Islands', 'ppsgen'),
-      'HN' => esc_html__('Honduras', 'ppsgen'),
-      'HK' => esc_html__('Hong Kong', 'ppsgen'),
-      'HU' => esc_html__('Hungary', 'ppsgen'),
-      'IS' => esc_html__('Iceland', 'ppsgen'),
-      'IN' => esc_html__('India', 'ppsgen'),
-      'ID' => esc_html__('Indonesia', 'ppsgen'),
-      'IR' => esc_html__('Iran (Islamic Republic of)', 'ppsgen'),
-      'IQ' => esc_html__('Iraq', 'ppsgen'),
-      'IE' => esc_html__('Ireland', 'ppsgen'),
-      'IL' => esc_html__('Israel', 'ppsgen'),
-      'IT' => esc_html__('Italy', 'ppsgen'),
-      'JM' => esc_html__('Jamaica', 'ppsgen'),
-      'JP' => esc_html__('Japan', 'ppsgen'),
-      'JO' => esc_html__('Jordan', 'ppsgen'),
-      'KZ' => esc_html__('Kazakhstan', 'ppsgen'),
-      'KE' => esc_html__('Kenya', 'ppsgen'),
-      'KI' => esc_html__('Kiribati', 'ppsgen'),
-      'KP' => esc_html__('Korea, Democratic People\'s Republic of', 'ppsgen'),
-      'KR' => esc_html__('Korea, Republic of', 'ppsgen'),
-      'KW' => esc_html__('Kuwait', 'ppsgen'),
-      'KG' => esc_html__('Kyrgyzstan', 'ppsgen'),
-      'LA' => esc_html__('Lao People\'s Democratic Republic', 'ppsgen'),
-      'LV' => esc_html__('Latvia', 'ppsgen'),
-      'LB' => esc_html__('Lebanon', 'ppsgen'),
-      'LS' => esc_html__('Lesotho', 'ppsgen'),
-      'LR' => esc_html__('Liberia', 'ppsgen'),
-      'LY' => esc_html__('Libyan Arab Jamahiriya', 'ppsgen'),
-      'LI' => esc_html__('Liechtenstein', 'ppsgen'),
-      'LT' => esc_html__('Lithuania', 'ppsgen'),
-      'LU' => esc_html__('Luxembourg', 'ppsgen'),
-      'MO' => esc_html__('Macau', 'ppsgen'),
-      'MK' => esc_html__('Macedonia, The Former Yugoslav Republic of', 'ppsgen'),
-      'MG' => esc_html__('Madagascar', 'ppsgen'),
-      'MW' => esc_html__('Malawi', 'ppsgen'),
-      'MY' => esc_html__('Malaysia', 'ppsgen'),
-      'MV' => esc_html__('Maldives', 'ppsgen'),
-      'ML' => esc_html__('Mali', 'ppsgen'),
-      'MT' => esc_html__('Malta', 'ppsgen'),
-      'MH' => esc_html__('Marshall Islands', 'ppsgen'),
-      'MQ' => esc_html__('Martinique', 'ppsgen'),
-      'MR' => esc_html__('Mauritania', 'ppsgen'),
-      'MU' => esc_html__('Mauritius', 'ppsgen'),
-      'YT' => esc_html__('Mayotte', 'ppsgen'),
-      'MX' => esc_html__('Mexico', 'ppsgen'),
-      'FM' => esc_html__('Micronesia, Federated States of', 'ppsgen'),
-      'MD' => esc_html__('Moldova, Republic of', 'ppsgen'),
-      'MC' => esc_html__('Monaco', 'ppsgen'),
-      'MN' => esc_html__('Mongolia', 'ppsgen'),
-      'ME' => esc_html__('Montenegro', 'ppsgen'),
-      'MS' => esc_html__('Montserrat', 'ppsgen'),
-      'MA' => esc_html__('Morocco', 'ppsgen'),
-      'MZ' => esc_html__('Mozambique', 'ppsgen'),
-      'MM' => esc_html__('Myanmar', 'ppsgen'),
-      'NA' => esc_html__('Namibia', 'ppsgen'),
-      'NR' => esc_html__('Nauru', 'ppsgen'),
-      'NP' => esc_html__('Nepal', 'ppsgen'),
-      'NL' => esc_html__('Netherlands', 'ppsgen'),
-      'AN' => esc_html__('Netherlands Antilles', 'ppsgen'),
-      'NC' => esc_html__('New Caledonia', 'ppsgen'),
-      'NZ' => esc_html__('New Zealand', 'ppsgen'),
-      'NI' => esc_html__('Nicaragua', 'ppsgen'),
-      'NE' => esc_html__('Niger', 'ppsgen'),
-      'NG' => esc_html__('Nigeria', 'ppsgen'),
-      'NU' => esc_html__('Niue', 'ppsgen'),
-      'NF' => esc_html__('Norfolk Island', 'ppsgen'),
-      'MP' => esc_html__('Northern Mariana Islands', 'ppsgen'),
-      'NO' => esc_html__('Norway', 'ppsgen'),
-      'OM' => esc_html__('Oman', 'ppsgen'),
-      'PK' => esc_html__('Pakistan', 'ppsgen'),
-      'PW' => esc_html__('Palau', 'ppsgen'),
-      'PA' => esc_html__('Panama', 'ppsgen'),
-      'PG' => esc_html__('Papua New Guinea', 'ppsgen'),
-      'PY' => esc_html__('Paraguay', 'ppsgen'),
-      'PE' => esc_html__('Peru', 'ppsgen'),
-      'PH' => esc_html__('Philippines', 'ppsgen'),
-      'PN' => esc_html__('Pitcairn', 'ppsgen'),
-      'PL' => esc_html__('Poland', 'ppsgen'),
-      'PT' => esc_html__('Portugal', 'ppsgen'),
-      'PR' => esc_html__('Puerto Rico', 'ppsgen'),
-      'QA' => esc_html__('Qatar', 'ppsgen'),
-      'RE' => esc_html__('Reunion', 'ppsgen'),
-      'RO' => esc_html__('Romania', 'ppsgen'),
-      'RU' => esc_html__('Russian Federation', 'ppsgen'),
-      'RW' => esc_html__('Rwanda', 'ppsgen'),
-      'KN' => esc_html__('Saint Kitts and Nevis', 'ppsgen'),
-      'LC' => esc_html__('Saint Lucia', 'ppsgen'),
-      'VC' => esc_html__('Saint Vincent and the Grenadines', 'ppsgen'),
-      'WS' => esc_html__('Samoa', 'ppsgen'),
-      'SM' => esc_html__('San Marino', 'ppsgen'),
-      'ST' => esc_html__('Sao Tome and Principe', 'ppsgen'),
-      'SA' => esc_html__('Saudi Arabia', 'ppsgen'),
-      'SN' => esc_html__('Senegal', 'ppsgen'),
-      'RS' => esc_html__('Serbia', 'ppsgen'),
-      'SC' => esc_html__('Seychelles', 'ppsgen'),
-      'SL' => esc_html__('Sierra Leone', 'ppsgen'),
-      'SG' => esc_html__('Singapore', 'ppsgen'),
-      'SK' => esc_html__('Slovakia (Slovak Republic)', 'ppsgen'),
-      'SI' => esc_html__('Slovenia', 'ppsgen'),
-      'SB' => esc_html__('Solomon Islands', 'ppsgen'),
-      'SO' => esc_html__('Somalia', 'ppsgen'),
-      'ZA' => esc_html__('South Africa', 'ppsgen'),
-      'GS' => esc_html__('South Georgia and the South Sandwich Islands', 'ppsgen'),
-      'ES' => esc_html__('Spain', 'ppsgen'),
-      'LK' => esc_html__('Sri Lanka', 'ppsgen'),
-      'SH' => esc_html__('St. Helena', 'ppsgen'),
-      'PM' => esc_html__('St. Pierre and Miquelon', 'ppsgen'),
-      'SD' => esc_html__('Sudan', 'ppsgen'),
-      'SR' => esc_html__('Suriname', 'ppsgen'),
-      'SJ' => esc_html__('Svalbard and Jan Mayen Islands', 'ppsgen'),
-      'SZ' => esc_html__('Swaziland', 'ppsgen'),
-      'SE' => esc_html__('Sweden', 'ppsgen'),
-      'CH' => esc_html__('Switzerland', 'ppsgen'),
-      'SY' => esc_html__('Syrian Arab Republic', 'ppsgen'),
-      'TW' => esc_html__('Taiwan', 'ppsgen'),
-      'TJ' => esc_html__('Tajikistan', 'ppsgen'),
-      'TZ' => esc_html__('Tanzania, United Republic of', 'ppsgen'),
-      'TH' => esc_html__('Thailand', 'ppsgen'),
-      'TG' => esc_html__('Togo', 'ppsgen'),
-      'TK' => esc_html__('Tokelau', 'ppsgen'),
-      'TO' => esc_html__('Tonga', 'ppsgen'),
-      'TT' => esc_html__('Trinidad and Tobago', 'ppsgen'),
-      'TN' => esc_html__('Tunisia', 'ppsgen'),
-      'TR' => esc_html__('Turkey', 'ppsgen'),
-      'TM' => esc_html__('Turkmenistan', 'ppsgen'),
-      'TC' => esc_html__('Turks and Caicos Islands', 'ppsgen'),
-      'TV' => esc_html__('Tuvalu', 'ppsgen'),
-      'UG' => esc_html__('Uganda', 'ppsgen'),
-      'UA' => esc_html__('Ukraine', 'ppsgen'),
-      'AE' => esc_html__('United Arab Emirates', 'ppsgen'),
-      'GB' => esc_html__('United Kingdom', 'ppsgen'),
-      'US' => esc_html__('United States', 'ppsgen'),
-      'UM' => esc_html__('United States Minor Outlying Islands', 'ppsgen'),
-      'UY' => esc_html__('Uruguay', 'ppsgen'),
-      'UZ' => esc_html__('Uzbekistan', 'ppsgen'),
-      'VU' => esc_html__('Vanuatu', 'ppsgen'),
-      'VA' => esc_html__('Vatican City State (Holy See)', 'ppsgen'),
-      'VE' => esc_html__('Venezuela', 'ppsgen'),
-      'VN' => esc_html__('Viet Nam', 'ppsgen'),
-      'VG' => esc_html__('Virgin Islands (British)', 'ppsgen'),
-      'VI' => esc_html__('Virgin Islands (U.S.)', 'ppsgen'),
-      'WF' => esc_html__('Wallis and Futuna Islands', 'ppsgen'),
-      'EH' => esc_html__('Western Sahara', 'ppsgen'),
-      'YE' => esc_html__('Yemen', 'ppsgen'),
-      'ZR' => esc_html__('Zaire', 'ppsgen'),
-      'ZM' => esc_html__('Zambia', 'ppsgen'),
-      'ZW' => esc_html__('Zimbabwe', 'ppsgen'),
+      'AF' => esc_html__('Afghanistan', 'popup-by-supsystic'),
+      'AL' => esc_html__('Albania', 'popup-by-supsystic'),
+      'DZ' => esc_html__('Algeria', 'popup-by-supsystic'),
+      'AS' => esc_html__('American Samoa', 'popup-by-supsystic'),
+      'AD' => esc_html__('Andorra', 'popup-by-supsystic'),
+      'AO' => esc_html__('Angola', 'popup-by-supsystic'),
+      'AI' => esc_html__('Anguilla', 'popup-by-supsystic'),
+      'AQ' => esc_html__('Antarctica', 'popup-by-supsystic'),
+      'AG' => esc_html__('Antigua and Barbuda', 'popup-by-supsystic'),
+      'AR' => esc_html__('Argentina', 'popup-by-supsystic'),
+      'AM' => esc_html__('Armenia', 'popup-by-supsystic'),
+      'AW' => esc_html__('Aruba', 'popup-by-supsystic'),
+      'AU' => esc_html__('Australia', 'popup-by-supsystic'),
+      'AT' => esc_html__('Austria', 'popup-by-supsystic'),
+      'AZ' => esc_html__('Azerbaijan', 'popup-by-supsystic'),
+      'BS' => esc_html__('Bahamas', 'popup-by-supsystic'),
+      'BH' => esc_html__('Bahrain', 'popup-by-supsystic'),
+      'BD' => esc_html__('Bangladesh', 'popup-by-supsystic'),
+      'BB' => esc_html__('Barbados', 'popup-by-supsystic'),
+      'BY' => esc_html__('Belarus', 'popup-by-supsystic'),
+      'BE' => esc_html__('Belgium', 'popup-by-supsystic'),
+      'BZ' => esc_html__('Belize', 'popup-by-supsystic'),
+      'BJ' => esc_html__('Benin', 'popup-by-supsystic'),
+      'BM' => esc_html__('Bermuda', 'popup-by-supsystic'),
+      'BT' => esc_html__('Bhutan', 'popup-by-supsystic'),
+      'BO' => esc_html__('Bolivia', 'popup-by-supsystic'),
+      'BA' => esc_html__('Bosnia and Herzegowina', 'popup-by-supsystic'),
+      'BW' => esc_html__('Botswana', 'popup-by-supsystic'),
+      'BV' => esc_html__('Bouvet Island', 'popup-by-supsystic'),
+      'BR' => esc_html__('Brazil', 'popup-by-supsystic'),
+      'IO' => esc_html__('British Indian Ocean Territory', 'popup-by-supsystic'),
+      'BN' => esc_html__('Brunei Darussalam', 'popup-by-supsystic'),
+      'BG' => esc_html__('Bulgaria', 'popup-by-supsystic'),
+      'BF' => esc_html__('Burkina Faso', 'popup-by-supsystic'),
+      'BI' => esc_html__('Burundi', 'popup-by-supsystic'),
+      'KH' => esc_html__('Cambodia', 'popup-by-supsystic'),
+      'CM' => esc_html__('Cameroon', 'popup-by-supsystic'),
+      'CA' => esc_html__('Canada', 'popup-by-supsystic'),
+      'CV' => esc_html__('Cape Verde', 'popup-by-supsystic'),
+      'KY' => esc_html__('Cayman Islands', 'popup-by-supsystic'),
+      'CF' => esc_html__('Central African Republic', 'popup-by-supsystic'),
+      'TD' => esc_html__('Chad', 'popup-by-supsystic'),
+      'CL' => esc_html__('Chile', 'popup-by-supsystic'),
+      'CN' => esc_html__('China', 'popup-by-supsystic'),
+      'CX' => esc_html__('Christmas Island', 'popup-by-supsystic'),
+      'CC' => esc_html__('Cocos (Keeling) Islands', 'popup-by-supsystic'),
+      'CO' => esc_html__('Colombia', 'popup-by-supsystic'),
+      'KM' => esc_html__('Comoros', 'popup-by-supsystic'),
+      'CG' => esc_html__('Congo', 'popup-by-supsystic'),
+      'CK' => esc_html__('Cook Islands', 'popup-by-supsystic'),
+      'CR' => esc_html__('Costa Rica', 'popup-by-supsystic'),
+      'CI' => esc_html__('Cote D\'Ivoire', 'popup-by-supsystic'),
+      'HR' => esc_html__('Croatia', 'popup-by-supsystic'),
+      'CU' => esc_html__('Cuba', 'popup-by-supsystic'),
+      'CY' => esc_html__('Cyprus', 'popup-by-supsystic'),
+      'CZ' => esc_html__('Czech Republic', 'popup-by-supsystic'),
+      'DK' => esc_html__('Denmark', 'popup-by-supsystic'),
+      'DJ' => esc_html__('Djibouti', 'popup-by-supsystic'),
+      'DM' => esc_html__('Dominica', 'popup-by-supsystic'),
+      'DO' => esc_html__('Dominican Republic', 'popup-by-supsystic'),
+      'TP' => esc_html__('East Timor', 'popup-by-supsystic'),
+      'EC' => esc_html__('Ecuador', 'popup-by-supsystic'),
+      'EG' => esc_html__('Egypt', 'popup-by-supsystic'),
+      'SV' => esc_html__('El Salvador', 'popup-by-supsystic'),
+      'GQ' => esc_html__('Equatorial Guinea', 'popup-by-supsystic'),
+      'ER' => esc_html__('Eritrea', 'popup-by-supsystic'),
+      'EE' => esc_html__('Estonia', 'popup-by-supsystic'),
+      'ET' => esc_html__('Ethiopia', 'popup-by-supsystic'),
+      'FK' => esc_html__('Falkland Islands (Malvinas)', 'popup-by-supsystic'),
+      'FO' => esc_html__('Faroe Islands', 'popup-by-supsystic'),
+      'FJ' => esc_html__('Fiji', 'popup-by-supsystic'),
+      'FI' => esc_html__('Finland', 'popup-by-supsystic'),
+      'FR' => esc_html__('France', 'popup-by-supsystic'),
+      'FX' => esc_html__('France, Metropolitan', 'popup-by-supsystic'),
+      'GF' => esc_html__('French Guiana', 'popup-by-supsystic'),
+      'PF' => esc_html__('French Polynesia', 'popup-by-supsystic'),
+      'TF' => esc_html__('French Southern Territories', 'popup-by-supsystic'),
+      'GA' => esc_html__('Gabon', 'popup-by-supsystic'),
+      'GM' => esc_html__('Gambia', 'popup-by-supsystic'),
+      'GE' => esc_html__('Georgia', 'popup-by-supsystic'),
+      'DE' => esc_html__('Germany', 'popup-by-supsystic'),
+      'GH' => esc_html__('Ghana', 'popup-by-supsystic'),
+      'GI' => esc_html__('Gibraltar', 'popup-by-supsystic'),
+      'GR' => esc_html__('Greece', 'popup-by-supsystic'),
+      'GL' => esc_html__('Greenland', 'popup-by-supsystic'),
+      'GD' => esc_html__('Grenada', 'popup-by-supsystic'),
+      'GP' => esc_html__('Guadeloupe', 'popup-by-supsystic'),
+      'GU' => esc_html__('Guam', 'popup-by-supsystic'),
+      'GT' => esc_html__('Guatemala', 'popup-by-supsystic'),
+      'GN' => esc_html__('Guinea', 'popup-by-supsystic'),
+      'GW' => esc_html__('Guinea-bissau', 'popup-by-supsystic'),
+      'GY' => esc_html__('Guyana', 'popup-by-supsystic'),
+      'HT' => esc_html__('Haiti', 'popup-by-supsystic'),
+      'HM' => esc_html__('Heard and Mc Donald Islands', 'popup-by-supsystic'),
+      'HN' => esc_html__('Honduras', 'popup-by-supsystic'),
+      'HK' => esc_html__('Hong Kong', 'popup-by-supsystic'),
+      'HU' => esc_html__('Hungary', 'popup-by-supsystic'),
+      'IS' => esc_html__('Iceland', 'popup-by-supsystic'),
+      'IN' => esc_html__('India', 'popup-by-supsystic'),
+      'ID' => esc_html__('Indonesia', 'popup-by-supsystic'),
+      'IR' => esc_html__('Iran (Islamic Republic of)', 'popup-by-supsystic'),
+      'IQ' => esc_html__('Iraq', 'popup-by-supsystic'),
+      'IE' => esc_html__('Ireland', 'popup-by-supsystic'),
+      'IL' => esc_html__('Israel', 'popup-by-supsystic'),
+      'IT' => esc_html__('Italy', 'popup-by-supsystic'),
+      'JM' => esc_html__('Jamaica', 'popup-by-supsystic'),
+      'JP' => esc_html__('Japan', 'popup-by-supsystic'),
+      'JO' => esc_html__('Jordan', 'popup-by-supsystic'),
+      'KZ' => esc_html__('Kazakhstan', 'popup-by-supsystic'),
+      'KE' => esc_html__('Kenya', 'popup-by-supsystic'),
+      'KI' => esc_html__('Kiribati', 'popup-by-supsystic'),
+      'KP' => esc_html__('Korea, Democratic People\'s Republic of', 'popup-by-supsystic'),
+      'KR' => esc_html__('Korea, Republic of', 'popup-by-supsystic'),
+      'KW' => esc_html__('Kuwait', 'popup-by-supsystic'),
+      'KG' => esc_html__('Kyrgyzstan', 'popup-by-supsystic'),
+      'LA' => esc_html__('Lao People\'s Democratic Republic', 'popup-by-supsystic'),
+      'LV' => esc_html__('Latvia', 'popup-by-supsystic'),
+      'LB' => esc_html__('Lebanon', 'popup-by-supsystic'),
+      'LS' => esc_html__('Lesotho', 'popup-by-supsystic'),
+      'LR' => esc_html__('Liberia', 'popup-by-supsystic'),
+      'LY' => esc_html__('Libyan Arab Jamahiriya', 'popup-by-supsystic'),
+      'LI' => esc_html__('Liechtenstein', 'popup-by-supsystic'),
+      'LT' => esc_html__('Lithuania', 'popup-by-supsystic'),
+      'LU' => esc_html__('Luxembourg', 'popup-by-supsystic'),
+      'MO' => esc_html__('Macau', 'popup-by-supsystic'),
+      'MK' => esc_html__('Macedonia, The Former Yugoslav Republic of', 'popup-by-supsystic'),
+      'MG' => esc_html__('Madagascar', 'popup-by-supsystic'),
+      'MW' => esc_html__('Malawi', 'popup-by-supsystic'),
+      'MY' => esc_html__('Malaysia', 'popup-by-supsystic'),
+      'MV' => esc_html__('Maldives', 'popup-by-supsystic'),
+      'ML' => esc_html__('Mali', 'popup-by-supsystic'),
+      'MT' => esc_html__('Malta', 'popup-by-supsystic'),
+      'MH' => esc_html__('Marshall Islands', 'popup-by-supsystic'),
+      'MQ' => esc_html__('Martinique', 'popup-by-supsystic'),
+      'MR' => esc_html__('Mauritania', 'popup-by-supsystic'),
+      'MU' => esc_html__('Mauritius', 'popup-by-supsystic'),
+      'YT' => esc_html__('Mayotte', 'popup-by-supsystic'),
+      'MX' => esc_html__('Mexico', 'popup-by-supsystic'),
+      'FM' => esc_html__('Micronesia, Federated States of', 'popup-by-supsystic'),
+      'MD' => esc_html__('Moldova, Republic of', 'popup-by-supsystic'),
+      'MC' => esc_html__('Monaco', 'popup-by-supsystic'),
+      'MN' => esc_html__('Mongolia', 'popup-by-supsystic'),
+      'ME' => esc_html__('Montenegro', 'popup-by-supsystic'),
+      'MS' => esc_html__('Montserrat', 'popup-by-supsystic'),
+      'MA' => esc_html__('Morocco', 'popup-by-supsystic'),
+      'MZ' => esc_html__('Mozambique', 'popup-by-supsystic'),
+      'MM' => esc_html__('Myanmar', 'popup-by-supsystic'),
+      'NA' => esc_html__('Namibia', 'popup-by-supsystic'),
+      'NR' => esc_html__('Nauru', 'popup-by-supsystic'),
+      'NP' => esc_html__('Nepal', 'popup-by-supsystic'),
+      'NL' => esc_html__('Netherlands', 'popup-by-supsystic'),
+      'AN' => esc_html__('Netherlands Antilles', 'popup-by-supsystic'),
+      'NC' => esc_html__('New Caledonia', 'popup-by-supsystic'),
+      'NZ' => esc_html__('New Zealand', 'popup-by-supsystic'),
+      'NI' => esc_html__('Nicaragua', 'popup-by-supsystic'),
+      'NE' => esc_html__('Niger', 'popup-by-supsystic'),
+      'NG' => esc_html__('Nigeria', 'popup-by-supsystic'),
+      'NU' => esc_html__('Niue', 'popup-by-supsystic'),
+      'NF' => esc_html__('Norfolk Island', 'popup-by-supsystic'),
+      'MP' => esc_html__('Northern Mariana Islands', 'popup-by-supsystic'),
+      'NO' => esc_html__('Norway', 'popup-by-supsystic'),
+      'OM' => esc_html__('Oman', 'popup-by-supsystic'),
+      'PK' => esc_html__('Pakistan', 'popup-by-supsystic'),
+      'PW' => esc_html__('Palau', 'popup-by-supsystic'),
+      'PA' => esc_html__('Panama', 'popup-by-supsystic'),
+      'PG' => esc_html__('Papua New Guinea', 'popup-by-supsystic'),
+      'PY' => esc_html__('Paraguay', 'popup-by-supsystic'),
+      'PE' => esc_html__('Peru', 'popup-by-supsystic'),
+      'PH' => esc_html__('Philippines', 'popup-by-supsystic'),
+      'PN' => esc_html__('Pitcairn', 'popup-by-supsystic'),
+      'PL' => esc_html__('Poland', 'popup-by-supsystic'),
+      'PT' => esc_html__('Portugal', 'popup-by-supsystic'),
+      'PR' => esc_html__('Puerto Rico', 'popup-by-supsystic'),
+      'QA' => esc_html__('Qatar', 'popup-by-supsystic'),
+      'RE' => esc_html__('Reunion', 'popup-by-supsystic'),
+      'RO' => esc_html__('Romania', 'popup-by-supsystic'),
+      'RU' => esc_html__('Russian Federation', 'popup-by-supsystic'),
+      'RW' => esc_html__('Rwanda', 'popup-by-supsystic'),
+      'KN' => esc_html__('Saint Kitts and Nevis', 'popup-by-supsystic'),
+      'LC' => esc_html__('Saint Lucia', 'popup-by-supsystic'),
+      'VC' => esc_html__('Saint Vincent and the Grenadines', 'popup-by-supsystic'),
+      'WS' => esc_html__('Samoa', 'popup-by-supsystic'),
+      'SM' => esc_html__('San Marino', 'popup-by-supsystic'),
+      'ST' => esc_html__('Sao Tome and Principe', 'popup-by-supsystic'),
+      'SA' => esc_html__('Saudi Arabia', 'popup-by-supsystic'),
+      'SN' => esc_html__('Senegal', 'popup-by-supsystic'),
+      'RS' => esc_html__('Serbia', 'popup-by-supsystic'),
+      'SC' => esc_html__('Seychelles', 'popup-by-supsystic'),
+      'SL' => esc_html__('Sierra Leone', 'popup-by-supsystic'),
+      'SG' => esc_html__('Singapore', 'popup-by-supsystic'),
+      'SK' => esc_html__('Slovakia (Slovak Republic)', 'popup-by-supsystic'),
+      'SI' => esc_html__('Slovenia', 'popup-by-supsystic'),
+      'SB' => esc_html__('Solomon Islands', 'popup-by-supsystic'),
+      'SO' => esc_html__('Somalia', 'popup-by-supsystic'),
+      'ZA' => esc_html__('South Africa', 'popup-by-supsystic'),
+      'GS' => esc_html__('South Georgia and the South Sandwich Islands', 'popup-by-supsystic'),
+      'ES' => esc_html__('Spain', 'popup-by-supsystic'),
+      'LK' => esc_html__('Sri Lanka', 'popup-by-supsystic'),
+      'SH' => esc_html__('St. Helena', 'popup-by-supsystic'),
+      'PM' => esc_html__('St. Pierre and Miquelon', 'popup-by-supsystic'),
+      'SD' => esc_html__('Sudan', 'popup-by-supsystic'),
+      'SR' => esc_html__('Suriname', 'popup-by-supsystic'),
+      'SJ' => esc_html__('Svalbard and Jan Mayen Islands', 'popup-by-supsystic'),
+      'SZ' => esc_html__('Swaziland', 'popup-by-supsystic'),
+      'SE' => esc_html__('Sweden', 'popup-by-supsystic'),
+      'CH' => esc_html__('Switzerland', 'popup-by-supsystic'),
+      'SY' => esc_html__('Syrian Arab Republic', 'popup-by-supsystic'),
+      'TW' => esc_html__('Taiwan', 'popup-by-supsystic'),
+      'TJ' => esc_html__('Tajikistan', 'popup-by-supsystic'),
+      'TZ' => esc_html__('Tanzania, United Republic of', 'popup-by-supsystic'),
+      'TH' => esc_html__('Thailand', 'popup-by-supsystic'),
+      'TG' => esc_html__('Togo', 'popup-by-supsystic'),
+      'TK' => esc_html__('Tokelau', 'popup-by-supsystic'),
+      'TO' => esc_html__('Tonga', 'popup-by-supsystic'),
+      'TT' => esc_html__('Trinidad and Tobago', 'popup-by-supsystic'),
+      'TN' => esc_html__('Tunisia', 'popup-by-supsystic'),
+      'TR' => esc_html__('Turkey', 'popup-by-supsystic'),
+      'TM' => esc_html__('Turkmenistan', 'popup-by-supsystic'),
+      'TC' => esc_html__('Turks and Caicos Islands', 'popup-by-supsystic'),
+      'TV' => esc_html__('Tuvalu', 'popup-by-supsystic'),
+      'UG' => esc_html__('Uganda', 'popup-by-supsystic'),
+      'UA' => esc_html__('Ukraine', 'popup-by-supsystic'),
+      'AE' => esc_html__('United Arab Emirates', 'popup-by-supsystic'),
+      'GB' => esc_html__('United Kingdom', 'popup-by-supsystic'),
+      'US' => esc_html__('United States', 'popup-by-supsystic'),
+      'UM' => esc_html__('United States Minor Outlying Islands', 'popup-by-supsystic'),
+      'UY' => esc_html__('Uruguay', 'popup-by-supsystic'),
+      'UZ' => esc_html__('Uzbekistan', 'popup-by-supsystic'),
+      'VU' => esc_html__('Vanuatu', 'popup-by-supsystic'),
+      'VA' => esc_html__('Vatican City State (Holy See)', 'popup-by-supsystic'),
+      'VE' => esc_html__('Venezuela', 'popup-by-supsystic'),
+      'VN' => esc_html__('Viet Nam', 'popup-by-supsystic'),
+      'VG' => esc_html__('Virgin Islands (British)', 'popup-by-supsystic'),
+      'VI' => esc_html__('Virgin Islands (U.S.)', 'popup-by-supsystic'),
+      'WF' => esc_html__('Wallis and Futuna Islands', 'popup-by-supsystic'),
+      'EH' => esc_html__('Western Sahara', 'popup-by-supsystic'),
+      'YE' => esc_html__('Yemen', 'popup-by-supsystic'),
+      'ZR' => esc_html__('Zaire', 'popup-by-supsystic'),
+      'ZM' => esc_html__('Zambia', 'popup-by-supsystic'),
+      'ZW' => esc_html__('Zimbabwe', 'popup-by-supsystic'),
     ];
   }
 
@@ -1707,18 +1909,18 @@ class ComponentPpsgen
   public function getChainFieldOperators()
   {
     return $res = [
-      'equals' => esc_attr__('Equals', 'ppsgen'),
-      'not_equals' => esc_attr__('Not Equals', 'ppsgen'),
-      'contains' => esc_attr__('Contains', 'ppsgen'),
-      'not_contains' => esc_attr__('Does Not Contain', 'ppsgen'),
-      'starts_with' => esc_attr__('Starts With', 'ppsgen'),
-      'ends_with' => esc_attr__('Ends With', 'ppsgen'),
-      'empty' => esc_attr__('Is Empty', 'ppsgen'),
-      'not_empty' => esc_attr__('Is Not Empty', 'ppsgen'),
-      'greater' => esc_attr__('Greater Than', 'ppsgen'),
-      'greater_equal' => esc_attr__('Greater or Equal', 'ppsgen'),
-      'less' => esc_attr__('Less Than', 'ppsgen'),
-      'less_equal' => esc_attr__('Less or Equal', 'ppsgen'),
+      'equals' => esc_attr__('Equals', 'popup-by-supsystic'),
+      'not_equals' => esc_attr__('Not Equals', 'popup-by-supsystic'),
+      'contains' => esc_attr__('Contains', 'popup-by-supsystic'),
+      'not_contains' => esc_attr__('Does Not Contain', 'popup-by-supsystic'),
+      'starts_with' => esc_attr__('Starts With', 'popup-by-supsystic'),
+      'ends_with' => esc_attr__('Ends With', 'popup-by-supsystic'),
+      'empty' => esc_attr__('Is Empty', 'popup-by-supsystic'),
+      'not_empty' => esc_attr__('Is Not Empty', 'popup-by-supsystic'),
+      'greater' => esc_attr__('Greater Than', 'popup-by-supsystic'),
+      'greater_equal' => esc_attr__('Greater or Equal', 'popup-by-supsystic'),
+      'less' => esc_attr__('Less Than', 'popup-by-supsystic'),
+      'less_equal' => esc_attr__('Less or Equal', 'popup-by-supsystic'),
     ];
   }
 

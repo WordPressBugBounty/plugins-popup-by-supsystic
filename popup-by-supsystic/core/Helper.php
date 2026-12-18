@@ -9,6 +9,7 @@ class HelperPpsgen
   public $allowed_html = null;
   protected $_frame;
   protected $ipGeoCache = [];
+  protected $countryNames = null;
   protected $lastMailProviderError = '';
 
   public function __construct(FramePpsgen $frame, string $token)
@@ -66,7 +67,7 @@ class HelperPpsgen
               'rows', 'rowspan', 'sandbox', 'scope', 'selected', 'shape', 'size', 'sizes', 'slot', 'span',
               'spellcheck', 'src', 'srclang', 'srcset', 'start', 'step', 'style', 'tabindex', 'target',
               'title', 'translate', 'type', 'usemap', 'value', 'width', 'wrap', 'resize',
-              'aria-controls', 'aria-describedby', 'aria-expanded', 'aria-label', 'aria-live', 'aria-sort',
+              'aria-controls', 'aria-current', 'aria-describedby', 'aria-expanded', 'aria-label', 'aria-live', 'aria-sort',
               'data-alpha', 'data-alpha-enabled', 'data-confirmation', 'data-currency_postfix',
               'data-dt-idx', 'data-from', 'data-grid_num', 'data-html-id', 'data-anim',
               'data-maxval', 'data-minval', 'data-next-state', 'data-option-array-index', 'data-settings-tab',
@@ -132,7 +133,14 @@ class HelperPpsgen
     $css = preg_replace('/\s*([{}|:;,])\s*/', '$1', $css);
     $css = preg_replace('/;}/', '}', $css);
     $css = trim($css);
-    return $css;
+    // last, after every change above: the text can never close the <style> it is printed in (valid CSS has no "</style")
+    return self::cssSafe($css);
+  }
+
+  /** "</style" in CSS printed inside <style>: escaped, so newlines or comments taken out before can never end the tag */
+  public static function cssSafe(string $css): string
+  {
+    return (string) preg_replace('#<(\s*)/(\s*)style#i', '<$1\\/$2style', $css);
   }
 
   public function moveCssImportsToTop(string $css): string
@@ -225,6 +233,9 @@ class HelperPpsgen
     $location = ['country' => ''];
     $geolite = $this->getFrame()->getModule('geolite');
     if (empty($geolite)) {
+      // CES PRO's own GeoLite2 database (CES 2.3.0), when there is no separate add-on
+      $location['country'] = (string) apply_filters('ppsgen_geo_country_name', '', $ip);
+      $location = $this->geoCountryFallback($ip, $location);
       $this->ipGeoCache[$ip] = $location;
       return $location;
     }
@@ -237,7 +248,37 @@ class HelperPpsgen
       $location = ['country' => ''];
     }
 
+    $location = $this->geoCountryFallback($ip, $location);
     $this->ipGeoCache[$ip] = $location;
+    return $location;
+  }
+
+  /**
+   * CES 2.3.0: no country from the GeoLite add-on or CES PRO's MaxMind name: the country code the popup rules use
+   * (MaxMind in PRO, the Sypex Geo database built into Free), named from the country list
+   */
+  private function geoCountryFallback(string $ip, array $location): array
+  {
+    if (($location['country'] ?? '') !== '' || !defined('PPSGEN_PLUGIN_DIR') || !is_readable(PPSGEN_PLUGIN_DIR . 'modules/popup/geo/geo.php')) {
+      return $location;
+    }
+    require_once PPSGEN_PLUGIN_DIR . 'modules/popup/geo/geo.php';
+    try {
+      $code = PopupGeoPpsgen::countryCode($ip);
+    } catch (\Throwable $e) {
+      $code = '';
+    }
+    if ($code === '') {
+      return $location;
+    }
+    if ($this->countryNames === null) {
+      $component = $this->getFrame()->core('component');
+      $this->countryNames = $component && method_exists($component, 'getCountries') ? (array) $component->getCountries() : [];
+    }
+    $name = (string) ($this->countryNames[$code] ?? $code);
+    // WooCommerce's list adds the code to a few names ("United States (US)")
+    $location['country'] = trim((string) preg_replace('/\s*\([A-Z]{2,3}\)$/', '', html_entity_decode(wp_strip_all_tags($name), ENT_QUOTES, 'UTF-8')));
+    $location['code'] = $code;
     return $location;
   }
 
@@ -298,6 +339,22 @@ class HelperPpsgen
   {
     $code = is_string($code) ? $code : '';
     return str_replace('{{ID}}', (string) ((int) $id), $code);
+  }
+
+  /**
+   * B239: custom CSS / JS that names its own popup or form by number (".ppsgenPopup-9", copied from the inspector or
+   * written by an AI) instead of {{ID}} moves to another id: the preview's (999) or a copy's. Only that object's own
+   * number in CES class names changes (ppsgenPopup-9, ppsgenPopupWrapper-9, ppsgenForm-9 …), other numbers stay.
+   */
+  public function rekeyCustomCodeIds($code, $fromId, $toId): string
+  {
+    $code = is_string($code) ? $code : '';
+    $fromId = (int) $fromId;
+    $toId = (int) $toId;
+    if ($code === '' || $fromId <= 0 || $toId <= 0 || $fromId === $toId) {
+      return $code;
+    }
+    return (string) preg_replace('/(?<![A-Za-z0-9_-])(ppsgen[A-Za-z_]*-)' . $fromId . '(?![0-9])/', '${1}' . $toId, $code);
   }
 
   public function prepareFrontendCustomCss($css, $id): string
@@ -395,7 +452,7 @@ class HelperPpsgen
       . "        var note = document.createElement('p');\n"
       . "        note.className = 'ppsgenPreviewSubmitNote';\n"
       . "        note.style.cssText = 'margin:8px 0 0;opacity:.6;font:12px/1.4 -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;text-align:center;';\n"
-      . "        note.textContent = " . wp_json_encode(__('Preview — nothing was sent.', 'ppsgen')) . ";\n"
+      . "        note.textContent = " . wp_json_encode(__('Preview — nothing was sent.', 'popup-by-supsystic')) . ";\n"
       . "        wrap.appendChild(note);\n"
       . "      }\n"
       . "    }\n"
@@ -559,10 +616,17 @@ class HelperPpsgen
     $imapPort = (int) ($mailSettings['imap_port'] ?? 0);
     $fromEmail = $fromEmail ?: (string) ($mailSettings['mail_from_email'] ?? '');
     $fromName = $fromName ?: (string) ($mailSettings['mail_from_name'] ?? '');
-    $fromEmail = $fromEmail ?: get_bloginfo('admin_email');
+    // B238: a site whose admin email is empty: the mailbox's own login when it is an address (instead of no sender)
+    $adminEmail = (string) get_bloginfo('admin_email');
+    $fromEmail = $fromEmail ?: (is_email($adminEmail) ? $adminEmail : (is_email($smtpUser) ? $smtpUser : $adminEmail));
     $fromName = $fromName ?: get_bloginfo('name');
     if (empty($headers)) {
       $headers = ['Content-Type: text/html; charset=UTF-8'];
+    }
+    // CES 2.3.0: the company line of the footer comes from Settings › Brand kit (or the site title / store address)
+    if (stripos(implode("\n", (array) $headers), 'text/html') !== false && is_string($message)) {
+      require_once PPSGEN_PLUGIN_DIR . 'modules/dashboard/brandkit.php';
+      $message = CesBrandKitPpsgen::fillEmailFooter($message);
     }
     // Free email branding on every HTML email (thank-you, owner alert, tests...), unless a template already added it
     if (function_exists('ppsgen_get_email_branding_html') && stripos(implode("

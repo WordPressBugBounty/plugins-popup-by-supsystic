@@ -18,12 +18,16 @@ class PpsgenClassicMoveBanner
 {
   const FOLDED_META = 'ppsgen_classic_move_banner_folded';
   const AJAX = 'ppsgen_classic_move_banner_fold';
+  /** User meta: "Hide" on the CES popup list (CES 2.3.0) */
+  const HIDDEN_META = 'ppsgen_classic_move_banner_hidden';
+  const AJAX_HIDE = 'ppsgen_classic_move_banner_hide';
 
   public static function init(): void
   {
     // Inside the content column of the Classic Popup pages, above the page (as the Contact Form banner)
     add_action('admin_init', [__CLASS__, 'hookClassic']);
     add_action('wp_ajax_' . self::AJAX, [__CLASS__, 'ajaxFold']);
+    add_action('wp_ajax_' . self::AJAX_HIDE, [__CLASS__, 'ajaxHide']);
   }
 
   public static function hookClassic(): void
@@ -65,7 +69,25 @@ class PpsgenClassicMoveBanner
   public static function isFolded(): bool
   {
     $userId = get_current_user_id();
-    return $userId ? (bool) get_user_meta($userId, self::FOLDED_META, true) : false;
+    if (!$userId) {
+      return false;
+    }
+    // CES 2.3.0: a one-line strip until the user opens it (the lists and editors start right under it); their own
+    // choice (open or folded) is kept as before
+    $meta = get_user_meta($userId, self::FOLDED_META, true);
+    return $meta === '' ? true : (bool) $meta;
+  }
+
+  /** AJAX of the "Hide" button (CES list): the banner is not shown to this user any more */
+  public static function ajaxHide(): void
+  {
+    check_ajax_referer(self::AJAX, 'nonce');
+    $userId = get_current_user_id();
+    if (!$userId || !current_user_can('manage_options')) {
+      wp_send_json_error();
+    }
+    update_user_meta($userId, self::HIDDEN_META, 1);
+    wp_send_json_success();
   }
 
   /** AJAX of the fold button: keeps the choice of the current user */
@@ -96,7 +118,7 @@ class PpsgenClassicMoveBanner
       'moved' => (int) $progress['moved'],
       'allMoved' => $allMoved,
       'url' => class_exists('ClassicImportSubmodulePpsgen') ? ClassicImportSubmodulePpsgen::getPageUrl(['from' => 'overview']) : '',
-      'label' => $allMoved ? __('Open your popups in CES', 'ppsgen') : __('Move my popups to CES', 'ppsgen'),
+      'label' => $allMoved ? __('Open your popups in CES', 'popup-by-supsystic') : __('Move my popups to CES', 'popup-by-supsystic'),
       'coupon' => $coupon,
       'classicPro' => self::hasClassicPro(),
       'cesPro' => function_exists('ppsgen_is_pro_license_active') && ppsgen_is_pro_license_active(),
@@ -119,16 +141,16 @@ class PpsgenClassicMoveBanner
     }
     $text = $classicPro
       /* translators: %d: discount in percent */
-      ? sprintf(__('Keep your PRO features in CES: Classic Popup PRO users save %d%% on CES PRO with the code', 'ppsgen'), (int) $coupon['discount'])
+      ? sprintf(__('Keep your PRO features in CES: Classic Popup PRO users save %d%% on CES PRO with the code', 'popup-by-supsystic'), (int) $coupon['discount'])
       /* translators: %d: discount in percent */
-      : sprintf(__('Classic Popup users save %d%% on CES PRO with the code', 'ppsgen'), (int) $coupon['discount']);
+      : sprintf(__('Classic Popup users save %d%% on CES PRO with the code', 'popup-by-supsystic'), (int) $coupon['discount']);
     $url = add_query_arg(['utm_source' => 'plugin', 'utm_medium' => $context, 'utm_campaign' => 'popup_to_ces30'], $coupon['url']);
     return '<div class="ppsgen-cmb-coupon is-' . esc_attr($context) . '">' .
       '<span class="ppsgen-cmb-coupon-badge">-' . (int) $coupon['discount'] . '%</span>' .
       '<span class="ppsgen-cmb-coupon-text">' . esc_html($text) . '</span>' .
-      '<button type="button" class="ppsgen-cmb-coupon-code" data-ppsgen-cmb-copy="' . esc_attr($coupon['code']) . '" data-copied="' . esc_attr__('Copied', 'ppsgen') . '" title="' . esc_attr__('Copy the code', 'ppsgen') . '">' .
+      '<button type="button" class="ppsgen-cmb-coupon-code" data-ppsgen-cmb-copy="' . esc_attr($coupon['code']) . '" data-copied="' . esc_attr__('Copied', 'popup-by-supsystic') . '" title="' . esc_attr__('Copy the code', 'popup-by-supsystic') . '">' .
       '<b>' . esc_html($coupon['code']) . '</b><span class="dashicons dashicons-admin-page" aria-hidden="true"></span><span class="ppsgen-cmb-coupon-copied" aria-live="polite"></span></button>' .
-      '<a class="ppsgen-cmb-coupon-buy" href="' . esc_url($url) . '" target="_blank" rel="noopener">' . esc_html__('Get CES PRO', 'ppsgen') . '<span class="dashicons dashicons-arrow-right-alt" aria-hidden="true"></span></a>' .
+      '<a class="ppsgen-cmb-coupon-buy" href="' . esc_url($url) . '" target="_blank" rel="noopener">' . esc_html__('Get CES PRO', 'popup-by-supsystic') . '<span class="dashicons dashicons-arrow-right-alt" aria-hidden="true"></span></a>' .
       '</div>';
   }
 
@@ -166,13 +188,24 @@ class PpsgenClassicMoveBanner
     if ($progress['total'] <= 0 || ($context === 'ces' && $allMoved)) {
       return '';
     }
+    // CES list (2.3.0): nothing left to do once every Classic popup is moved and runs in CES (the automatic move is done),
+    // or when the user hid it
+    if ($context === 'ces') {
+      $move = get_option('ppsgen_classic_migration');
+      if (is_array($move) && ($move['status'] ?? '') === 'done') {
+        return '';
+      }
+      if (get_user_meta(get_current_user_id(), self::HIDDEN_META, true)) {
+        return '';
+      }
+    }
     $classicPro = self::hasClassicPro();
     $url = ClassicImportSubmodulePpsgen::getPageUrl(['from' => $context === 'ces' ? 'popups' : 'classic']);
     $folded = self::isFolded();
     $coupon = self::couponHtml($model, $classicPro);
     ob_start();
     ?>
-    <section class="ppsgen-cmb is-<?php echo esc_attr($context); ?><?php echo $folded ? ' is-folded' : ''; ?>" data-ppsgen-cmb data-ajax-url="<?php echo esc_url(admin_url('admin-ajax.php')); ?>" data-nonce="<?php echo esc_attr(wp_create_nonce(self::AJAX)); ?>" aria-label="<?php esc_attr_e('Classic Popup is now part of CES', 'ppsgen'); ?>">
+    <section class="ppsgen-cmb is-<?php echo esc_attr($context); ?><?php echo $folded ? ' is-folded' : ''; ?>" data-ppsgen-cmb data-ajax-url="<?php echo esc_url(admin_url('admin-ajax.php')); ?>" data-nonce="<?php echo esc_attr(wp_create_nonce(self::AJAX)); ?>" aria-label="<?php esc_attr_e('Classic Popup is now part of CES', 'popup-by-supsystic'); ?>">
       <div class="ppsgen-cmb-art" aria-hidden="true">
         <span class="ppsgen-cmb-node is-popup"><span class="dashicons dashicons-welcome-widgets-menus"></span></span>
         <span class="ppsgen-cmb-node is-form"><span class="dashicons dashicons-feedback"></span></span>
@@ -181,13 +214,13 @@ class PpsgenClassicMoveBanner
         <span class="ppsgen-cmb-core">CES</span>
       </div>
       <div class="ppsgen-cmb-body">
-        <p class="ppsgen-cmb-eyebrow"><span class="dashicons dashicons-migrate" aria-hidden="true"></span><span><?php esc_html_e('Classic Popup is now part of CES', 'ppsgen'); ?></span></p>
-        <h3 class="ppsgen-cmb-title"><?php esc_html_e('Popups, forms, a CRM and email automation in one free plugin', 'ppsgen'); ?></h3>
+        <p class="ppsgen-cmb-eyebrow"><span class="dashicons dashicons-migrate" aria-hidden="true"></span><span><?php esc_html_e('Classic Popup is now part of CES', 'popup-by-supsystic'); ?></span></p>
+        <h3 class="ppsgen-cmb-title"><?php esc_html_e('Popups, forms, a CRM and email automation in one free plugin', 'popup-by-supsystic'); ?></h3>
         <p class="ppsgen-cmb-text">
           <?php if ($classicPro) { ?>
-            <?php esc_html_e('Your Classic PRO popups move into the Customer Engagement System even on CES Free, with every design and setting: what needs CES PRO there is kept and marked. Classic Popup PRO keeps working as it is until you switch each popup.', 'ppsgen'); ?>
+            <?php esc_html_e('Your Classic PRO popups move into the Customer Engagement System even on CES Free, with every design and setting: what needs CES PRO there is kept and marked. Classic Popup PRO keeps working as it is until you switch each popup.', 'popup-by-supsystic'); ?>
           <?php } else { ?>
-            <?php esc_html_e('Move your Classic popups to the Customer Engagement System for free, in one click: designs, display rules and subscribers. Your Classic popups keep working as they are until you switch each one.', 'ppsgen'); ?>
+            <?php esc_html_e('Move your Classic popups to the Customer Engagement System for free, in one click: designs, display rules and subscribers. Your Classic popups keep working as they are until you switch each one.', 'popup-by-supsystic'); ?>
           <?php } ?>
         </p>
         <?php if ($progress['moved'] > 0) { ?>
@@ -195,17 +228,20 @@ class PpsgenClassicMoveBanner
             <span class="ppsgen-cmb-bar"><span style="width: <?php echo (int) round(100 * $progress['moved'] / $progress['total']); ?>%"></span></span>
             <span><?php
             /* translators: 1: moved popups, 2: all popups */
-            echo esc_html(sprintf(__('%1$d of %2$d popups moved to CES', 'ppsgen'), $progress['moved'], $progress['total']));
+            echo esc_html(sprintf(__('%1$d of %2$d popups moved to CES', 'popup-by-supsystic'), $progress['moved'], $progress['total']));
             ?></span>
           </div>
         <?php } ?>
         <div class="ppsgen-cmb-actions">
-          <a class="ppsgen-cmb-cta" href="<?php echo esc_url($url); ?>"><?php echo $allMoved ? esc_html__('Open your popups in CES', 'ppsgen') : esc_html__('Move your popups to CES', 'ppsgen'); ?><span class="dashicons dashicons-arrow-right-alt" aria-hidden="true"></span></a>
-          <span class="ppsgen-cmb-note"><?php esc_html_e('Everything is done on the move page of CES: move, check, switch each popup or go back.', 'ppsgen'); ?></span>
+          <a class="ppsgen-cmb-cta" href="<?php echo esc_url($url); ?>"><?php echo $allMoved ? esc_html__('Open your popups in CES', 'popup-by-supsystic') : esc_html__('Move your popups to CES', 'popup-by-supsystic'); ?><span class="dashicons dashicons-arrow-right-alt" aria-hidden="true"></span></a>
+          <span class="ppsgen-cmb-note"><?php esc_html_e('Everything is done on the move page of CES: move, check, switch each popup or go back.', 'popup-by-supsystic'); ?></span>
         </div>
         <?php echo $coupon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts above ?>
       </div>
-      <button type="button" class="ppsgen-cmb-fold" data-ppsgen-cmb-fold aria-expanded="<?php echo $folded ? 'false' : 'true'; ?>" title="<?php echo $folded ? esc_attr__('Show more', 'ppsgen') : esc_attr__('Show less', 'ppsgen'); ?>" data-title-more="<?php esc_attr_e('Show more', 'ppsgen'); ?>" data-title-less="<?php esc_attr_e('Show less', 'ppsgen'); ?>">
+      <?php if ($context === 'ces') { ?>
+      <button type="button" class="ppsgen-cmb-hide" data-ppsgen-cmb-hide title="<?php esc_attr_e('Hide', 'popup-by-supsystic'); ?>" aria-label="<?php esc_attr_e('Hide', 'popup-by-supsystic'); ?>"><span class="dashicons dashicons-no-alt" aria-hidden="true"></span></button>
+      <?php } ?>
+      <button type="button" class="ppsgen-cmb-fold" data-ppsgen-cmb-fold aria-expanded="<?php echo $folded ? 'false' : 'true'; ?>" title="<?php echo $folded ? esc_attr__('Show more', 'popup-by-supsystic') : esc_attr__('Show less', 'popup-by-supsystic'); ?>" data-title-more="<?php esc_attr_e('Show more', 'popup-by-supsystic'); ?>" data-title-less="<?php esc_attr_e('Show less', 'popup-by-supsystic'); ?>">
         <span class="dashicons dashicons-arrow-up-alt2" aria-hidden="true"></span>
       </button>
     </section>
@@ -240,6 +276,7 @@ class PpsgenClassicMoveBanner
       .ppsgen-cmb a.ppsgen-cmb-cta{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 18px;border-radius:10px;background:#4ae8ea;box-shadow:0 12px 26px -12px rgba(74,232,234,.7);color:#fff;font-size:14px;font-weight:700;text-decoration:none;text-shadow:0 1px 2px rgba(19,32,46,.35);transition:background-color .15s}
       .ppsgen-cmb a.ppsgen-cmb-cta:hover,.ppsgen-cmb a.ppsgen-cmb-cta:focus{background:#2fd3d6;color:#fff}
       .ppsgen-cmb-note{color:#9fb0c3;font-size:12.5px}
+      .ppsgen-cmb .ppsgen-cmb-hide{position:absolute;top:12px;right:48px;display:grid;place-items:center;width:30px;height:30px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.1);color:#c9d5e2;cursor:pointer}.ppsgen-cmb .ppsgen-cmb-hide:hover{background:rgba(255,255,255,.2);color:#fff}.ppsgen-cmb.is-folded .ppsgen-cmb-hide{top:50%;margin-top:-15px}.ppsgen-cmb.is-ces,.ppsgen-cmb.is-ces.is-folded{padding-right:92px}
       .ppsgen-cmb .ppsgen-cmb-fold{position:absolute;top:12px;right:12px;display:grid;place-items:center;width:30px;height:30px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.1);color:#c9d5e2;font-size:16px;cursor:pointer}
       .ppsgen-cmb .ppsgen-cmb-fold:hover,.ppsgen-cmb .ppsgen-cmb-fold:focus-visible{background:rgba(255,255,255,.2);color:#fff}
       .ppsgen-cmb-coupon{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:14px;padding:9px 12px;border:1px dashed rgba(255,210,122,.55);border-radius:10px;background:rgba(255,190,43,.08);color:#f6e7c8;font-size:13px;line-height:1.4}
@@ -295,6 +332,15 @@ class PpsgenClassicMoveBanner
               document.body.removeChild(area);
               done();
             }
+            return;
+          }
+          var hide = event.target.closest('[data-ppsgen-cmb-hide]');
+          if (hide) {
+            banner.remove();
+            var hb = new FormData();
+            hb.append('action', '<?php echo esc_js(self::AJAX_HIDE); ?>');
+            hb.append('nonce', banner.getAttribute('data-nonce'));
+            fetch(banner.getAttribute('data-ajax-url'), { method: 'POST', credentials: 'same-origin', body: hb });
             return;
           }
           var fold = event.target.closest('[data-ppsgen-cmb-fold]');

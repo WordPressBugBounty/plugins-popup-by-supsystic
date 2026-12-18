@@ -14,25 +14,33 @@ $component->setNamePrefix($prefix);
   <h2 class="ppsgenModulePageTitle">
     <?php if ($objId) { ?>
     <span class="dashicons dashicons-testimonial"></span>
-    <?php esc_html_e('Popups', 'ppsgen'); ?> /
-    <span class="ppsgenModulePageTitleName"><?php echo esc_html(!empty($options['name']) ? $options['name'] : __('Untitled', 'ppsgen')); ?></span>
+    <?php esc_html_e('Popups', 'popup-by-supsystic'); ?> /
+    <span class="ppsgenModulePageTitleName"><?php echo esc_html(!empty($options['name']) ? $options['name'] : __('Untitled', 'popup-by-supsystic')); ?></span>
     <?php $partOfPlay = $this->getFrame()->getModule('dashboard') ? $this->getFrame()->getModule('dashboard')->getPlays()->getPlayByPart('popup', (int) $objId) : []; ?>
-    <?php if (!empty($partOfPlay)) { ?><a class="ppsgenPartOfChip" href="<?php echo esc_url(admin_url('admin.php?page=ppsgen&tab=' . (in_array($partOfPlay['status'] ?? '', ['live', 'paused'], true) ? 'play_summary' : 'play_review') . '&id=' . $partOfPlay['id'])); ?>"><?php echo esc_html(sprintf(__('Part of: %s', 'ppsgen'), $partOfPlay['name'])); ?></a><?php } ?>
-    <span class="ppsgenModulePageTitleShortcode">Shortcode: <code>[supsystic-ces-popup id="<?php echo esc_html($objId); ?>"]</code> (hideoverlay="1", embed="1", forceshow="1") - <?php esc_html_e(' as additional params', 'ppsgen'); ?></span>
+    <?php if (!empty($partOfPlay)) { ?><a class="ppsgenPartOfChip" href="<?php echo esc_url(admin_url('admin.php?page=ppsgen&tab=' . (in_array($partOfPlay['status'] ?? '', ['live', 'paused'], true) ? 'play_summary' : 'play_review') . '&id=' . $partOfPlay['id'])); ?>"><?php echo esc_html(sprintf(__('Part of: %s', 'popup-by-supsystic'), $partOfPlay['name'])); ?></a><?php } ?>
     <?php } else { ?>
-    <span class="dashicons dashicons-testimonial"></span> <?php esc_html_e('New popup', 'ppsgen'); ?>
+    <span class="dashicons dashicons-testimonial"></span> <?php esc_html_e('New popup', 'popup-by-supsystic'); ?>
     <?php } ?>
   </h2>
   <div class="ppsgenEditorHeaderActions">
     <?php if ($objId) { ?>
-    <label class="ppsgenEditorLive<?php echo !empty($component->value($options['active'] ?? null, '1')) ? ' ppsgenEditorLiveOn' : ''; ?>" data-live-target="data[popup][active]" title="<?php esc_attr_e('Switch on to show it on your site. Save to apply.', 'ppsgen'); ?>">
+    <label class="ppsgenEditorLive<?php echo !empty($component->value($options['active'] ?? null, '1')) ? ' ppsgenEditorLiveOn' : ''; ?>" data-live-target="data[popup][active]" title="<?php esc_attr_e('Switch on to show it on your site. Save to apply.', 'popup-by-supsystic'); ?>">
       <input type="checkbox" class="ppsgenEditorLiveInput"<?php echo !empty($component->value($options['active'] ?? null, '1')) ? ' checked' : ''; ?>>
       <span class="ppsgenEditorLiveTrack"></span>
-      <span class="ppsgenEditorLiveText" data-on="<?php esc_attr_e('Live', 'ppsgen'); ?>" data-off="<?php esc_attr_e('Off', 'ppsgen'); ?>"><?php echo !empty($component->value($options['active'] ?? null, '1')) ? esc_html__('Live', 'ppsgen') : esc_html__('Off', 'ppsgen'); ?></span>
+      <span class="ppsgenEditorLiveText" data-on="<?php esc_attr_e('Live', 'popup-by-supsystic'); ?>" data-off="<?php esc_attr_e('Off', 'popup-by-supsystic'); ?>"><?php echo !empty($component->value($options['active'] ?? null, '1')) ? esc_html__('Live', 'popup-by-supsystic') : esc_html__('Off', 'popup-by-supsystic'); ?></span>
     </label>
-    <?php } ?>
-    <button class="ppsgenSaveBtn ppsgenLoadPreview"><span class="dashicons dashicons-visibility"></span><?php esc_html_e('Full preview', 'ppsgen'); ?></button>
-    <button class="ppsgenSaveBtn ppsgenObjEditSaveBtn"><span class="dashicons dashicons-yes-alt"></span><?php esc_html_e('Save', 'ppsgen'); ?></button>
+    <?php
+      $scTag = 'supsystic-ces-popup';
+      $scId = (int) $objId;
+      $scParams = [
+        'embed="1"' => __('inside the page content, not over it', 'popup-by-supsystic'),
+        'forceshow="1"' => __('show right away, skip the When & where rules', 'popup-by-supsystic'),
+        'hideoverlay="1"' => __('no dark background', 'popup-by-supsystic'),
+      ];
+      include PPSGEN_PLUGIN_DIR . 'modules/dashboard/tpl/shortcode_button.php';
+    } ?>
+    <button class="ppsgenSaveBtn ppsgenLoadPreview"><span class="dashicons dashicons-visibility"></span><?php esc_html_e('Full preview', 'popup-by-supsystic'); ?></button>
+    <button class="ppsgenSaveBtn ppsgenObjEditSaveBtn"><span class="dashicons dashicons-yes-alt"></span><?php esc_html_e('Save', 'popup-by-supsystic'); ?></button>
   </div>
 </div>
 <form method="POST" id="ppsgenEditObjFormPopup">
@@ -51,7 +59,7 @@ $component->setNamePrefix($prefix);
           continue;
         } ?>
       <div class="ppsgenObjEditTabButton<?php echo $tabKey === $activeTab ? ' ppsgenObjEditTabButtonActive' : ''; ?>" data-tab="<?php echo esc_attr($tabKey); ?>">
-        <?php echo esc_html($tabData['title']); ?>
+        <?php echo esc_html($tabData['title']); ?><?php if (!empty($tabData['pro'])) { ?> <span class="cesProChip cesTabProChip">PRO</span><?php } ?>
       </div>
       <?php
       } ?>
@@ -79,7 +87,7 @@ $component->setNamePrefix($prefix);
 <div id="ppsgenPreviewPopup">
   <div class="ppsgen-popup-inner">
     <div class="ppsgen-popup-header">
-      <strong><span class="dashicons dashicons-visibility"></span> <?php esc_html_e('Preview', 'ppsgen'); ?></strong>
+      <strong><span class="dashicons dashicons-visibility"></span> <?php esc_html_e('Preview', 'popup-by-supsystic'); ?></strong>
       <button id="ppsgenPreviewClose">✕</button>
     </div>
     <iframe id="ppsgenPreviewFrame"></iframe>

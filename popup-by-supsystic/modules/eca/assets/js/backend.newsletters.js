@@ -94,7 +94,7 @@ jQuery(document).ready(function ($) {
   const $saved = $panel.find('.ppsgenNlSaved');
   const l10n = window.ppsgenNewsletterL10n || {};
   const show = (state, msg) => {
-    $saved.attr('data-state', state).text(msg || (state === 'busy' ? l10n.saving || 'Saving…' : state === 'ok' ? l10n.saved || 'Saved' : ''));
+    $saved.attr('data-state', state).text(msg || (state === 'busy' ? l10n.saving || ppsgenT('Saving…') : state === 'ok' ? l10n.saved || ppsgenT('Saved') : ''));
   };
   const post = (data) => $.post(ajaxurl, Object.assign({ mod: 'eca', plugin: 'ppsgen', chain_id: $panel.data('chain-id'), nonce_code: ppsgenAjax.nonce }, data));
   const saveExtras = () =>
@@ -116,10 +116,10 @@ jQuery(document).ready(function ($) {
     ($field.is('.ppsgenNewsletterClickTag') ? saveClickTag() : saveExtras())
       .done(function (response) {
         const ok = !!(response && response.success);
-        show(ok ? 'ok' : 'error', ok ? '' : (response && response.data && response.data.message) || l10n.error || 'Not saved');
+        show(ok ? 'ok' : 'error', ok ? '' : (response && response.data && response.data.message) || l10n.error || ppsgenT('Not saved'));
       })
       .fail(function () {
-        show('error', l10n.error || 'Not saved');
+        show('error', l10n.error || ppsgenT('Not saved'));
       });
   });
   // Enter in a text field saves it too
@@ -153,5 +153,23 @@ jQuery(document).ready(function ($) {
     } finally {
       window.confirm = original;
     }
+  }, 0);
+});
+
+// CES 2.3.0 automation editor: the first email opens straight away (the right side was empty until a step was picked)
+jQuery(document).ready(function ($) {
+  const $form = $('#ppsgenEditObjFormChain');
+  if (!$form.length || $form.hasClass('ppsgenNewsletterEditor') || !$form.find('.cesFlow').length) {
+    return;
+  }
+  window.setTimeout(function () {
+    const $first = $form.find('.ppsgenChainStepsContainer .ppsgenChainStep').first();
+    if (!$first.length || $form.find('.ppsgenChainStepActive').length) {
+      return;
+    }
+    const original = window.confirm;
+    window.confirm = () => true;
+    $first.trigger('click');
+    window.confirm = original;
   }, 0);
 });

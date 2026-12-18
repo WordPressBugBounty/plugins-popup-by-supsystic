@@ -371,32 +371,93 @@
       $btn.toggleClass('is-busy', on).prop('disabled', on);
     }
 
+    // B221: "Forms: 2 of 5 · submissions: 1,200 of 8,000"
+    function progressText(p) {
+      if (!p || !p.forms) {
+        return t.moving;
+      }
+      var n = function (v) {
+        return Number(v || 0).toLocaleString();
+      };
+      var s = fmt(t.progressForms || 'Moving… forms: %1$s of %2$s', n(p.forms.done), n(p.forms.total));
+      if (p.submissions && p.submissions.on && p.submissions.total) {
+        s += ' · ' + fmt(t.progressSubs || 'submissions: %1$s of %2$s', n(p.submissions.done), n(p.submissions.total));
+      }
+      return s;
+    }
+
+    // B221: the move in batches: each request works for a few seconds and says how far it is, the page asks again
+    // until it is done. A request that fails is tried again; then the page says so and offers to continue (what was
+    // moved stays, nothing is moved twice).
     function runImport(ids) {
-      busy($moveAll, true);
-      $moveSel.prop('disabled', true);
-      $status.removeClass('is-error is-ok').text(t.moving);
-      post('cfImportRun', {
+      var payload = {
         ids: ids,
         submissions: option('submissions'),
         contacts: option('submissions') === '1' ? option('contacts') : '0',
-      })
-        .done(function (resp) {
-          if (!resp || !resp.success) {
-            $status.addClass('is-error').text((resp && resp.data && resp.data.message) || t.error);
-            return;
-          }
-          scan = resp.data.scan;
-          $status.addClass('is-ok').text('');
-          renderAll();
-          renderResults(resp.data);
-        })
-        .fail(function () {
-          $status.addClass('is-error').text(t.error);
-        })
-        .always(function () {
-          busy($moveAll, false);
-          updateButtons();
-        });
+        batch: '1',
+      };
+      var tries = 0;
+      var last = null;
+      var start = function () {
+        busy($moveAll, true);
+        $moveSel.prop('disabled', true);
+        $status.removeClass('is-error is-ok').text(progressText(last));
+      };
+      var finish = function () {
+        busy($moveAll, false);
+        updateButtons();
+      };
+      var stop = function (msg, canContinue) {
+        $status.addClass('is-error').text(msg);
+        if (canContinue) {
+          $('<button type="button" class="button ppsgen-cfi-continue"></button>')
+            .text(t.continueMove || 'Continue')
+            .on('click', function () {
+              tries = 0;
+              start();
+              step();
+            })
+            .appendTo($status.append(' '));
+        }
+        finish();
+      };
+      var step = function () {
+        post('cfImportRun', payload)
+          .done(function (resp) {
+            if (!resp || !resp.success) {
+              var d = (resp && resp.data) || {};
+              if (d.restart) {
+                delete payload.token;
+              }
+              stop(d.message || t.error, !!d.restart);
+              return;
+            }
+            tries = 0;
+            var data = resp.data;
+            last = data.progress || last;
+            if (data.done === false) {
+              payload.token = data.token;
+              $status.text(progressText(data.progress));
+              step();
+              return;
+            }
+            scan = data.scan;
+            $status.addClass('is-ok').text('');
+            renderAll();
+            renderResults(data);
+            finish();
+          })
+          .fail(function () {
+            if (tries < 3) {
+              tries++;
+              setTimeout(step, 1500 * tries);
+              return;
+            }
+            stop(t.stopped || t.error, true);
+          });
+      };
+      start();
+      step();
     }
 
     $moveAll.on('click', function () {
@@ -463,8 +524,31 @@
         });
     }
 
+    // The CES forms the pending replacement puts on pages that still have the standard look (no template picked)
+    function unstyledTargets() {
+      var plan = (scan && scan.shortcodes) || { pending: [] };
+      var ids = {};
+      (plan.pending || []).forEach(function (p) {
+        (p.changes || []).forEach(function (c) {
+          var m = /id=(\d+)/.exec(c.to || '');
+          if (m) {
+            ids[m[1]] = true;
+          }
+        });
+      });
+      return ((scan && scan.forms) || [])
+        .filter(function (f) {
+          return f.cesId && ids[String(f.cesId)] && !f.styled;
+        })
+        .map(function (f) {
+          return f.name;
+        });
+    }
+
     $scReplace.on('click', function () {
-      shortcodeAction('cfImportReplaceShortcodes', $scReplace, t.scConfirm, t.scReplaced);
+      var unstyled = unstyledTargets();
+      var confirmText = unstyled.length && t.scStyleWarn ? fmt(t.scStyleWarn, unstyled.join(', ')) : t.scConfirm;
+      shortcodeAction('cfImportReplaceShortcodes', $scReplace, confirmText, t.scReplaced);
     });
     $scUndo.on('click', function () {
       shortcodeAction('cfImportUndoShortcodes', $scUndo, t.scUndoConfirm, t.scUndone);

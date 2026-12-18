@@ -11,8 +11,6 @@
     return;
   }
   var el = wp.element.createElement;
-  var __ = wp.i18n && wp.i18n.__ ? wp.i18n.__ : function (s) { return s; };
-  var sprintf = wp.i18n && wp.i18n.sprintf ? wp.i18n.sprintf : function (s, a) { return s.replace('%s', a); };
   var be = wp.blockEditor;
   var C = wp.components;
   var data = window.ppsgenBlocks || { forms: [], popups: [], previewUrl: '', nonce: '', icon: '', urls: {}, canManage: false };
@@ -35,7 +33,7 @@
   function options(list, emptyLabel) {
     var out = [{ value: '', label: emptyLabel }];
     list.forEach(function (o) {
-      out.push({ value: String(o.id), label: o.name + ' (#' + o.id + ')' + (o.active ? '' : ' — ' + __('turned off', 'ppsgen')) });
+      out.push({ value: String(o.id), label: o.name + ' (#' + o.id + ')' + (o.active ? '' : ' — ' + ppsgenT('turned off')) });
     });
     return out;
   }
@@ -95,7 +93,7 @@
       el(PreviewFrame, {
         key: 'frame-' + item.id,
         src: previewSrc(type, item.id),
-        title: type === 'popup' ? __('CES Popup preview', 'ppsgen') : __('CES Form preview', 'ppsgen'),
+        title: type === 'popup' ? ppsgenT('CES Popup preview') : ppsgenT('CES Form preview'),
       }),
     ];
     // Until the block is selected a click selects it (the iframe would take the click); once selected the form can be tried
@@ -120,8 +118,8 @@
     var isPopup = type === 'popup';
     var list = isPopup ? data.popups : data.forms;
     var attr = isPopup ? 'popupId' : 'formId';
-    var title = isPopup ? __('CES Popup', 'ppsgen') : __('CES Form', 'ppsgen');
-    var emptyLabel = isPopup ? __('— Select a popup —', 'ppsgen') : __('— Select a form —', 'ppsgen');
+    var title = isPopup ? ppsgenT('CES Popup') : ppsgenT('CES Form');
+    var emptyLabel = isPopup ? ppsgenT('— Select a popup —') : ppsgenT('— Select a form —');
     var editBase = isPopup ? data.urls.popupEdit : data.urls.formEdit;
     var newUrl = isPopup ? data.urls.popupNew : data.urls.formNew;
 
@@ -135,8 +133,8 @@
       apiVersion: 3,
       title: title,
       description: isPopup
-        ? __('Show a popup made in CES inside the page, or open it on this page by its own trigger.', 'ppsgen')
-        : __('Show a form made in CES: contacts go to your CES CRM and automations.', 'ppsgen'),
+        ? ppsgenT('Show a popup made in CES inside the page, or open it on this page by its own trigger.')
+        : ppsgenT('Show a form made in CES: contacts go to your CES CRM and automations.'),
       icon: icon,
       category: 'supsystic',
       keywords: isPopup ? ['ces', 'popup', 'modal', 'optin', 'supsystic'] : ['ces', 'form', 'contact', 'subscribe', 'newsletter', 'supsystic'],
@@ -162,54 +160,54 @@
         }, []);
 
         var panel = [
-          el(C.SelectControl, { key: 'pick', label: isPopup ? __('Popup', 'ppsgen') : __('Form', 'ppsgen'), value: item ? String(id) : '', options: options(list, emptyLabel), onChange: set, __nextHasNoMarginBottom: true }),
+          el(C.SelectControl, { key: 'pick', label: isPopup ? ppsgenT('Popup') : ppsgenT('Form'), value: item ? String(id) : '', options: options(list, emptyLabel), onChange: set, __nextHasNoMarginBottom: true }),
         ];
         if (isPopup) {
           panel.push(el(C.RadioControl, {
             key: 'display',
-            label: __('Display', 'ppsgen'),
+            label: ppsgenT('Display'),
             selected: a.display === 'popup' ? 'popup' : 'embed',
             options: [
-              { value: 'popup', label: __('Display by popup rules', 'ppsgen') },
-              { value: 'embed', label: __('Display as embedded element', 'ppsgen') },
+              { value: 'popup', label: ppsgenT('Display by popup rules') },
+              { value: 'embed', label: ppsgenT('Display as embedded element') },
             ],
             help: a.display === 'popup'
-              ? __('The popup shows as set in the popup itself: its trigger, pages, frequency, devices and other rules. Nothing is added to the content; it shows once even if its rules show it on this page too.', 'ppsgen')
-              : __('The popup content is shown right here in the page, without overlay or trigger.', 'ppsgen'),
+              ? ppsgenT('The popup shows as set in the popup itself: its trigger, pages, frequency, devices and other rules. Nothing is added to the content; it shows once even if its rules show it on this page too.')
+              : ppsgenT('The popup content is shown right here in the page, without overlay or trigger.'),
             onChange: function (v) { props.setAttributes({ display: v }); },
           }));
         }
         if (data.canManage) {
           var links = [];
           if (item) {
-            links.push(el('p', { key: 'edit' }, link(editBase + item.id, isPopup ? __('Edit this popup in CES', 'ppsgen') : __('Edit this form in CES', 'ppsgen'))));
+            links.push(el('p', { key: 'edit' }, link(editBase + item.id, isPopup ? ppsgenT('Edit this popup in CES') : ppsgenT('Edit this form in CES'))));
           }
-          links.push(el('p', { key: 'new' }, link(newUrl, isPopup ? __('Create a popup in CES', 'ppsgen') : __('Create a form in CES', 'ppsgen'))));
+          links.push(el('p', { key: 'new' }, link(newUrl, isPopup ? ppsgenT('Create a popup in CES') : ppsgenT('Create a form in CES'))));
           panel = panel.concat(links);
         }
         var inspector = el(be.InspectorControls, { key: 'inspector' }, el(C.PanelBody, { title: title, initialOpen: true }, panel));
 
         if (!item) {
           var instructions = id
-            ? (isPopup ? __('The selected popup no longer exists. Choose another one.', 'ppsgen') : __('The selected form no longer exists. Choose another one.', 'ppsgen'))
+            ? (isPopup ? ppsgenT('The selected popup no longer exists. Choose another one.') : ppsgenT('The selected form no longer exists. Choose another one.'))
             : list.length
-              ? (isPopup ? __('Choose the popup to show.', 'ppsgen') : __('Choose the form to show.', 'ppsgen'))
-              : (isPopup ? __('There are no popups in CES yet.', 'ppsgen') : __('There are no forms in CES yet.', 'ppsgen'));
+              ? (isPopup ? ppsgenT('Choose the popup to show.') : ppsgenT('Choose the form to show.'))
+              : (isPopup ? ppsgenT('There are no popups in CES yet.') : ppsgenT('There are no forms in CES yet.'));
           var body = [];
           if (list.length) {
-            body.push(el(C.SelectControl, { key: 'pick', label: isPopup ? __('Popup', 'ppsgen') : __('Form', 'ppsgen'), hideLabelFromVision: true, value: '', options: options(list, emptyLabel), onChange: set, __nextHasNoMarginBottom: true }));
+            body.push(el(C.SelectControl, { key: 'pick', label: isPopup ? ppsgenT('Popup') : ppsgenT('Form'), hideLabelFromVision: true, value: '', options: options(list, emptyLabel), onChange: set, __nextHasNoMarginBottom: true }));
           }
           if (data.canManage) {
-            body.push(el('div', { key: 'new', style: { width: '100%', marginTop: '8px' } }, link(newUrl, isPopup ? __('Create a popup in CES', 'ppsgen') : __('Create a form in CES', 'ppsgen'))));
+            body.push(el('div', { key: 'new', style: { width: '100%', marginTop: '8px' } }, link(newUrl, isPopup ? ppsgenT('Create a popup in CES') : ppsgenT('Create a form in CES'))));
           }
           return el('div', blockProps, [inspector, el(C.Placeholder, { key: 'ph', icon: icon, label: title, instructions: instructions, className: 'ppsgen-block-placeholder' }, body)]);
         }
 
         var notes = [];
         if (!item.active) {
-          notes.push(isPopup ? __('This popup is turned off in CES, so the site does not show it.', 'ppsgen') : __('This form is turned off in CES, so the site does not show it.', 'ppsgen'));
+          notes.push(isPopup ? ppsgenT('This popup is turned off in CES, so the site does not show it.') : ppsgenT('This form is turned off in CES, so the site does not show it.'));
         }
-        var badge = isPopup && a.display === 'popup' ? sprintf(__('Shown by its rules: %s', 'ppsgen'), item.trigger || '') : '';
+        var badge = isPopup && a.display === 'popup' ? ppsgenTf('Shown by its rules: %s', item.trigger || '') : '';
         return el('div', blockProps, [inspector].concat(preview(type, item, props.isSelected, notes, badge)));
       },
       save: function () {

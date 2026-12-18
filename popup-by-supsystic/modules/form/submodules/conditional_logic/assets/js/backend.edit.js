@@ -7,32 +7,56 @@ jQuery(document).ready(function (jQuery) {
   var fieldOptionsActions = {};
   var fieldKeyToType = {};
   var fieldKeyToLabel = {};
+  // CES 2.3.0: a field is named the way people see it (its label or placeholder: "Guests", "Your message"), not
+  // "select - form_guests"; the slug only tells apart two fields with the same name. Option values stay the field keys.
+  var clEscape = function (s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  };
+  var clText = function (s, max) {
+    s = jQuery('<div>').html(String(s || '')).text().replace(/\s+/g, ' ').trim();
+    return s.length > max ? s.slice(0, max - 1).trim() + '\u2026' : s;
+  };
+  var clFieldName = function (key, field) {
+    switch (field.field_type) {
+      case 'title':
+        return ppsgenTf('Heading: %s', clText(field.title_text, 40) || key);
+      case 'description':
+        return ppsgenTf('Text: %s', clText(field.html_description_text, 40) || key);
+      case 'empty':
+        return ppsgenT('Empty space');
+      case 'divider':
+        return ppsgenT('Divider');
+      case 'submit':
+        return field.submit_text ? ppsgenTf('Submit button: %s', clText(field.submit_text, 30)) : ppsgenT('Submit button');
+      case 'captcha':
+        return ppsgenT('Captcha');
+    }
+    var name = clText(field.label, 40) || clText(field.placeholder, 40) || clText(field.title, 40);
+    if (!name) {
+      var slug = String(field.field_slug || key).replace(/^form_/, '').replace(/_/g, ' ');
+      name = slug.charAt(0).toUpperCase() + slug.slice(1);
+    }
+    return name;
+  };
+  // key → the name shown in the selects (HTML-escaped: the selects are built from strings)
+  var clFieldLabels = function (all) {
+    var labels = {};
+    var count = {};
+    jQuery.each(all, function (key, field) {
+      if (!key || !field || !field.field_type) return;
+      labels[key] = clFieldName(key, field);
+      count[labels[key]] = (count[labels[key]] || 0) + 1;
+    });
+    jQuery.each(labels, function (key, label) {
+      labels[key] = clEscape(count[label] > 1 ? label + ' (' + (all[key].field_slug || key) + ')' : label);
+    });
+    return labels;
+  };
+  var clLabels = clFieldLabels(fields);
   jQuery.each(fields, function (key, field) {
     if (!key || !field.field_type) return;
     fieldKeyToType[key] = field.field_type;
-    var label;
-    switch (field.field_type) {
-      case 'title':
-        label = 'title - (' + (field.title_text || '') + ')';
-        break;
-      case 'description':
-        label = 'description - ' + key;
-        break;
-      case 'empty':
-        label = 'empty - ' + key;
-        break;
-      case 'divider':
-        label = 'divider - ' + key;
-        break;
-      case 'submit':
-        label = 'submit - Submit Button';
-        break;
-      case 'captcha':
-        label = 'captcha - Captcha';
-        break;
-      default:
-        label = field.field_type + ' - ' + (field.label || field.field_slug || key);
-    }
+    var label = clLabels[key];
     fieldKeyToLabel[key] = label;
     if (valueFieldTypes.includes(field.field_type)) {
       fieldOptionsConditions[key] = label;
@@ -52,7 +76,7 @@ jQuery(document).ready(function (jQuery) {
 
   var conditionTemplate =
     '<div class="ppsgenClConditionRow">' +
-    '<select class="ppsgenClTypeSelect"><option value="field">Field</option><option value="user">User</option></select>' +
+    '<select class="ppsgenClTypeSelect"><option value="field">' + ppsgenT('Field') + '</option><option value="user">' + ppsgenT('User') + '</option></select>' +
     '<select class="ppsgenClSubTypeSelect"></select>' +
     '<select class="ppsgenClOperatorSelect"></select>' +
     '<input type="text" class="ppsgenClValueInput" style="display:none;">' +
@@ -61,7 +85,7 @@ jQuery(document).ready(function (jQuery) {
 
   var actionTemplate =
     '<div class="ppsgenClActionRow">' +
-    '<select class="ppsgenClTypeSelect"><option value="field">Field</option><option value="redirect">Redirect</option></select>' +
+    '<select class="ppsgenClTypeSelect"><option value="field">' + ppsgenT('Field') + '</option><option value="redirect">' + ppsgenT('Redirect') + '</option></select>' +
     '<select class="ppsgenClSubTypeSelect"></select>' +
     '<select class="ppsgenClOperatorSelect"></select>' +
     '<input type="text" class="ppsgenClValueInput" style="display:none;">' +
@@ -70,8 +94,8 @@ jQuery(document).ready(function (jQuery) {
 
   var logicTemplate =
     '<div class="ppsgenClLogic">' +
-    '<div class="ppsgenClConditions"><div class="ppsgenCffOptionContainerTitle">Conditions</div><div class="ppsgenClAddConditionBtn">+ Add condition</div><div class="ppsgenClConditionsWrapper"></div></div>' +
-    '<div class="ppsgenClActions"><div class="ppsgenCffOptionContainerTitle">Actions</div><div class="ppsgenClAddActionBtn">+ Add action</div><div class="ppsgenClActionsWrapper"></div></div>' +
+    '<div class="ppsgenClConditions"><div class="ppsgenCffOptionContainerTitle">' + ppsgenT('Conditions') + '</div><div class="ppsgenClAddConditionBtn">' + ppsgenT('+ Add condition') + '</div><div class="ppsgenClConditionsWrapper"></div></div>' +
+    '<div class="ppsgenClActions"><div class="ppsgenCffOptionContainerTitle">' + ppsgenT('Actions') + '</div><div class="ppsgenClAddActionBtn">' + ppsgenT('+ Add action') + '</div><div class="ppsgenClActionsWrapper"></div></div>' +
     '<div class="ppsgenClDeleteLogic dashicons dashicons-trash"></div>' +
     '</div>';
 
@@ -101,7 +125,7 @@ jQuery(document).ready(function (jQuery) {
   }
 
   function addOperatorBetween(jQuerywrapper, value) {
-    var jQueryoperator = jQuery('<select class="ppsgenClOperatorBetween"><option>AND</option><option>OR</option></select>');
+    var jQueryoperator = jQuery('<select class="ppsgenClOperatorBetween"><option value="AND">' + ppsgenT('AND') + '</option><option value="OR">' + ppsgenT('OR') + '</option></select>');
     jQueryoperator.val(value);
     jQuerywrapper.append(jQueryoperator);
   }
@@ -141,12 +165,14 @@ jQuery(document).ready(function (jQuery) {
           jQuerysubType.append('<option value="' + value + '">' + label + '</option>');
         });
         jQuerysubType.val(data.subType || '');
-        jQueryoperator.show().append('<option>Equal</option><option>Not Equal</option><option>Like</option><option>More</option><option>Less</option>');
+        // a new row starts on the first field (an empty choice was saved as null and the rule never ran)
+        if (!jQuerysubType.val()) jQuerysubType.prop('selectedIndex', 0);
+        jQueryoperator.show().append('<option value="Equal">' + ppsgenT('Equal') + '</option><option value="Not Equal">' + ppsgenT('Not Equal') + '</option><option value="Like">' + ppsgenT('Like') + '</option><option value="More">' + ppsgenT('More') + '</option><option value="Less">' + ppsgenT('Less') + '</option>');
         jQueryoperator.val(data.operator || 'Equal');
         jQueryvalueInput.show().val(data.value || '');
       } else if (type === 'user') {
         jQuerysubType.show();
-        jQuerysubType.append('<option value="Url">Url</option><option value="Language">Language</option><option value="Logged In">Logged In</option><option value="Not Logged In">Not Logged In</option>');
+        jQuerysubType.append('<option value="Url">' + ppsgenT('Url') + '</option><option value="Language">' + ppsgenT('Language') + '</option><option value="Logged In">' + ppsgenT('Logged In') + '</option><option value="Not Logged In">' + ppsgenT('Not Logged In') + '</option>');
         jQuerysubType.val(data.subType || 'Url');
         updateUserSubType(jQueryrow, data);
       }
@@ -157,15 +183,16 @@ jQuery(document).ready(function (jQuery) {
           jQuerysubType.append('<option value="' + value + '">' + label + '</option>');
         });
         jQuerysubType.val(data.subType || '');
+        if (!jQuerysubType.val()) jQuerysubType.prop('selectedIndex', 0);
         updateActionOperator(jQueryrow, data.operator);
       } else if (type === 'redirect') {
         jQuerysubType.hide();
         jQueryoperator.hide();
         jQueryvalueInput
           .show()
-          .attr('placeholder', 'Enter URL')
+          .attr('placeholder', ppsgenT('Enter URL'))
           .val(data.value || '');
-        var checkboxWrapper = '<div class="ppsgenClAfterSubmitWrapper"><input type="checkbox" class="ppsgenClAfterSubmit" ' + (data.afterSubmit ? 'checked' : '') + '> After Submit</div>';
+        var checkboxWrapper = '<div class="ppsgenClAfterSubmitWrapper"><input type="checkbox" class="ppsgenClAfterSubmit" ' + (data.afterSubmit ? 'checked' : '') + '> ' + ppsgenT('After Submit') + '</div>';
         jQueryvalueInput.after(checkboxWrapper);
       }
     }
@@ -179,11 +206,11 @@ jQuery(document).ready(function (jQuery) {
     var jQueryvalueInput = jQueryrow.find('.ppsgenClValueInput');
     jQueryoperator.empty().show();
     if (isNonValue) {
-      jQueryoperator.append('<option>Show</option><option>Hide</option>');
+      jQueryoperator.append('<option value="Show">' + ppsgenT('Show') + '</option><option value="Hide">' + ppsgenT('Hide') + '</option>');
       jQueryoperator.val(['Show', 'Hide'].includes(currentOp) ? currentOp : 'Show');
       jQueryvalueInput.hide();
     } else {
-      jQueryoperator.append('<option>Show</option><option>Hide</option><option>Set Value</option><option>Add Value</option><option>Subtract Value</option>');
+      jQueryoperator.append('<option value="Show">' + ppsgenT('Show') + '</option><option value="Hide">' + ppsgenT('Hide') + '</option><option value="Set Value">' + ppsgenT('Set Value') + '</option><option value="Add Value">' + ppsgenT('Add Value') + '</option><option value="Subtract Value">' + ppsgenT('Subtract Value') + '</option>');
       jQueryoperator.val(currentOp);
       if (['Set Value', 'Add Value', 'Subtract Value'].includes(jQueryoperator.val())) {
         jQueryvalueInput.show();
@@ -203,11 +230,11 @@ jQuery(document).ready(function (jQuery) {
     jQueryrow.find('.ppsgenClLangSelect').remove();
 
     if (subType === 'Url') {
-      jQueryoperator.show().append('<option>Equal</option><option>Not Equal</option><option>Like</option>');
+      jQueryoperator.show().append('<option value="Equal">' + ppsgenT('Equal') + '</option><option value="Not Equal">' + ppsgenT('Not Equal') + '</option><option value="Like">' + ppsgenT('Like') + '</option>');
       jQueryoperator.val(data.operator || 'Equal');
       jQueryvalueInput.show().val(data.value || '');
     } else if (subType === 'Language') {
-      jQueryoperator.show().append('<option>Equal</option><option>Not Equal</option>');
+      jQueryoperator.show().append('<option value="Equal">' + ppsgenT('Equal') + '</option><option value="Not Equal">' + ppsgenT('Not Equal') + '</option>');
       jQueryoperator.val(data.operator || 'Equal');
       var jQuerylangSelect = jQuery('<select class="ppsgenClLangSelect"></select>');
       jQuery.each(clData.languages || {}, function (code, name) {
@@ -342,32 +369,11 @@ jQuery(document).ready(function (jQuery) {
     fieldOptionsActions = {};
     fieldKeyToType = {};
     fieldKeyToLabel = {};
+    var clLabels = clFieldLabels(fields);
     jQuery.each(fields, function (key, field) {
       if (!key || !field.field_type) return;
       fieldKeyToType[key] = field.field_type;
-      var label;
-      switch (field.field_type) {
-        case 'title':
-          label = 'title - (' + (field.title_text || '') + ')';
-          break;
-        case 'description':
-          label = 'description - ' + key;
-          break;
-        case 'empty':
-          label = 'empty - ' + key;
-          break;
-        case 'divider':
-          label = 'divider - ' + key;
-          break;
-        case 'submit':
-          label = 'submit - Submit Button';
-          break;
-        case 'captcha':
-          label = 'captcha - Captcha';
-          break;
-        default:
-          label = field.field_type + ' - ' + (field.label || field.field_slug || key);
-      }
+      var label = clLabels[key];
       fieldKeyToLabel[key] = label;
       if (valueFieldTypes.includes(field.field_type)) {
         fieldOptionsConditions[key] = label;

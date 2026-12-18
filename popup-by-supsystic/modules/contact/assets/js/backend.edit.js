@@ -88,10 +88,14 @@ jQuery(document).ready(function () {
   });
 
   jQuery(document).ready(function () {
+    // The mask library is loaded only when a field has a mask (new installs: the phone field has none)
+    if (typeof Inputmask === 'undefined') {
+      return;
+    }
     Inputmask.extendDefinitions(ppsgenAjax.cfvInputMaskDef);
     jQuery('input[data-mask]').each(function () {
       const mask = jQuery(this).data('mask');
-      if (mask) {
+      if (mask && !this.inputmask) {
         new Inputmask({
           mask: mask,
           regex: true,
@@ -221,7 +225,8 @@ jQuery(document).ready(function () {
 
   function ppsgenBuildContactReplySubject(subject) {
     var normalizedSubject = jQuery.trim(String(subject || ''));
-    if (!normalizedSubject || normalizedSubject === '(No subject)') {
+    // the server's "no subject" placeholder comes translated (model.php __('(No subject)')): either form means none
+    if (!normalizedSubject || normalizedSubject === '(No subject)' || normalizedSubject === ppsgenT('(No subject)')) {
       return '';
     }
     return /^re\s*:/i.test(normalizedSubject) ? normalizedSubject : ('Re: ' + normalizedSubject);
@@ -233,9 +238,9 @@ jQuery(document).ready(function () {
     jQuery('.ppsgenContactIncomingIndicator').toggleClass('is-active', !!hasUnhandled);
     jQuery('.ppsgenContactIncomingIndicatorBadge.ppsgenContactEditTabIncomingBadge').each(function () {
       var badge = jQuery(this);
-      var singularTitle = badge.data('singular-title') || 'new incoming email needs attention';
-      var pluralTitle = badge.data('plural-title') || 'new incoming emails need attention';
-      var emptyTitle = badge.data('empty-title') || 'No new incoming emails need attention';
+      var singularTitle = badge.data('singular-title') || ppsgenT('new incoming email needs attention');
+      var pluralTitle = badge.data('plural-title') || ppsgenT('new incoming emails need attention');
+      var emptyTitle = badge.data('empty-title') || ppsgenT('No new incoming emails need attention');
       badge.toggleClass('is-active', !!hasUnhandled);
       if (hasUnhandled) {
         var titleText = unhandledTotal === 1 ? singularTitle : pluralTitle;
@@ -255,8 +260,8 @@ jQuery(document).ready(function () {
   }
 
   function ppsgenLoadContactEmailThread(forceReload) {
-    var loadingText = (window.ppsgenAjax && ppsgenAjax.loadingText) ? ppsgenAjax.loadingText : 'Loading...';
-    var errorText = (window.ppsgenAjax && ppsgenAjax.nonceNotice) ? ppsgenAjax.nonceNotice : 'Request failed.';
+    var loadingText = (window.ppsgenAjax && ppsgenAjax.loadingText) ? ppsgenAjax.loadingText : ppsgenT('Loading...');
+    var errorText = (window.ppsgenAjax && ppsgenAjax.nonceNotice) ? ppsgenAjax.nonceNotice : ppsgenT('Request failed.');
     var page = jQuery('.ppsgenContactEmailChatPage');
     if (!page.length) {
       return;
@@ -485,7 +490,7 @@ jQuery(document).ready(function () {
             jQuery('#ppsgenContactEmailSubject').val(replySubject);
           }
           btn.removeClass('is-unseen').addClass('is-seen');
-          btn.find('.ppsgenContactEmailThreadState').text('Read');
+          btn.find('.ppsgenContactEmailThreadState').text(ppsgenT('Read'));
           return;
         }
         jQuery().ppsgenShowPopupNotice({
@@ -519,7 +524,7 @@ jQuery(document).ready(function () {
     if (!jQuery.trim(jQuery('<div>').html(message).text())) {
       jQuery().ppsgenShowPopupNotice({
         status: 'error',
-        msg: 'Please enter an email message before sending.',
+        msg: ppsgenT('Please enter an email message before sending.'),
       });
       return;
     }

@@ -1,0 +1,603 @@
+/* "Classic layout" panel of the popup editor (popups moved from Classic Popup). Rows reuse the CES component look. */
+
+.ppsgenClassicEd {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ppsgenClassicEd *,
+.ppsgenClassicEd *::before,
+.ppsgenClassicEd *::after {
+  box-sizing: border-box;
+}
+
+.ppsgenClassicEdHidden,
+.ppsgenClassicEd [hidden] {
+  display: none !important;
+}
+
+.ppsgenClassicEdNotice {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid #c7d0fb;
+  border-radius: 8px;
+  background: #eef1ff;
+  color: #1f2a5c;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ppsgenClassicEdNotice .dashicons {
+  flex: 0 0 auto;
+  color: #3f51b5;
+}
+
+.ppsgenClassicEdLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 44%);
+  gap: 18px;
+  align-items: start;
+}
+
+.ppsgenClassicEdSide {
+  position: sticky;
+  top: 46px;
+  min-width: 0;
+}
+
+.ppsgenClassicEdForm {
+  min-width: 0;
+}
+
+@media (max-width: 1180px) {
+  .ppsgenClassicEdLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ppsgenClassicEdSide {
+    position: static;
+  }
+}
+
+/* Sections */
+.ppsgenClassicEdSection {
+  margin: 0 0 12px;
+  border: 1px solid #d3d9f7;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.ppsgenClassicEdSummary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.ppsgenClassicEdSummary::-webkit-details-marker {
+  display: none;
+}
+
+.ppsgenClassicEdSummary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+  opacity: 0.6;
+}
+
+.ppsgenClassicEdSection[open] > .ppsgenClassicEdSummary::before {
+  transform: rotate(45deg);
+}
+
+.ppsgenClassicEdPro {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #3f51b5;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.ppsgenClassicEdRows {
+  padding: 2px 14px 12px;
+}
+
+/* Rows */
+.ppsgenComponentRow.ppsgenClassicEdRow {
+  min-height: 42px;
+  padding: 6px 8px;
+  gap: 10px;
+}
+
+.ppsgenClassicEdRowSub {
+  margin-left: 22px;
+}
+
+.ppsgenComponentRow.ppsgenClassicEdRowWide {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.ppsgenClassicEdRowWide > .ppsgenComponentLabel {
+  max-width: none;
+}
+
+.ppsgenClassicEdLabel {
+  flex: 0 0 34%;
+}
+
+.ppsgenClassicEdRowWide .ppsgenClassicEdLabel {
+  flex: 0 0 auto;
+}
+
+.ppsgenClassicEdLabel label {
+  cursor: pointer;
+}
+
+.ppsgenClassicEdDesc {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  color: #5b6478;
+}
+
+.ppsgenComponentOption > .ppsgenClassicEdInline,
+.ppsgenClassicEdInline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 520px;
+}
+
+.ppsgenClassicEdRowWide .ppsgenComponentOption > .ppsgenClassicEdInline {
+  max-width: none;
+}
+
+.ppsgenClassicEdInline > input[type='text'],
+.ppsgenClassicEdInline > select,
+.ppsgenClassicEdInline > textarea {
+  flex: 1 1 220px;
+}
+
+.ppsgenComponentOption input.ppsgenClassicEdNumber {
+  width: 110px;
+  flex: 0 0 110px;
+}
+
+.ppsgenComponentOption input[type='range'] {
+  flex: 1 1 160px;
+  max-width: 260px;
+  padding: 0;
+  border: 0;
+}
+
+.ppsgenClassicEdRangeValue {
+  min-width: 2.5em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ppsgenClassicEdSuffix {
+  color: #5b6478;
+  font-size: 12px;
+}
+
+.ppsgenClassicEdHeading {
+  margin: 14px 0 8px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #3f51b5;
+}
+
+.ppsgenClassicEdNote {
+  margin: 4px 0 10px;
+  padding: 8px 10px;
+  border-left: 3px solid #7e90ed;
+  background: #f5f6ff;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ppsgenClassicEdNoteError {
+  border-left-color: #d63638;
+  background: #fcf0f1;
+}
+
+.ppsgenClassicEdRadios,
+.ppsgenClassicEdChecks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.ppsgenClassicEdRadios label,
+.ppsgenClassicEdChecks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+/* Colour and media */
+.ppsgenClassicEdColorWrap .wp-picker-container {
+  display: inline-block;
+}
+
+.ppsgenClassicEdColorWrap input.ppsgenClassicEdColor {
+  width: 110px !important;
+}
+
+.ppsgenClassicEdMedia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.ppsgenClassicEdMedia input[type='text'] {
+  flex: 1 1 220px;
+}
+
+.ppsgenClassicEdMediaPreview {
+  display: block;
+  max-width: 140px;
+  max-height: 70px;
+  border: 1px solid #d3d9f7;
+  border-radius: 4px;
+  background: repeating-conic-gradient(#eee 0% 25%, #fff 0% 50%) 50% / 12px 12px;
+}
+
+/* Close button / bullet tiles */
+.ppsgenClassicEdTiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ppsgenClassicEdTile {
+  position: relative;
+  cursor: pointer;
+}
+
+.ppsgenClassicEdTile input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ppsgenClassicEdTileBox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  padding: 6px;
+  border: 2px solid #d3d9f7;
+  border-radius: 8px;
+  background: repeating-conic-gradient(#f1f1f4 0% 25%, #fff 0% 50%) 50% / 12px 12px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ppsgenClassicEdTileBox img {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.ppsgenClassicEdTileText {
+  font-size: 11px;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.ppsgenClassicEdTile input:checked + .ppsgenClassicEdTileBox {
+  border-color: #3f51b5;
+  box-shadow: 0 0 0 3px rgba(63, 81, 181, 0.2);
+}
+
+.ppsgenClassicEdTile input:focus-visible + .ppsgenClassicEdTileBox {
+  outline: 2px solid #3f51b5;
+  outline-offset: 2px;
+}
+
+/* Text and code editors */
+.ppsgenClassicEdRowWide .wp-editor-wrap {
+  width: 100%;
+}
+
+.ppsgenClassicEd .CodeMirror {
+  width: 100%;
+  height: 360px;
+  border: 1px solid #c3c4c7;
+  border-radius: 4px;
+}
+
+textarea.ppsgenClassicEdCode,
+textarea.ppsgenClassicEdTextarea {
+  width: 100%;
+  max-width: none;
+  font-family: Menlo, Consolas, monospace;
+}
+
+textarea.ppsgenClassicEdTextarea {
+  font-family: inherit;
+}
+
+/* Fields editor */
+.ppsgenClassicEdFields,
+.ppsgenClassicEdAttach {
+  width: 100%;
+}
+
+.ppsgenClassicEdFieldList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.ppsgenClassicEdField {
+  padding: 6px 8px;
+  border: 1px solid #d3d9f7;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.ppsgenClassicEdFieldMain,
+.ppsgenClassicEdFieldMore {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ppsgenClassicEdFieldMore {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed #d3d9f7;
+  font-size: 12px;
+}
+
+.ppsgenClassicEdFieldMain .clfLabel {
+  flex: 1 1 160px;
+  min-width: 120px;
+}
+
+.ppsgenClassicEdFieldName {
+  font-size: 11px;
+}
+
+.ppsgenClassicEdFieldCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+/* Icon buttons (move up / down, remove, refresh): no link underline of WordPress .button-link */
+.ppsgenClassicEdFieldMove,
+.ppsgenClassicEdFieldRemove,
+.ppsgenClassicEdAttachRemove,
+.ppsgenClassicEdRefresh,
+.ppsgenClassicEdFieldMove .dashicons,
+.ppsgenClassicEdFieldRemove .dashicons,
+.ppsgenClassicEdAttachRemove .dashicons,
+.ppsgenClassicEdRefresh .dashicons {
+  text-decoration: none !important;
+  box-shadow: none !important;
+}
+
+/* WordPress draws the tick of a checked box as a ::before image: the tall line-height of the editor rows pushed it out
+   of the box, leaving a plain filled square */
+.ppsgenClassicEdRow input[type='checkbox'] {
+  line-height: normal;
+}
+
+.ppsgenClassicEdFieldOptions {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 100%;
+  gap: 4px;
+}
+
+.ppsgenClassicEdFieldMove,
+.ppsgenClassicEdFieldRemove,
+.ppsgenClassicEdAttachRemove {
+  color: #3f51b5;
+  cursor: pointer;
+}
+
+.ppsgenClassicEdFieldRemove,
+.ppsgenClassicEdAttachRemove {
+  color: #b32d2e;
+}
+
+.ppsgenClassicEdAttachList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.ppsgenClassicEdAttachRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ppsgenClassicEdAttachRow .clAttachUrl {
+  flex: 1 1 auto;
+}
+
+/* Preview */
+.ppsgenClassicEdPreview {
+  border: 1px solid #d3d9f7;
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.ppsgenClassicEdPreviewHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid #e3e7fb;
+}
+
+.ppsgenClassicEdDevices {
+  display: inline-flex;
+  margin-left: auto;
+  border: 1px solid #c7d0fb;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.ppsgenClassicEdDevice {
+  padding: 3px 10px;
+  border: 0;
+  background: transparent;
+  color: #1f2a5c;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ppsgenClassicEdDevice + .ppsgenClassicEdDevice {
+  border-left: 1px solid #c7d0fb;
+}
+
+.ppsgenClassicEdDeviceOn {
+  background: #3f51b5;
+  color: #fff;
+}
+
+.ppsgenClassicEdRefresh {
+  color: #3f51b5;
+  cursor: pointer;
+}
+
+.ppsgenClassicEdPreviewStatus {
+  padding: 0 12px;
+  font-size: 11px;
+  line-height: 20px;
+  color: #8a5a00;
+}
+
+.ppsgenClassicEdPreviewStatus:empty {
+  display: none;
+}
+
+.ppsgenClassicEdPreviewViewport {
+  position: relative;
+  overflow: hidden;
+  background: #eef0f4;
+}
+
+.ppsgenClassicEdPreviewViewport iframe {
+  display: block;
+  border: 0;
+  transform-origin: 0 0;
+  background: #eef0f4;
+}
+
+.ppsgenClassicEdPreviewLoading .ppsgenClassicEdPreviewViewport::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.35);
+  pointer-events: none;
+}
+
+/* The editor's "Full preview" window */
+#ppsgenPreviewPopup iframe.ppsgenClassicEdFullFrame {
+  display: block;
+  width: 100%;
+  height: calc(100% - 42px);
+  border: 0;
+  background: #eef0f4;
+}
+
+/* Dark theme of the CES admin */
+.ppsgen-theme-dark .ppsgenClassicEdNotice {
+  border-color: var(--ppsgen-dark-border-accent);
+  background: rgba(37, 99, 235, 0.14);
+  color: var(--ppsgen-dark-text);
+}
+
+.ppsgen-theme-dark .ppsgenClassicEdNotice .dashicons,
+.ppsgen-theme-dark .ppsgenClassicEdHeading,
+.ppsgen-theme-dark .ppsgenClassicEdRefresh,
+.ppsgen-theme-dark .ppsgenClassicEdFieldMove {
+  color: var(--ppsgen-dark-accent-soft);
+}
+
+.ppsgen-theme-dark .ppsgenClassicEdSection,
+.ppsgen-theme-dark .ppsgenClassicEdPreview,
+.ppsgen-theme-dark .ppsgenClassicEdField {
+  border-color: var(--ppsgen-dark-border);
+  background: var(--ppsgen-dark-panel);
+  color: var(--ppsgen-dark-text);
+}
+
+.ppsgen-theme-dark .ppsgenClassicEdSummary {
+  color: var(--ppsgen-dark-text-strong);
+}
+
+.ppsgen-theme-dark .ppsgenClassicEdPreviewHead,
+.ppsgen-theme-dark .ppsgenClassicEdFieldMore {
+  border-color: var(--ppsgen-dark-border-soft);
+}
+
+.ppsgen-theme-dark .ppsgenClassicEdDesc,
+.ppsgen-theme-dark .ppsgenClassicEdSuffix {
+  color: var(--ppsgen-dark-text-muted);
+}
+
+.ppsgen-theme-dark .ppsgenClassicEdNote {
+  border-left-color: var(--ppsgen-dark-accent);
+  background: rgba(37, 99, 235, 0.1);
+  color: var(--ppsgen-dark-text);
+}
+
+.ppsgen-theme-dark .ppsgenClassicEdTileBox {
+  border-color: var(--ppsgen-dark-border);
+}
+
+.ppsgen-theme-dark .ppsgenClassicEdTile input:checked + .ppsgenClassicEdTileBox {
+  border-color: var(--ppsgen-dark-accent);
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.25);
+}
+
+.ppsgen-theme-dark .ppsgenClassicEdDevices,
+.ppsgen-theme-dark .ppsgenClassicEdDevice + .ppsgenClassicEdDevice {
+  border-color: var(--ppsgen-dark-border-accent);
+}
+
+.ppsgen-theme-dark .ppsgenClassicEdDevice {
+  color: var(--ppsgen-dark-text);
+}
+
+.ppsgen-theme-dark .ppsgenClassicEdDeviceOn {
+  background: var(--ppsgen-dark-accent-2);
+  color: #fff;
+}
+
+.ppsgen-theme-dark .ppsgenClassicEdPreviewStatus {
+  color: var(--ppsgen-dark-warning-text);
+}

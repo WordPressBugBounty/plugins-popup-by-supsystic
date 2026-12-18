@@ -46,7 +46,7 @@ class ContactFieldSubmoduleControllerPpsgen extends BaseControllerPpsgen
     if (!empty($obj)) {
       $res = $this->getModel()->deleteContactField($obj);
       if (!empty($res)) {
-        wp_send_json_success(['message' => __('Contact Field is Deleted', 'ppsgen')]);
+        wp_send_json_success(['message' => __('Contact Field is Deleted', 'popup-by-supsystic')]);
       }
     }
     wp_send_json_error();
@@ -65,7 +65,7 @@ class ContactFieldSubmoduleControllerPpsgen extends BaseControllerPpsgen
         $res = $this->getModel()->deleteContactField((int) $obj);
       }
       if (!empty($res)) {
-        wp_send_json_success(['message' => __('Contact Field List is Deleted', 'ppsgen')]);
+        wp_send_json_success(['message' => __('Contact Field List is Deleted', 'popup-by-supsystic')]);
       }
     }
     wp_send_json_error();

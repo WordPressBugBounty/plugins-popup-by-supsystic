@@ -190,13 +190,13 @@ if (!function_exists('ppsgen_get_audience_rules')) {
   function ppsgen_get_audience_rules(): array
   {
     return [
-      'everyone' => __('Everyone', 'ppsgen'),
-      'unknown' => __('Only people who are not contacts yet', 'ppsgen'),
-      'known' => __('Only people who are already contacts', 'ppsgen'),
-      'in_list' => __('Only contacts on a list', 'ppsgen'),
-      'not_in_list' => __('Everyone except contacts on a list', 'ppsgen'),
-      'with_tags' => __('Only contacts with a tag', 'ppsgen'),
-      'without_tags' => __('Everyone except contacts with a tag', 'ppsgen'),
+      'everyone' => __('Everyone', 'popup-by-supsystic'),
+      'unknown' => __('Only people who are not contacts yet', 'popup-by-supsystic'),
+      'known' => __('Only people who are already contacts', 'popup-by-supsystic'),
+      'in_list' => __('Only contacts on a list', 'popup-by-supsystic'),
+      'not_in_list' => __('Everyone except contacts on a list', 'popup-by-supsystic'),
+      'with_tags' => __('Only contacts with a tag', 'popup-by-supsystic'),
+      'without_tags' => __('Everyone except contacts with a tag', 'popup-by-supsystic'),
     ];
   }
 }

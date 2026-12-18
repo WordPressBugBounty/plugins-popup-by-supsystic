@@ -32,3 +32,10 @@ jQuery(document).ready(function () {
     return false;
   });
 });
+
+// CES 2.3.0: "Add imported contacts to list" — the name field for "+ New list…"
+jQuery(document).on('change', '.cesImportListPick', function () {
+  const $name = jQuery(this).closest('.cesImportList').find('.cesImportListNew');
+  $name.prop('hidden', this.value !== '__new');
+  if (this.value === '__new') $name.trigger('focus');
+});

@@ -46,7 +46,7 @@ class ContactTagSubmoduleControllerPpsgen extends BaseControllerPpsgen
     if (!empty($obj)) {
       $res = $this->getModel()->deleteContactTag($obj);
       if (!empty($res)) {
-        wp_send_json_success(['message' => __('Contact Tag is Deleted', 'ppsgen')]);
+        wp_send_json_success(['message' => __('Contact Tag is Deleted', 'popup-by-supsystic')]);
       }
     }
     wp_send_json_error();
@@ -65,7 +65,7 @@ class ContactTagSubmoduleControllerPpsgen extends BaseControllerPpsgen
         $res = $this->getModel()->deleteContactTag((int) $obj);
       }
       if (!empty($res)) {
-        wp_send_json_success(['message' => __('Contact Tags List is Deleted', 'ppsgen')]);
+        wp_send_json_success(['message' => __('Contact Tags List is Deleted', 'popup-by-supsystic')]);
       }
     }
     wp_send_json_error();

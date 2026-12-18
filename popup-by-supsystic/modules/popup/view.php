@@ -14,59 +14,23 @@ class PopupViewPpsgen extends BaseViewPpsgen
 
   protected function getPopupCustomCodePromoHtml(string $type): string
   {
-    $title = $type === 'css' ? __('Custom CSS for every popup.', 'ppsgen') : __('Custom JS for every popup.', 'ppsgen');
+    $title = $type === 'css' ? __('Custom CSS for every popup.', 'popup-by-supsystic') : __('Custom JS for every popup.', 'popup-by-supsystic');
     $desc = $type === 'css'
       ? '.ppsgenPopupOverlay-{{ID}}, .ppsgenPopupWrapper-{{ID}}, .ppsgenPopup-{{ID}}, .ppsgenPopupContent-{{ID}}'
       : "$('.ppsgenPopup-{{ID}}') and jQuery(function($){ ... }) wrapper included automatically.";
     $features = [
-      __('Object-level Custom JS', 'ppsgen'),
-      __('Advanced popup triggers: inactivity, after checkout, after comment, AdBlock and more', 'ppsgen'),
-      __('GeoLite targeting, user-role conditions and premium popup templates', 'ppsgen'),
+      __('Your own JavaScript for each popup', 'popup-by-supsystic'),
+      __('Popup chains, A/B tests and "added to cart" popups', 'popup-by-supsystic'),
+      __('300+ PRO templates, countdowns and multi-step popups', 'popup-by-supsystic'),
     ];
-    return $this->getProUpsellTabBannerHtml($title, __('Design and automate high-converting popups with full PRO control.', 'ppsgen'), $desc, $features, 'popup_custom_code_pro');
+    return $this->getProUpsellTabBannerHtml($title, __('Run your own code when the popup opens, closes or gets a send.', 'popup-by-supsystic'), $desc, $features, 'popup_custom_js');
   }
 
-  protected function getProUpsellTabBannerHtml(string $title, string $text, string $codeExample, array $features, string $utmContent): string
+  /** CES 2.3.0: the one PRO card (CesProOfferPpsgen::cardHtml) instead of the older banner */
+  protected function getProUpsellTabBannerHtml(string $title, string $text, string $codeExample, array $features, string $screen): string
   {
-    $url = add_query_arg([
-      'utm_source' => 'ces_plugin',
-      'utm_medium' => 'feature',
-      'utm_campaign' => $utmContent,
-    ], 'https://supsystic.com/plugins/wordpress-popup-plugin/');
-    $featureHtml = '';
-    foreach ($features as $feature) {
-      $featureHtml .= '<li>' . esc_html($feature) . '</li>';
-    }
-    return '
-      <div class="ppsgenProOfferNotice ppsgenProOfferNoticeTab">
-        <div class="ppsgenProOfferNoticeHero">
-          <div class="ppsgenProOfferNoticeEyebrow">' . esc_html__('PRO FEATURES', 'ppsgen') . '</div>
-          <div class="ppsgenProOfferNoticeBadges">
-            <span class="ppsgenProOfferNoticeBadge">CRM</span>
-            <span class="ppsgenProOfferNoticeBadge">EMAILS</span>
-            <span class="ppsgenProOfferNoticeBadge">FORMS</span>
-            <span class="ppsgenProOfferNoticeBadge">POPUPS</span>
-          </div>
-          <h3 class="ppsgenProOfferNoticeTitle">' . esc_html($title) . '</h3>
-          <p class="ppsgenProOfferNoticeText">' . esc_html($text) . '</p>
-          <div class="ppsgenProOfferNoticeCouponLabel">' . esc_html__('YEARLY LICENCE · 1 SITE', 'ppsgen') . '</div>
-          <div class="ppsgenProOfferNoticeCoupon">
-            <span><strong>$99</strong> / year</span>
-          </div>
-          <div class="ppsgenProOfferNoticeSubtext">' . esc_html__('$99 stays $99 when you renew · No contact-based pricing · 30-day money-back guarantee', 'ppsgen') . '</div>
-          <div class="ppsgenProOfferNoticeActions">
-            <a class="ppsgenProOfferNoticeBtn ppsgenProOfferNoticeBtnPrimary" href="' . esc_url($url) . '" target="_blank" rel="noopener noreferrer">
-              <span class="dashicons dashicons-cart"></span>
-              ' . esc_html__('Get PRO for $99 a year', 'ppsgen') . '
-            </a>
-          </div>
-        </div>
-        <div class="ppsgenProOfferNoticeFeatures">
-          <div class="ppsgenProOfferNoticeFeaturesTitle">' . esc_html__('Included in PRO', 'ppsgen') . '</div>
-          <ul class="ppsgenProOfferNoticeFeatureList">' . $featureHtml . '</ul>
-          <div class="ppsgenProOfferNoticeCode"><code>' . esc_html($codeExample) . '</code></div>
-        </div>
-      </div>';
+    require_once PPSGEN_PLUGIN_DIR . 'modules/dashboard/pro_offer.php';
+    return CesProOfferPpsgen::cardHtml('custom_code', $screen, $title, $text, $features);
   }
 
   public function renderPopupOverview($params)
@@ -108,16 +72,22 @@ class PopupViewPpsgen extends BaseViewPpsgen
       'order_by' => $orderBy,
       'order_dir' => $orderDir,
       'filters' => $filters,
+      // CES 2.3.0 list: the rows also draw the popup's picture and its When & where badges
+      'columns' => ['id', 'name', 'active', 'settings', 'design', 'created_at', 'updated_at'],
     ]);
     $popupIds = array_map(static function ($row) {
       return (int) ($row['id'] ?? 0);
     }, $data['rows']);
     $statsByPopup = $model->getPopupStatsSummaryByIds($popupIds);
+    require_once __DIR__ . '/listcards.php';
+    $list = PopupListCardsPpsgen::build($data['rows'], $model->getListActivity($popupIds));
     $classicImport = $this->getModule()->getSubmod('classic_import');
     $this->assign([
       'classicImportBanner' => $classicImport ? $classicImport->getBannerHtml() : '',
       'rows' => $data['rows'],
       'statsByPopup' => $statsByPopup,
+      'cards' => $list['cards'],
+      'kpi' => $list['kpi'],
       'total' => $data['total'],
       'page' => $page,
       'per_page' => $perPage,
@@ -163,17 +133,17 @@ class PopupViewPpsgen extends BaseViewPpsgen
       }
     }
     if (empty($options) && !empty($objId)) {
-      return esc_html__('Cant find Popup with specific ID for editing', 'ppsgen');
+      return esc_html__('Cant find Popup with specific ID for editing', 'popup-by-supsystic');
     }
     $options['obj_id'] = $objId;
     $this->assign('options', $options);
     $tabs = [
-      'template' => ['title' => __('Content', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('popup.edit.template_html', $options)],
-      'design' => ['title' => __('Design', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('popup.edit.design_html', $options)],
-      'options' => ['title' => __('When & where', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('popup.edit.options_html', $options)],
-      'stats' => ['title' => __('Stats', 'ppsgen'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('popup.edit.stats_html', $options)],
-      'custom_css' => ['title' => __('Custom CSS', 'ppsgen'), 'content' => $this->renderTpl('edit_popup_custom_css', 'popup')],
-      'custom_js_pro' => ['title' => __('Custom JS (PRO)', 'ppsgen'), 'content' => $this->getPopupCustomCodePromoHtml('js')],
+      'template' => ['title' => __('Content', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('popup.edit.template_html', $options)],
+      'design' => ['title' => __('Design', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('popup.edit.design_html', $options)],
+      'options' => ['title' => __('When & where', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('popup.edit.options_html', $options)],
+      'stats' => ['title' => __('Stats', 'popup-by-supsystic'), 'content' => $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('popup.edit.stats_html', $options)],
+      'custom_css' => ['title' => __('Custom CSS', 'popup-by-supsystic'), 'content' => $this->renderTpl('edit_popup_custom_css', 'popup')],
+      'custom_js_pro' => ['title' => __('Custom JS', 'popup-by-supsystic'), 'pro' => true, 'content' => $this->getPopupCustomCodePromoHtml('js')],
     ];
     $tabs = $this->getFrame()
       ->core('eventDispatcher')
@@ -235,7 +205,8 @@ class PopupViewPpsgen extends BaseViewPpsgen
       $popup['module_options'] = $this->getModel()->getAllOptions();
       $popup['settings'] = $this->getModel()->_prepareValueFromStore($popup['settings'], 'json');
       $popup['design'] = $this->getModel()->_prepareValueFromStore($popup['design'], 'json');
-      $fields = $popup['fields'];
+      // a popup without elements yet sends no fields (warning in the log)
+      $fields = $popup['fields'] ?? [];
       $forms = [];
       if (!empty($fields)) {
         foreach ($fields as $key => $field) {
@@ -255,12 +226,13 @@ class PopupViewPpsgen extends BaseViewPpsgen
       }
       $options = $popup;
     }
+    $sourceId = (int) ($popup['source_id'] ?? ($popup['id'] ?? 0));
     $options['obj_id'] = '999';
     if (empty($options)) {
-      return esc_html__('Cant find Options', 'ppsgen');
+      return esc_html__('Cant find Options', 'popup-by-supsystic');
     }
     if (empty($popup['fields'])) {
-      return esc_html__('Popup is empty', 'ppsgen');
+      return esc_html__('Popup is empty', 'popup-by-supsystic');
     }
     $this->assign('options', $options);
     $this->previewInlineCss = '';
@@ -269,7 +241,7 @@ class PopupViewPpsgen extends BaseViewPpsgen
     $helper = $this->getFrame()->core('helper');
     $css = $helper->minifyCss($this->buildPopupCss($options));
     $css .= 'div.ppsgenPopupOverlay-999 {display:flex !important;} div.ppsgenPopupWrapper-999 {display:flex !important;}';
-    $css .= $helper->minifyCss($helper->mergeCssRulesBySelector($helper->prepareFrontendCustomCss($options['settings']['custom_css'] ?? '', $options['obj_id'])));
+    $css .= $helper->minifyCss($helper->mergeCssRulesBySelector($helper->prepareFrontendCustomCss($helper->rekeyCustomCodeIds($options['settings']['custom_css'] ?? '', $sourceId, 999), $options['obj_id'])));
     $css .= $this->previewInlineCss;
 
     // Versioned by file time so the preview never shows a stale cached stylesheet
@@ -280,7 +252,7 @@ class PopupViewPpsgen extends BaseViewPpsgen
     $scripts = [includes_url('js/jquery/jquery.min.js'), PPSGEN_PLUGIN_URL . 'public/assets/libs/ppsgenselect/ppsgenselect.js', PPSGEN_PLUGIN_URL . 'public/assets/js/ppsgen.frontend.js', $ver('public/assets/js/ppsgen.frontend.popups.js')];
     $additionalScripts = $this->getFrame()->core('eventDispatcher')->applyFiltersOnce('popup.preview.load.scripts', []) ?? [];
     $additionalInlineScripts = '';
-    $additionalInlineScripts .= $helper->preparePreviewCustomJs($options['settings']['custom_js'] ?? '', $options['obj_id']);
+    $additionalInlineScripts .= $helper->preparePreviewCustomJs($helper->rekeyCustomCodeIds($options['settings']['custom_js'] ?? '', $sourceId, 999), $options['obj_id']);
     // The preview has no popup instance for the PRO step handler to bind to, so "Go to step" buttons get the
     // same behaviour here: hide every step, show the target one
     $additionalInlineScripts .= "<script>document.addEventListener('click', function (e) {\n"
@@ -355,13 +327,45 @@ class PopupViewPpsgen extends BaseViewPpsgen
           $popup['settings']['popup_anim_hide'] = $popup['design']['popup_anim_hide'];
         }
         $popupIsEnabled = $this->getModel()->popupIsEnabled($objId);
-        if (empty($popupIsEnabled)) {
+        // The list's live thumbnail (admins only, see module.php renderThumbPage) shows switched-off popups too
+        if (empty($popupIsEnabled) && empty($params['thumb'])) {
           return '';
         }
         if (!$forceshow) {
-          if (!$this->canShowPopup($popup)) {
+          // skip_where: Classic's [supsystic-show-popup] / [supsystic-popup-content] put a popup on the page whatever its page rules
+          $this->skipWhere = !empty($params['skip_where']);
+          $canShow = $this->canShowPopup($popup);
+          $this->skipWhere = false;
+          if (!$canShow) {
             return '';
           }
+        }
+        // Cd A/B test: the visitor may get a variant: its look and elements in place of this popup, counted as the
+        // variant; where and when it shows stays this popup's (Classic popups keep the Classic A/B)
+        if (empty($params['thumb']) && ($popup['settings']['layout'] ?? '') !== 'classic') {
+          require_once __DIR__ . '/ab.php';
+          $abPick = CesAbPpsgen::pick((int) $objId);
+          $abVariant = $abPick !== (int) $objId ? $this->getModel()->getPopupById($abPick) : null;
+          if (!empty($abVariant)) {
+            $variantSettings = $this->getModel()->_prepareValueFromStore($abVariant['settings'], 'json');
+            $variantSettings = is_array($variantSettings) ? $variantSettings : [];
+            $popup['design'] = $this->getModel()->_prepareValueFromStore($abVariant['design'], 'json');
+            $popup['design'] = is_array($popup['design']) ? $popup['design'] : [];
+            foreach (['custom_css', 'custom_js'] as $abKey) {
+              $popup['settings'][$abKey] = $variantSettings[$abKey] ?? '';
+            }
+            foreach (['show_overlay', 'popup_anim_show', 'popup_anim_hide'] as $abKey) {
+              if (!empty($popup['design'][$abKey])) {
+                $popup['settings'][$abKey] = $popup['design'][$abKey];
+              }
+            }
+            $objId = $abPick;
+          }
+        }
+        // A popup moved from Classic Popup keeps its own template: the Classic runtime shows it (classic_layout)
+        if (($popup['settings']['layout'] ?? '') === 'classic') {
+          $classic = $this->getModule()->classicLayout();
+          return $classic ? $classic->queuePopup($popup, $params) : '';
         }
         $fields = $this->getModel()->getPopupFields($objId);
         if (!empty($fields)) {
@@ -373,10 +377,10 @@ class PopupViewPpsgen extends BaseViewPpsgen
       }
     }
     if (empty($options) && !empty($objId)) {
-      return esc_html__('Cant find Popup with specific ID', 'ppsgen');
+      return esc_html__('Cant find Popup with specific ID', 'popup-by-supsystic');
     }
     if (empty($popup['fields'])) {
-      return esc_html__('Popup is empty', 'ppsgen');
+      return esc_html__('Popup is empty', 'popup-by-supsystic');
     }
     $options['obj_id'] = $objId;
     $this->assign('options', $options);
@@ -384,16 +388,43 @@ class PopupViewPpsgen extends BaseViewPpsgen
     $helper = $this->getFrame()->core('helper');
     $css = $helper->minifyCss($this->buildPopupCss($options));
     $css .= $helper->minifyCss($helper->mergeCssRulesBySelector($helper->prepareFrontendCustomCss($options['settings']['custom_css'] ?? '', $objId)));
+    // An @import (a font in Custom CSS, the popup's Google font) counts only before every rule of its stylesheet: on the
+    // site it ended up after the popup's own rules and was ignored (the preview already moved it up)
+    $css = $helper->moveCssImportsToTop($css);
     $this->loadFrontendPopupScripts();
     $popupStyleTitle = 'ppsgen-frontend-popups-' . $objId;
     wp_register_style($popupStyleTitle, false, [], PPSGEN_VERSION);
     wp_enqueue_style($popupStyleTitle);
     wp_add_inline_style($popupStyleTitle, $css);
+    $abBase = 0;
+    if (is_readable(__DIR__ . '/ab.php')) {
+      require_once __DIR__ . '/ab.php';
+      $abBase = class_exists('CesAbPpsgen') ? (int) CesAbPpsgen::baseOf((int) $objId, 'popup') : 0;
+    }
     wp_localize_script('ppsgen-frontend-popups', 'ppsgenFrontendPopup' . $objId, [
       'nonce_code' => wp_create_nonce('ppsgenPopupSubmit' . $objId),
       'popup_id' => $objId,
+      // for the analytics events (CES 2.3.0): the popup's name and, for an A/B variant, its main popup
+      'name' => (string) ($popup['name'] ?? ''),
+      'ab_base' => $abBase,
     ]);
-    $inlineScript = sprintf('var ppsgenPopupSettings_%d = %s;', $objId, json_encode($popup['settings']));
+    // What the front-end script reads; other parts may add to it (a popup migrated from Classic Popup gets its Classic
+    // id, submodules/classic_layout/native.php). Without a handler the settings are printed as they are
+    $frontendSettings = apply_filters('ppsgen_popup_frontend_settings', $popup['settings'], (int) $objId);
+    // the AI's JavaScript draft waits for a person in wp-admin: never on the page
+    if (is_array($frontendSettings)) {
+      unset($frontendSettings['ai_js_draft'], $frontendSettings['ai_js_draft_at']);
+    }
+    $inlineScript = sprintf('var ppsgenPopupSettings_%d = %s;', $objId, json_encode(is_array($frontendSettings) ? $frontendSettings : $popup['settings']));
+    // Settings › Popups › Popups per visit (CES 2.3.0), once per page
+    static $perVisitPrinted = false;
+    if (!$perVisitPrinted) {
+      $perVisitPrinted = true;
+      $perVisit = $this->getModel()->getPopupsPerVisit();
+      if ($perVisit > 0) {
+        $inlineScript = sprintf('var ppsgenPopupVisit = {"max": %d};', $perVisit) . "\n" . $inlineScript;
+      }
+    }
     wp_add_inline_script('ppsgen-frontend-popups', $inlineScript);
     $customJs = $helper->prepareFrontendCustomJs($options['settings']['custom_js'] ?? '', $objId);
     if ($customJs !== '') {
@@ -404,45 +435,48 @@ class PopupViewPpsgen extends BaseViewPpsgen
     return $html;
   }
 
+  /** @var bool Classic's [supsystic-show-popup] / [supsystic-popup-content]: the page rules do not apply (set by renderPopupView) */
+  protected $skipWhere = false;
+
+  // The signature stays canShowPopup($popup): CES PRO's view (PopupExtViewPpsgen) extends this class with the same one
   public function canShowPopup($popup)
   {
+    $skipWhere = $this->skipWhere;
     if (empty($popup['active'])) {
       return false;
     }
     $res = true;
     $settings = $popup['settings'] ?? [];
+    // A popup moved from Classic Popup: Classic's own server rules while its settings are the moved ones
+    // (submodules/classic_layout/rules.php); devices on the server (it does not use the CES front-end script)
+    $isClassic = ($settings['layout'] ?? '') === 'classic';
+    if ($isClassic) {
+      require_once __DIR__ . '/submodules/classic_layout/rules.php';
+    }
+    $classicWhere = $isClassic && ClassicLayoutRulesPpsgen::usesClassicWhere($settings);
     // $isAdmin = is_admin();
     // if ($isAdmin && empty($settings['show_in_admin_area'])) {
     //     return false;
     // }
-    // Check pages
-    global $post;
-    if (!empty($settings['show_pages']) && $settings['show_pages'] !== 'all' && $post) {
-      if (in_array($settings['show_pages'], ['show_on_pages', 'not_show_on_pages'])) {
-        $pagesList = !empty($settings['show_pages_list']) ? $settings['show_pages_list'] : [];
-        $match = in_array($post->ID, $pagesList);
-        if ($settings['show_pages'] === 'show_on_pages' && !$match) {
-          $res = false;
-        }
-        if ($settings['show_pages'] === 'not_show_on_pages' && $match) {
-          $res = false;
-        }
-      }
+    // Where: everywhere / only on the chosen pages, posts, products, terms and special pages; never on the excluded
+    // ones. Older keys (show_pages_list, show_categories_list, the "do not show" modes) are read by the same helper.
+    if (!$skipWhere && !($classicWhere ? ClassicLayoutRulesPpsgen::passesPages($settings) : PopupTargetingPpsgen::passesWhere($settings))) {
+      $res = false;
     }
-    // Check categories
-    if (!empty($settings['show_pages']) && in_array($settings['show_pages'], ['show_on_categories', 'not_show_on_categories']) && $post) {
-      $postCats = wp_get_post_categories($post->ID);
-      $catsList = !empty($settings['show_categories_list']) ? array_map('intval', explode(',', $settings['show_categories_list'])) : [];
-      $intersect = array_intersect($postCats, $catsList);
-      if ($settings['show_pages'] === 'show_on_categories' && empty($intersect)) {
-        $res = false;
-      }
-      if ($settings['show_pages'] === 'not_show_on_categories' && !empty($intersect)) {
-        $res = false;
-      }
+    if ($isClassic && !ClassicLayoutRulesPpsgen::passesDevices($settings)) {
+      $res = false;
+    }
+    // WooCommerce cart and customer rules (only while WooCommerce is active)
+    if ($res && !PopupTargetingPpsgen::passesWoo($settings)) {
+      $res = false;
     }
     // Check post types
-    if (!empty($settings['hide_for_post_types_action']) && !empty($settings['hide_for_post_types']) && $post) {
+    global $post;
+    if ($isClassic) {
+      if (!ClassicLayoutRulesPpsgen::passesPostTypes($settings)) {
+        $res = false;
+      }
+    } elseif (!empty($settings['hide_for_post_types_action']) && !empty($settings['hide_for_post_types']) && $post) {
       $action = $settings['hide_for_post_types_action'];
       $types = $settings['hide_for_post_types'];
       $postType = $post->post_type;
@@ -456,7 +490,11 @@ class PopupViewPpsgen extends BaseViewPpsgen
     }
     // Check IPs
     $userIp = $this->getFrame()->core('request')->getServerVar('REMOTE_ADDR');
-    if (!empty($settings['hide_for_ips_action']) && !empty($settings['hide_for_ips'])) {
+    if ($isClassic) {
+      if (!ClassicLayoutRulesPpsgen::passesIps($settings)) {
+        $res = false;
+      }
+    } elseif (!empty($settings['hide_for_ips_action']) && !empty($settings['hide_for_ips'])) {
       $action = $settings['hide_for_ips_action'];
       $ips = array_map('trim', explode(',', $settings['hide_for_ips']));
       $match = in_array($userIp, $ips);
@@ -471,7 +509,11 @@ class PopupViewPpsgen extends BaseViewPpsgen
     $acceptLang = $this->getFrame()->core('request')->getServerVar('HTTP_ACCEPT_LANGUAGE');
     $userLangs = array_map('trim', explode(',', $acceptLang));
     $primaryLang = !empty($userLangs[0]) ? substr($userLangs[0], 0, 2) : '';
-    if (!empty($settings['hide_for_languages_action']) && !empty($settings['hide_for_languages'])) {
+    if ($isClassic) {
+      if (!ClassicLayoutRulesPpsgen::passesLanguages($settings)) {
+        $res = false;
+      }
+    } elseif (!empty($settings['hide_for_languages_action']) && !empty($settings['hide_for_languages'])) {
       $action = $settings['hide_for_languages_action'];
       $langs = $settings['hide_for_languages'];
       $match = in_array($primaryLang, $langs);
@@ -489,15 +531,23 @@ class PopupViewPpsgen extends BaseViewPpsgen
         $res = false;
       }
     }
-    // Check URL match
-    if (!empty($settings['hide_preg_url_action']) && !empty($settings['hide_preg_url'])) {
+    // Check URL match. Moved Classic popups: put on the page by a Classic shortcode they skip the URL and referrer
+    // rules (Classic's footer list did); while the URL rule is the moved one, Classic's regex check applies
+    $classicShortcode = $isClassic && $skipWhere;
+    if ($classicShortcode) {
+      // nothing: Classic did not check them
+    } elseif ($isClassic && ClassicLayoutRulesPpsgen::usesClassicUrl($settings)) {
+      if (!ClassicLayoutRulesPpsgen::passesUrl($settings)) {
+        $res = false;
+      }
+    } elseif (!empty($settings['hide_preg_url_action']) && !empty($settings['hide_preg_url'])) {
       $match = $this->urlMatchesPatterns((string) $this->getFrame()->core('request')->getServerVar('REQUEST_URI'), (string) $settings['hide_preg_url']);
       if (($settings['hide_preg_url_action'] === 'show' && !$match) || ($settings['hide_preg_url_action'] === 'hide' && $match)) {
         $res = false;
       }
     }
     // Check search engines / social media the visitor came from
-    if (!empty($settings['hide_for_search_engines_action']) && !empty($settings['hide_for_search_engines'])) {
+    if (!$classicShortcode && !empty($settings['hide_for_search_engines_action']) && !empty($settings['hide_for_search_engines'])) {
       $referer = (string) $this->getFrame()->core('request')->getServerVar('HTTP_REFERER');
       $match = false;
       foreach ((array) $settings['hide_for_search_engines'] as $engine) {
@@ -522,41 +572,33 @@ class PopupViewPpsgen extends BaseViewPpsgen
     if (!empty($settings['show_for_logged_in']) && !$isLoggedIn) {
       $res = false;
     }
-    // Check date
-    $now = current_time('timestamp');
-    if (!empty($settings['show_date'])) {
-      $from = strtotime($settings['show_date_from'] ?? '1970-01-01');
-      $to = strtotime($settings['show_date_to'] ?? '2038-01-01');
-      if ($now < $from || $now > $to) {
+    // Countries (Free since 2.3.0): the GeoLite add-on when installed, else the Sypex Geo database shipped with CES
+    // a popup moved from Classic by an earlier 2.3.0 build kept its countries under pro_ keys
+    if (empty($settings['hide_for_countries_action']) && !empty($settings['pro_hide_for_countries_action']) && in_array($settings['pro_hide_for_countries_action'], ['show', 'hide'], true)) {
+      $settings['hide_for_countries_action'] = $settings['pro_hide_for_countries_action'];
+      $settings['hide_for_countries'] = $settings['pro_hide_for_countries'] ?? [];
+    }
+    if ($res && !empty($settings['hide_for_countries_action']) && !empty($settings['hide_for_countries'])) {
+      require_once __DIR__ . '/geo/geo.php';
+      $country = PopupGeoPpsgen::countryCode(PopupGeoPpsgen::ip($isClassic));
+      if (!PopupGeoPpsgen::listRule((string) $settings['hide_for_countries_action'], (array) $settings['hide_for_countries'], $country)) {
         $res = false;
       }
     }
-    // Check time
-    if (!empty($settings['show_time'])) {
-      $fromH = (int) ($settings['show_time_from_hours'] ?? 0);
-      $fromM = (int) ($settings['show_time_from_minutes'] ?? 0);
-      $toH = (int) ($settings['show_time_to_hours'] ?? 23);
-      $toM = (int) ($settings['show_time_to_minutes'] ?? 59);
-
-      $timestamp = current_time('timestamp');
-      $currentH = (int) gmdate('H', $timestamp);
-      $currentM = (int) gmdate('i', $timestamp);
-
-      $fromTime = $fromH * 60 + $fromM;
-      $toTime = $toH * 60 + $toM;
-      $currentTime = $currentH * 60 + $currentM;
-
-      if ($currentTime < $fromTime || $currentTime > $toTime) {
-        $res = false;
+    // Schedule, site time zone: dates (the end day counts in full), time of day (a start later than the end runs past
+    // midnight), days of the week (older popups: show_time_*_hours / _minutes and show_days '1' are read too).
+    // Moved Classic popups: dates and days as Classic had them; the time of day is checked in the visitor's browser by
+    // the Classic runtime
+    if ($res && $isClassic) {
+      if ($classicWhere) {
+        $res = ClassicLayoutRulesPpsgen::passesSchedule($settings);
+      } else {
+        $withoutTime = $settings;
+        $withoutTime['show_time'] = 0;
+        $res = PopupTargetingPpsgen::passesSchedule($withoutTime);
       }
-    }
-    // Check days
-    if (!empty($settings['show_days'])) {
-      $timestamp = current_time('timestamp');
-      $currentDay = strtolower(gmdate('l', $timestamp));
-      if (!in_array($currentDay, $settings['show_days'])) {
-        return false;
-      }
+    } elseif ($res && !PopupTargetingPpsgen::passesSchedule($settings)) {
+      $res = false;
     }
 
     if ($res) {
@@ -606,6 +648,33 @@ class PopupViewPpsgen extends BaseViewPpsgen
     wp_enqueue_script('ppsgen-frontend-popups');
   }
 
+  /**
+   * CES 2.4 list styles: markers of the lists in the popup's texts ('' = the theme's own lists, as before)
+   */
+  protected function cesListCss(string $popupClass, string $style, string $color): string
+  {
+    $markers = ['check' => '"\2713"', 'dot' => '"\2022"', 'dash' => '"\2014"', 'arrow' => '"\2192"', 'star' => '"\2605"', 'square' => '"\25A0"', 'plus' => '"+"'];
+    $all = array_merge(array_keys($markers), ['check-circle', 'number', 'number-circle']);
+    if (!in_array($style, $all, true) || !preg_match('/^[A-Za-z0-9_-]+$/', $popupClass)) {
+      return '';
+    }
+    $color = preg_match('/^#[0-9a-fA-F]{3,8}$/', $color) ? $color : 'currentColor';
+    $root = ".{$popupClass} .ppsgenPopupContent";
+    $css = "{$root} ul, {$root} ol { list-style: none; padding-left: 0; margin-left: 0; counter-reset: ces-li; }";
+    $css .= "{$root} ul li, {$root} ol li { position: relative; padding-left: 1.7em; margin: 0 0 .35em; counter-increment: ces-li; }";
+    $css .= "{$root} ul li::before, {$root} ol li::before { position: absolute; left: 0; top: 0; color: {$color}; font-weight: 700; }";
+    if (isset($markers[$style])) {
+      $css .= "{$root} ul li::before, {$root} ol li::before { content: {$markers[$style]}; }";
+    } elseif ($style === 'check-circle') {
+      $css .= "{$root} ul li::before, {$root} ol li::before { content: '\\2713'; top: .15em; width: 1.2em; height: 1.2em; border-radius: 50%; background: {$color}; color: #fff; font-size: .75em; line-height: 1.2em; text-align: center; }";
+    } elseif ($style === 'number') {
+      $css .= "{$root} ul li::before, {$root} ol li::before { content: counter(ces-li) \".\"; }";
+    } else {
+      $css .= "{$root} ul li::before, {$root} ol li::before { content: counter(ces-li); top: .1em; width: 1.35em; height: 1.35em; border-radius: 50%; background: {$color}; color: #fff; font-size: .78em; line-height: 1.35em; text-align: center; }";
+    }
+    return $css;
+  }
+
   public function buildPopupCss($options)
   {
     $design = !empty($options['design']) ? $options['design'] : '';
@@ -631,6 +700,11 @@ class PopupViewPpsgen extends BaseViewPpsgen
      padding-right: {$paddingR}{$paddingRU};
     }";
     $component->setCss($cssLine);
+    // The card padding (px only; a share of the width cannot be used in top / right) for the close button on phones:
+    // it sits in the content box, so its offsets count from inside the padding (ppsgen.frontend.popups.css)
+    $padTopVar = $paddingTU === 'px' && is_numeric($paddingT) ? (float) $paddingT : 0;
+    $padRightVar = $paddingRU === 'px' && is_numeric($paddingR) ? (float) $paddingR : 0;
+    $component->setCss(".{$popupClass} { --ppsgen-pad-top: {$padTopVar}px; --ppsgen-pad-right: {$padRightVar}px; }");
 
     // Popup Width
     $widthSelect = $component->value($design['popup_width_select'] ?? null, 'manual');
@@ -1013,6 +1087,10 @@ class PopupViewPpsgen extends BaseViewPpsgen
     if ($closeStyle == 'circle') {
       $cssLine .= 'border-radius:50%;';
     }
+    // CES 2.4 close button styles: a soft shadow when the chosen style has one (new key, absent on older popups)
+    if (($design['popup_close_shadow'] ?? '') === '1') {
+      $cssLine .= 'box-shadow:0 4px 14px rgba(0,0,0,.22);';
+    }
     $cssLine .= '}';
     $component->setCss($cssLine);
 
@@ -1022,6 +1100,12 @@ class PopupViewPpsgen extends BaseViewPpsgen
       border:{$closeBorder}{$closeBorderUnit} {$closeBorderStyle} {$closeBorderColorHover};
     }";
     $component->setCss($cssLine);
+
+    // CES 2.4 list styles (Design → Styles → Lists): markers of the lists in the popup texts, in the theme colour
+    $listCss = $this->cesListCss($popupClass, (string) ($design['ces_list_style'] ?? ''), (string) ($design['ces_theme_accent'] ?? ($design['ces_theme_main'] ?? '')));
+    if ($listCss !== '') {
+      $component->setCss($listCss);
+    }
 
     $css = $component->getGoogleFontImportCss(true) . $this->getFrame()->core('helper')->mergeCssRulesBySelector($component->getCss());
     $component->cleanCss();
@@ -1074,6 +1158,40 @@ class PopupViewPpsgen extends BaseViewPpsgen
     }
     $html .= '</div>';
     return $html;
+  }
+
+  /**
+   * The player address for a video page address: https://www.youtube.com/watch?v=ID (also m., music., youtu.be/ID,
+   * /shorts/ID, /live/ID) → https://www.youtube.com/embed/ID (a start time kept), https://vimeo.com/ID →
+   * https://player.vimeo.com/video/ID. Any other address (an embed address too) is returned as it is.
+   */
+  protected function videoEmbedUrl(string $url): string
+  {
+    $parts = wp_parse_url($url);
+    $host = strtolower((string) ($parts['host'] ?? ''));
+    $path = (string) ($parts['path'] ?? '');
+    $query = [];
+    if (!empty($parts['query'])) {
+      parse_str((string) $parts['query'], $query);
+    }
+    $id = '';
+    if (preg_match('/(^|\.)youtube\.com$/', $host)) {
+      if ($path === '/watch' && !empty($query['v']) && is_string($query['v'])) {
+        $id = $query['v'];
+      } elseif (preg_match('#^/(shorts|live)/([A-Za-z0-9_-]{6,})#', $path, $m)) {
+        $id = $m[2];
+      }
+    } elseif ($host === 'youtu.be' && preg_match('#^/([A-Za-z0-9_-]{6,})#', $path, $m)) {
+      $id = $m[1];
+    }
+    if ($id !== '' && preg_match('/^[A-Za-z0-9_-]{6,20}$/', $id)) {
+      $start = isset($query['t']) && is_string($query['t']) ? (int) $query['t'] : (isset($query['start']) && is_string($query['start']) ? (int) $query['start'] : 0);
+      return 'https://www.youtube.com/embed/' . $id . ($start > 0 ? '?start=' . $start : '');
+    }
+    if (preg_match('/(^|\.)vimeo\.com$/', $host) && $host !== 'player.vimeo.com' && preg_match('#^/(\d{5,})(?:/([0-9a-f]{6,}))?#', $path, $m)) {
+      return 'https://player.vimeo.com/video/' . $m[1] . (!empty($m[2]) ? '?h=' . $m[2] : '');
+    }
+    return $url;
   }
 
   public function popupFrontendRenderField($field)
@@ -1172,8 +1290,16 @@ class PopupViewPpsgen extends BaseViewPpsgen
       case 'iframe':
         $frameUrl = $component->nvalue($field['settings']['iframe_url'] ?? '');
         if (!$frameUrl) {
+          // No address yet: the editor and the site owner see where the video goes; visitors see nothing (the
+          // element is :empty and hidden, not a blank 16:9 hole)
+          if (!empty($this->renderPreview) || current_user_can('manage_options')) {
+            return '<div class="ppsgenVideoEmpty"><span>' . esc_html__('Add a YouTube or Vimeo link', 'popup-by-supsystic') . '</span></div>';
+          }
           return '';
         }
+        // A page address of a video (youtube.com/watch, youtu.be, Shorts, vimeo.com/123) cannot be shown in a frame:
+        // use the player address of the same video
+        $frameUrl = $this->videoEmbedUrl((string) $frameUrl);
         if (strpos($frameUrl, 'youtube.com') !== false || strpos($frameUrl, 'youtu.be') !== false) {
           if (strpos($frameUrl, 'enablejsapi=1') === false) {
             if (strpos($frameUrl, '?') !== false) {
@@ -1207,14 +1333,18 @@ class PopupViewPpsgen extends BaseViewPpsgen
         if (!empty($buttonRel)) {
           $btnHtml .= ' rel="' . esc_attr($buttonRel) . '"';
         }
-        if (!empty($iconTarget)) {
+        // "Open in" of the button (it read the icon's setting, so New tab was never applied)
+        if (!empty($buttonTarget)) {
           $btnHtml .= ' target="' . esc_attr($buttonTarget) . '"';
         }
         if (!empty($buttonUrl)) {
           $btnHtml .= ' href="' . esc_url($buttonUrl) . '"';
         }
         $btnHtml .= '>';
-        $btnHtml .= '<button data-type="' . esc_attr($buttonType) . '" data-to-step="' . esc_attr($buttonStepSlug) . '">';
+        // CES 2.3.0 quiz (PRO): the points of this answer
+        $quizScore = trim((string) $component->nvalue($field['settings']['quiz_score'] ?? ''));
+        $quizAttr = $quizScore !== '' && is_numeric($quizScore) ? ' data-quiz="' . esc_attr((string) (float) $quizScore) . '"' : '';
+        $btnHtml .= '<button data-type="' . esc_attr($buttonType) . '" data-to-step="' . esc_attr($buttonStepSlug) . '"' . $quizAttr . '>';
         $btnHtml .= esc_html($buttonText);
         $btnHtml .= '</button></a>';
         return $btnHtml;
@@ -1294,12 +1424,12 @@ class PopupViewPpsgen extends BaseViewPpsgen
         $showMinutes = $component->value($field['settings']['timer_show_minutes'] ?? null, '1');
         $showSeconds = $component->value($field['settings']['timer_show_seconds'] ?? null, '1');
         $showLabel = $component->nvalue($field['settings']['timer_show_label'] ?? 'under');
-        $labelYear = $component->nvalue($field['settings']['timer_label_year'] ?? '') ?: __('Years', 'ppsgen');
-        $labelMonth = $component->nvalue($field['settings']['timer_label_month'] ?? '') ?: __('Months', 'ppsgen');
-        $labelDay = $component->nvalue($field['settings']['timer_label_day'] ?? '') ?: __('Days', 'ppsgen');
-        $labelHour = $component->nvalue($field['settings']['timer_label_hour'] ?? '') ?: __('Hours', 'ppsgen');
-        $labelMinute = $component->nvalue($field['settings']['timer_label_minute'] ?? '') ?: __('Minutes', 'ppsgen');
-        $labelSecond = $component->nvalue($field['settings']['timer_label_second'] ?? '') ?: __('Seconds', 'ppsgen');
+        $labelYear = $component->nvalue($field['settings']['timer_label_year'] ?? '') ?: __('Years', 'popup-by-supsystic');
+        $labelMonth = $component->nvalue($field['settings']['timer_label_month'] ?? '') ?: __('Months', 'popup-by-supsystic');
+        $labelDay = $component->nvalue($field['settings']['timer_label_day'] ?? '') ?: __('Days', 'popup-by-supsystic');
+        $labelHour = $component->nvalue($field['settings']['timer_label_hour'] ?? '') ?: __('Hours', 'popup-by-supsystic');
+        $labelMinute = $component->nvalue($field['settings']['timer_label_minute'] ?? '') ?: __('Minutes', 'popup-by-supsystic');
+        $labelSecond = $component->nvalue($field['settings']['timer_label_second'] ?? '') ?: __('Seconds', 'popup-by-supsystic');
         $timerSize = $component->nvalue($field['settings']['timer_size'] ?? 'm');
         $timerStyle = $component->nvalue($field['settings']['timer_style'] ?? 'black');
         $timerShape = $component->nvalue($field['settings']['timer_shape'] ?? 'rounded');
@@ -1576,6 +1706,15 @@ class PopupViewPpsgen extends BaseViewPpsgen
       $cssLine .= "
       text-shadow: {$textShadowT}{$textShadowTU} {$textShadowR}{$textShadowRU} {$textShadowL}{$textShadowLU} {$textShadowColor};
     ";
+    }
+
+    // CES 2.4 button styles (Design → Styles → Buttons): caps or an underlined link, only when a style set them
+    $cesTransform = (string) ($settings['ces_text_transform'] ?? '');
+    if (in_array($cesTransform, ['uppercase', 'lowercase', 'capitalize'], true)) {
+      $cssLine .= " text-transform: {$cesTransform}; letter-spacing: .06em; ";
+    }
+    if (($settings['ces_text_decoration'] ?? '') === 'underline') {
+      $cssLine .= ' text-decoration: underline; text-underline-offset: 4px; ';
     }
 
     // Border

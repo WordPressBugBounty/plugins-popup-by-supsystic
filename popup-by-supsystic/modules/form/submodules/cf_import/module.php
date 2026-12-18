@@ -46,9 +46,9 @@ class CfImportSubmodulePpsgen extends BaseModulePpsgen
   public function registerPageMeta($data)
   {
     $data[self::TAB] = [
-      'page_title' => __('Move from Contact Form', 'ppsgen'),
-      'admin_title' => __('Move from Contact Form', 'ppsgen'),
-      'menu_title' => __('Move from Contact Form', 'ppsgen'),
+      'page_title' => __('Move from Contact Form', 'popup-by-supsystic'),
+      'admin_title' => __('Move from Contact Form', 'popup-by-supsystic'),
+      'menu_title' => __('Move from Contact Form', 'popup-by-supsystic'),
     ];
     return $data;
   }

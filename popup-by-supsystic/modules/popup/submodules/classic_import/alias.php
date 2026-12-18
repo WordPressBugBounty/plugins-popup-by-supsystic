@@ -46,7 +46,8 @@ class ClassicImportAliasPpsgen
   /** The Classic shortcodes of a switched popup print the CES ones */
   public static function shortcode($out, $tag, $attr)
   {
-    if (!in_array($tag, ['supsystic-show-popup', 'supsystic-popup', 'supsystic-popup-content'], true)) {
+    // An earlier handler answered (a popup migrated to the CES design: classic_layout/native.php)
+    if ($out !== false || !in_array($tag, ['supsystic-show-popup', 'supsystic-popup', 'supsystic-popup-content'], true)) {
       return $out;
     }
     $cesId = self::cesIdFor($attr);

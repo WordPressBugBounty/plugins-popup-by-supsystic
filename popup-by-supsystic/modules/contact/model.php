@@ -222,6 +222,32 @@ class ContactModelPpsgen extends BaseModelPpsgen
       $where[] = 'DATE(c.created_at) = %s';
       $where_values[] = sanitize_text_field($args['filters']['created_at']);
     }
+    // CES 2.3.0 list: state from the engagement stats (hot / warm / … / new incoming email), kept 15 min
+    if (!empty($args['filters']['state'])) {
+      require_once __DIR__ . '/states.php';
+      $stateIds = ContactStatesPpsgen::ids($this, (string) $args['filters']['state']);
+      if ($stateIds !== null) {
+        $where[] = $stateIds ? 'c.id IN (' . implode(',', array_map('intval', $stateIds)) . ')' : '1=0';
+      }
+    }
+    // CES 2.3.0: the contacts in a manual list
+    if (!empty($args['filters']['list_member'])) {
+      if ($this->ensureListMembersTable()) {
+        $where[] = "c.id IN (SELECT lm.contact_id FROM {$wpdb->prefix}ppsgen_contact_list_members lm WHERE lm.list_id = %s)";
+        $where_values[] = (string) $args['filters']['list_member'];
+      } else {
+        $where[] = '1=0';
+      }
+    }
+    // CES 2.3.0: the contacts an automation's entry rules match now (see EcaModelPpsgen::getEntryMatchIdsSql())
+    if (!empty($args['filters']['eca_entry'])) {
+      $ecaModule = $this->getFrame()->getModule('ecaExt') ?: $this->getFrame()->getModule('eca');
+      if ($ecaModule && method_exists($ecaModule->getModel(), 'getEntryMatchIdsSql')) {
+        [$entrySql, $entryParams] = $ecaModule->getModel()->getEntryMatchIdsSql((int) $args['filters']['eca_entry']);
+        $where[] = "c.id IN (SELECT ecam.id FROM ({$entrySql}) ecam)";
+        $where_values = array_merge($where_values, $entryParams);
+      }
+    }
     $selectedTagIds = [];
     if (!empty($args['filters']['dynamic']['tag_titles'])) {
       $selectedTagIds = $args['filters']['dynamic']['tag_titles'];
@@ -253,10 +279,17 @@ class ContactModelPpsgen extends BaseModelPpsgen
     $having = [];
     $having_values = [];
     if (!empty($args['filters']['dynamic']) && is_array($args['filters']['dynamic'])) {
+      // dynamic_exact (CES 2.3.0, the AI with personal data off): these fields match only the whole value
+      $exactSlugs = isset($args['filters']['dynamic_exact']) && is_array($args['filters']['dynamic_exact']) ? $args['filters']['dynamic_exact'] : [];
       foreach ($args['filters']['dynamic'] as $slug => $value) {
         if ($value !== '' && in_array($slug, $validatedDynamicFields, true)) {
-          $having[] = "`$slug` LIKE %s";
-          $having_values[] = '%' . $wpdb->esc_like($value) . '%';
+          if (in_array($slug, $exactSlugs, true)) {
+            $having[] = "`$slug` = %s";
+            $having_values[] = (string) $value;
+          } else {
+            $having[] = "`$slug` LIKE %s";
+            $having_values[] = '%' . $wpdb->esc_like($value) . '%';
+          }
         }
       }
     }
@@ -356,6 +389,25 @@ class ContactModelPpsgen extends BaseModelPpsgen
         ) AS ecaIncomingSort ON ecaIncomingSort.contact_id = c.id";
         $selectParts[] = "COALESCE(MAX(ecaIncomingSort.last_incoming_email_at), '{$fallbackDate}')";
       }
+
+      // CES 2.3.0: purchases count too, as in the "Last seen" column (a conversion by contact or by its email)
+      if ($this->getFrame()->core('installer')->exist('ppsgen_eca_conversions')) {
+        $emailFieldId = (int) $wpdb->get_var("SELECT id FROM {$wpdb->prefix}ppsgen_contact_fields WHERE slug = 'email' LIMIT 1");
+        $joins[] = "LEFT JOIN (
+          SELECT convAt.contact_id, MAX(convAt.at) AS last_conversion_at FROM (
+            SELECT contact_id, COALESCE(converted_at, created_at) AS at
+            FROM {$wpdb->prefix}ppsgen_eca_conversions
+            WHERE contact_id > 0
+            UNION ALL
+            SELECT v.contact_id, COALESCE(cv.converted_at, cv.created_at) AS at
+            FROM {$wpdb->prefix}ppsgen_eca_conversions cv
+            INNER JOIN {$wpdb->prefix}ppsgen_contact_field_values v ON v.field_id = {$emailFieldId} AND v.value = cv.conversion_email
+            WHERE cv.conversion_email <> ''
+          ) AS convAt
+          GROUP BY convAt.contact_id
+        ) AS ecaConvSort ON ecaConvSort.contact_id = c.id";
+        $selectParts[] = "COALESCE(MAX(ecaConvSort.last_conversion_at), '{$fallbackDate}')";
+      }
     }
 
     if ($this->getFrame()->useModule('form')) {
@@ -391,11 +443,15 @@ class ContactModelPpsgen extends BaseModelPpsgen
       }
       $wpdb->delete("{$wpdb->prefix}ppsgen_contact_field_values", ['contact_id' => $cg_id]);
       $wpdb->delete("{$wpdb->prefix}ppsgen_contact_to_tags", ['contact_id' => $cg_id]);
+      // CES 2.3.0: out of the manual lists too
+      if ($this->ensureListMembersTable()) {
+        $wpdb->delete("{$wpdb->prefix}ppsgen_contact_list_members", ['contact_id' => $cg_id]);
+      }
       $deleteSubmits = !empty($this->getOption('delete_related_form_submits', 'options', 0, 'contact')) ? $this->getOption('delete_related_form_submits', 'options', 0, 'contact') : true;
       if (!empty($deleteSubmits)) {
         $wpdb->delete("{$wpdb->prefix}ppsgen_form_submits", ['contact_id' => $cg_id]);
       }
-      return $wpdb->delete('wp_ppsgen_contacts', ['id' => $cg_id]);
+      return $wpdb->delete("{$wpdb->prefix}ppsgen_contacts", ['id' => $cg_id]);
     }
     return false;
   }
@@ -464,6 +520,14 @@ class ContactModelPpsgen extends BaseModelPpsgen
       'email' => $emailValue,
       'wp_user_id' => (int) ($contactRow['wp_user_id'] ?? 0),
     ]);
+  }
+
+  // CES 2.3.0 (B203): how a WP user reads in the contact's "Link to a WP user" search: name — email (#id)
+  public function wpUserLabel($user): string
+  {
+    $name = trim((string) ($user->display_name ?? ''));
+    $email = (string) ($user->user_email ?? '');
+    return ($name !== '' ? $name : (string) ($user->user_login ?? '')) . ($email !== '' ? ' — ' . $email : '') . ' (#' . (int) $user->ID . ')';
   }
 
   public function searchContactLookupItems(string $query, int $limit = 10): array
@@ -535,13 +599,13 @@ class ContactModelPpsgen extends BaseModelPpsgen
     $label = $email !== ''
       ? sprintf(
         /* translators: 1: contact id, 2: contact email */
-        __('(%1$d) %2$s', 'ppsgen'),
+        __('(%1$d) %2$s', 'popup-by-supsystic'),
         $contactId,
         $email
       )
       : sprintf(
         /* translators: %d: contact id */
-        __('Contact #%d', 'ppsgen'),
+        __('Contact #%d', 'popup-by-supsystic'),
         $contactId
       );
     return [
@@ -593,7 +657,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
       'label' => 'Inactive',
       'activity_state' => 'No Flow',
       'last_activity_at' => '',
-      'last_activity_text' => __('No activity yet', 'ppsgen'),
+      'last_activity_text' => __('No activity yet', 'popup-by-supsystic'),
       'open_total' => 0,
       'open_suspicious_total' => 0,
       'open_live_total' => 0,
@@ -630,7 +694,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
       'conversion_paid_total' => 0,
       'conversion_paid_value_label' => '0',
       'conversion_last_at' => '',
-      'conversion_last_text' => __('No conversions yet', 'ppsgen'),
+      'conversion_last_text' => __('No conversions yet', 'popup-by-supsystic'),
       'conversion_last_product_name' => '',
       'conversion_value_by_currency' => [],
       'woo_orders_total' => 0,
@@ -684,7 +748,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
         }
         $stats['last_activity_text'] = sprintf(
           /* translators: %s: human readable time diff */
-          __('%s ago', 'ppsgen'),
+          __('%s ago', 'popup-by-supsystic'),
           human_time_diff($lastTs, current_time('timestamp')),
         );
       }
@@ -695,25 +759,25 @@ class ContactModelPpsgen extends BaseModelPpsgen
     $stats['percent'] = $score;
 
     if ((int) $stats['active_flows'] > 0) {
-      $stats['activity_state'] = __('Active Flow', 'ppsgen');
+      $stats['activity_state'] = __('Active Flow', 'popup-by-supsystic');
     } elseif ((int) $stats['finished_flows'] > 0) {
-      $stats['activity_state'] = __('Finished', 'ppsgen');
+      $stats['activity_state'] = __('Finished', 'popup-by-supsystic');
     } elseif ((int) $stats['unsubscribed_flows'] > 0) {
-      $stats['activity_state'] = __('Unsubscribed', 'ppsgen');
+      $stats['activity_state'] = __('Unsubscribed', 'popup-by-supsystic');
     } elseif ((int) $stats['exited_flows'] > 0) {
-      $stats['activity_state'] = __('Exited', 'ppsgen');
+      $stats['activity_state'] = __('Exited', 'popup-by-supsystic');
     }
 
     if ((int) $stats['unsubscribed_flows'] > 0 && (int) $stats['active_flows'] === 0 && $score < 20) {
-      $stats['label'] = __('Unsubscribed', 'ppsgen');
+      $stats['label'] = __('Unsubscribed', 'popup-by-supsystic');
     } elseif ($score >= 75) {
-      $stats['label'] = __('Hot', 'ppsgen');
+      $stats['label'] = __('Hot', 'popup-by-supsystic');
     } elseif ($score >= 45) {
-      $stats['label'] = __('Medium', 'ppsgen');
+      $stats['label'] = __('Medium', 'popup-by-supsystic');
     } elseif ($score >= 20) {
-      $stats['label'] = __('Cold', 'ppsgen');
+      $stats['label'] = __('Cold', 'popup-by-supsystic');
     } else {
-      $stats['label'] = __('Inactive', 'ppsgen');
+      $stats['label'] = __('Inactive', 'popup-by-supsystic');
     }
 
     return $stats;
@@ -824,7 +888,8 @@ class ContactModelPpsgen extends BaseModelPpsgen
 
         $statsByContact[$contactId]['conversion_total']++;
         $status = sanitize_key((string) ($row['status'] ?? ''));
-        if ($status === 'paid') {
+        // paid and completed are money taken (a completed WooCommerce order was paid first)
+        if ($status === 'paid' || $status === 'completed') {
           $statsByContact[$contactId]['conversion_paid_total']++;
           $currency = strtoupper(preg_replace('/[^A-Z0-9]/', '', strtoupper((string) ($row['currency'] ?? ''))));
           if (!isset($statsByContact[$contactId]['conversion_value_by_currency'][$currency])) {
@@ -854,7 +919,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
         $lastTs = strtotime((string) $statsByContact[$contactId]['conversion_last_at']);
         if (!empty($lastTs)) {
           $statsByContact[$contactId]['conversion_last_text'] = sprintf(
-            __('%s ago', 'ppsgen'),
+            __('%s ago', 'popup-by-supsystic'),
             human_time_diff($lastTs, current_time('timestamp')),
           );
         }
@@ -1216,6 +1281,15 @@ class ContactModelPpsgen extends BaseModelPpsgen
     foreach ($statsByContact as $contactId => $stats) {
       $statsByContact[$contactId] = $this->finalizeEngagementStats($stats);
     }
+    // B223: a bounced address (a bounce tag or a delivery-failure mark) is the contact's state, whatever the
+    // engagement score says (it was counted as Cold)
+    require_once __DIR__ . '/bounce.php';
+    foreach (CesBouncePpsgen::ids(array_keys($statsByContact)) as $bouncedId) {
+      if (isset($statsByContact[$bouncedId])) {
+        $statsByContact[$bouncedId]['label'] = __('Bounced', 'popup-by-supsystic');
+        $statsByContact[$bouncedId]['bounced'] = true;
+      }
+    }
 
     return $statsByContact;
   }
@@ -1239,11 +1313,11 @@ class ContactModelPpsgen extends BaseModelPpsgen
         $timeline[] = [
           'side' => 'system',
         'type' => 'contact_created',
-        'badge' => __('System', 'ppsgen'),
-        'title' => __('Contact profile was created', 'ppsgen'),
+        'badge' => __('System', 'popup-by-supsystic'),
+        'title' => __('Contact profile was created', 'popup-by-supsystic'),
         'text' => !empty($contact['wp_user_id'])
-          ? sprintf(__('Linked WordPress user ID: %d', 'ppsgen'), (int) $contact['wp_user_id'])
-          : __('The contact record was added to the CRM.', 'ppsgen'),
+          ? sprintf(__('Linked WordPress user ID: %d', 'popup-by-supsystic'), (int) $contact['wp_user_id'])
+          : __('The contact record was added to the CRM.', 'popup-by-supsystic'),
         'time' => (string) ($contact['created_at'] ?? ''),
         'time_ts' => !empty($contact['created_at']) ? strtotime($contact['created_at']) : 0,
         'meta' => [],
@@ -1285,8 +1359,8 @@ class ContactModelPpsgen extends BaseModelPpsgen
         $initiator = (string) ($group['initiator'] ?? 'system');
         $side = $initiator === 'form_submit' ? 'user' : 'system';
         $badge = $initiator === 'form_submit'
-          ? __('User', 'ppsgen')
-          : ($initiator === 'admin' ? __('Admin', 'ppsgen') : __('System', 'ppsgen'));
+          ? __('User', 'popup-by-supsystic')
+          : ($initiator === 'admin' ? __('Admin', 'popup-by-supsystic') : __('System', 'popup-by-supsystic'));
         $changes = !empty($group['changes']) && is_array($group['changes']) ? $group['changes'] : [];
         if (empty($changes)) {
           continue;
@@ -1296,7 +1370,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
         foreach ($changes as $change) {
           $fieldIds[] = (int) ($change['field_id'] ?? 0);
           $textParts[] = sprintf(
-            __('%1$s: %2$s -> %3$s', 'ppsgen'),
+            __('%1$s: %2$s -> %3$s', 'popup-by-supsystic'),
             (string) ($change['label'] ?? ''),
             (string) ($change['before'] ?? ''),
             (string) ($change['after'] ?? ''),
@@ -1307,8 +1381,8 @@ class ContactModelPpsgen extends BaseModelPpsgen
           'type' => 'field_change',
           'badge' => $badge,
           'title' => count($changes) > 1
-            ? sprintf(__('Updated %d fields', 'ppsgen'), count($changes))
-            : sprintf(__('Field updated: %s', 'ppsgen'), (string) ($changes[0]['label'] ?? '')),
+            ? sprintf(__('Updated %d fields', 'popup-by-supsystic'), count($changes))
+            : sprintf(__('Field updated: %s', 'popup-by-supsystic'), (string) ($changes[0]['label'] ?? '')),
           'text' => implode('. ', $textParts) . '.',
           'time' => (string) ($group['updated_at'] ?? ''),
           'time_ts' => !empty($group['updated_at']) ? strtotime($group['updated_at']) : 0,
@@ -1342,11 +1416,11 @@ class ContactModelPpsgen extends BaseModelPpsgen
         $timeline[] = [
           'side' => 'user',
           'type' => 'form_submit',
-          'badge' => __('User', 'ppsgen'),
-          'title' => sprintf(__('Submitted form: %s', 'ppsgen'), $formName),
+          'badge' => __('User', 'popup-by-supsystic'),
+          'title' => sprintf(__('Submitted form: %s', 'popup-by-supsystic'), $formName),
           'text' => $fieldCount > 0
-            ? sprintf(__('Submission contained %d field values.', 'ppsgen'), $fieldCount)
-            : __('A form submission was recorded for this contact.', 'ppsgen'),
+            ? sprintf(__('Submission contained %d field values.', 'popup-by-supsystic'), $fieldCount)
+            : __('A form submission was recorded for this contact.', 'popup-by-supsystic'),
           'time' => (string) ($row['created_date'] ?? ''),
           'time_ts' => !empty($row['created_date']) ? strtotime($row['created_date']) : 0,
           'meta' => [
@@ -1370,17 +1444,32 @@ class ContactModelPpsgen extends BaseModelPpsgen
         $initiator = (string) ($row['initiator'] ?? 'system');
         $side = $initiator === 'form_submit' ? 'user' : 'system';
         $badge = $initiator === 'form_submit'
-          ? __('User', 'ppsgen')
-          : ($initiator === 'admin' ? __('Admin', 'ppsgen') : ($initiator === 'eca' ? __('Automation', 'ppsgen') : __('System', 'ppsgen')));
+          ? __('User', 'popup-by-supsystic')
+          : ($initiator === 'admin' ? __('Admin', 'popup-by-supsystic') : ($initiator === 'eca' ? __('Automation', 'popup-by-supsystic') : __('System', 'popup-by-supsystic')));
         $tagIds = array_values(array_filter(array_map('intval', explode(',', (string) ($row['tag_ids'] ?? '')))));
         $tagNames = $this->getContactTagNamesByIds($tagIds);
         $action = (string) ($row['tag_action'] ?? 'added');
+        // CES 2.3.0: the Unsubscribe link of a form's email (initiator "form_unsubscribe:<form id>")
+        if ($action === 'unsubscribed') {
+          $formName = (string) $wpdb->get_var($wpdb->prepare("SELECT name FROM {$wpdb->prefix}ppsgen_forms WHERE id = %d", (int) substr($initiator, strlen('form_unsubscribe:'))));
+          $timeline[] = [
+            'side' => 'user',
+            'type' => 'tag_log',
+            'badge' => __('User', 'popup-by-supsystic'),
+            'title' => $formName !== '' ? sprintf(__('Unsubscribed via the “%s” email', 'popup-by-supsystic'), $formName) : __('Unsubscribed via a form email', 'popup-by-supsystic'),
+            'text' => !empty($tagNames) ? sprintf(__('Removed tags: %s', 'popup-by-supsystic'), implode(', ', $tagNames)) : __('The automations this form started for them were stopped.', 'popup-by-supsystic'),
+            'time' => (string) ($row['created_at'] ?? ''),
+            'time_ts' => !empty($row['created_at']) ? strtotime($row['created_at']) : 0,
+            'meta' => [],
+          ];
+          continue;
+        }
         $timeline[] = [
           'side' => $side,
           'type' => 'tag_log',
           'badge' => $badge,
-          'title' => $action === 'removed' ? __('Removed tags', 'ppsgen') : __('Added tags', 'ppsgen'),
-          'text' => !empty($tagNames) ? implode(', ', $tagNames) : __('Tag list was updated.', 'ppsgen'),
+          'title' => $action === 'removed' ? __('Removed tags', 'popup-by-supsystic') : __('Added tags', 'popup-by-supsystic'),
+          'text' => !empty($tagNames) ? implode(', ', $tagNames) : __('Tag list was updated.', 'popup-by-supsystic'),
           'time' => (string) ($row['created_at'] ?? ''),
           'time_ts' => !empty($row['created_at']) ? strtotime($row['created_at']) : 0,
           'meta' => [],
@@ -1405,14 +1494,14 @@ class ContactModelPpsgen extends BaseModelPpsgen
       foreach ($flowLogs as $row) {
         $status = (string) ($row['status'] ?? '');
         $side = in_array($status, ['unsubscribed'], true) ? 'user' : 'system';
-        $badge = $side === 'user' ? __('User', 'ppsgen') : __('System', 'ppsgen');
+        $badge = $side === 'user' ? __('User', 'popup-by-supsystic') : __('System', 'popup-by-supsystic');
         $chainName = !empty($row['chain_name']) ? $row['chain_name'] : ('#' . (int) $row['chain_id']);
         $stepName = !empty($row['step_name']) ? $row['step_name'] : '';
         $statusLabel = $ecaModel->flowLogStatus($status);
         $statusLabel = is_string($statusLabel) ? $statusLabel : '';
-        $textParts = [sprintf(__('Campaign: %s', 'ppsgen'), $chainName)];
+        $textParts = [sprintf(__('Campaign: %s', 'popup-by-supsystic'), $chainName)];
         if (!empty($stepName)) {
-          $textParts[] = sprintf(__('Step: %s', 'ppsgen'), $stepName);
+          $textParts[] = sprintf(__('Step: %s', 'popup-by-supsystic'), $stepName);
         }
         if (!empty($row['message'])) {
           $textParts[] = trim((string) $row['message']);
@@ -1421,7 +1510,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
           'side' => $side,
           'type' => 'eca_flow_log',
           'badge' => $badge,
-          'title' => !empty($statusLabel) ? $statusLabel : __('Email campaign event', 'ppsgen'),
+          'title' => !empty($statusLabel) ? $statusLabel : __('Email campaign event', 'popup-by-supsystic'),
           'text' => implode('. ', array_filter($textParts)),
           'time' => (string) ($row['run_at'] ?? ''),
           'time_ts' => !empty($row['run_at']) ? strtotime($row['run_at']) : 0,
@@ -1451,18 +1540,18 @@ class ContactModelPpsgen extends BaseModelPpsgen
         $stepName = !empty($row['step_name']) ? $row['step_name'] : '';
         $eventLabel = $ecaModel->eventTypeStatus($eventType);
         $eventLabel = is_string($eventLabel) ? $eventLabel : '';
-        $textParts = [sprintf(__('Campaign: %s', 'ppsgen'), $chainName)];
+        $textParts = [sprintf(__('Campaign: %s', 'popup-by-supsystic'), $chainName)];
         if (!empty($stepName)) {
-          $textParts[] = sprintf(__('Step: %s', 'ppsgen'), $stepName);
+          $textParts[] = sprintf(__('Step: %s', 'popup-by-supsystic'), $stepName);
         }
         if ($eventType === 'click' && !empty($row['clicked_url'])) {
-          $textParts[] = sprintf(__('URL: %s', 'ppsgen'), $row['clicked_url']);
+          $textParts[] = sprintf(__('URL: %s', 'popup-by-supsystic'), $row['clicked_url']);
         }
         $timeline[] = [
           'side' => 'user',
           'type' => 'eca_step_event',
-          'badge' => __('User', 'ppsgen'),
-          'title' => !empty($eventLabel) ? $eventLabel : __('Email engagement', 'ppsgen'),
+          'badge' => __('User', 'popup-by-supsystic'),
+          'title' => !empty($eventLabel) ? $eventLabel : __('Email engagement', 'popup-by-supsystic'),
           'text' => implode('. ', array_filter($textParts)),
           'time' => (string) ($row['created_at'] ?? ''),
           'time_ts' => !empty($row['created_at']) ? strtotime($row['created_at']) : 0,
@@ -1508,7 +1597,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
       'suggested_subject' => '',
     ];
     if ($contact_id <= 0 || empty($contactEmail)) {
-      $result['error'] = __('This contact does not have an email address yet.', 'ppsgen');
+      $result['error'] = __('This contact does not have an email address yet.', 'popup-by-supsystic');
       return $result;
     }
     $this->getFrame()->core('helper')->bootProMailProviders();
@@ -1523,11 +1612,11 @@ class ContactModelPpsgen extends BaseModelPpsgen
     }
     $config = $this->getContactEmailMailboxConfig($mailConfigId);
     if (($config['status'] ?? 'error') !== 'success') {
-      $result['error'] = (string) ($config['message'] ?? __('IMAP settings are incomplete.', 'ppsgen'));
+      $result['error'] = (string) ($config['message'] ?? __('IMAP settings are incomplete.', 'popup-by-supsystic'));
       return $result;
     }
     if (!function_exists('imap_open')) {
-      $result['error'] = __('The PHP IMAP extension is not available on this server.', 'ppsgen');
+      $result['error'] = __('The PHP IMAP extension is not available on this server.', 'popup-by-supsystic');
       return $result;
     }
     $imap = $this->openContactEmailMailbox((string) $config['root'] . 'INBOX', $config);
@@ -1571,7 +1660,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
     if ($contact_id <= 0 || empty($contactEmail) || empty($mailboxKey) || $messageId === '') {
       return [
         'status' => 'error',
-        'message' => __('Email message parameters are invalid.', 'ppsgen'),
+        'message' => __('Email message parameters are invalid.', 'popup-by-supsystic'),
       ];
     }
     $this->getFrame()->core('helper')->bootProMailProviders();
@@ -1592,13 +1681,13 @@ class ContactModelPpsgen extends BaseModelPpsgen
     if (($config['status'] ?? 'error') !== 'success') {
       return [
         'status' => 'error',
-        'message' => (string) ($config['message'] ?? __('IMAP settings are incomplete.', 'ppsgen')),
+        'message' => (string) ($config['message'] ?? __('IMAP settings are incomplete.', 'popup-by-supsystic')),
       ];
     }
     if (!function_exists('imap_open')) {
       return [
         'status' => 'error',
-        'message' => __('The PHP IMAP extension is not available on this server.', 'ppsgen'),
+        'message' => __('The PHP IMAP extension is not available on this server.', 'popup-by-supsystic'),
       ];
     }
     $imap = $this->openContactEmailMailbox((string) $config['root'] . 'INBOX', $config);
@@ -1614,7 +1703,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
       imap_close($imap);
       return [
         'status' => 'error',
-        'message' => __('The selected mailbox is unavailable.', 'ppsgen'),
+        'message' => __('The selected mailbox is unavailable.', 'popup-by-supsystic'),
       ];
     }
     $overviewRows = @imap_fetch_overview($imap, $messageId, FT_UID);
@@ -1623,7 +1712,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
       imap_close($imap);
       return [
         'status' => 'error',
-        'message' => __('Unable to load this email message.', 'ppsgen'),
+        'message' => __('Unable to load this email message.', 'popup-by-supsystic'),
       ];
     }
     $messageBody = $this->getContactEmailMessageBody($imap, (int) $messageId);
@@ -1656,17 +1745,17 @@ class ContactModelPpsgen extends BaseModelPpsgen
     if ($contact_id <= 0 || empty($contactEmail)) {
       return [
         'status' => 'error',
-        'message' => __('This contact does not have an email address yet.', 'ppsgen'),
+        'message' => __('This contact does not have an email address yet.', 'popup-by-supsystic'),
       ];
     }
     $subject = !empty($payload['subject']) ? sanitize_text_field($payload['subject']) : '';
-    $subject = !empty($subject) ? $subject : sprintf(__('Message from %s', 'ppsgen'), wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES));
+    $subject = !empty($subject) ? $subject : sprintf(__('Message from %s', 'popup-by-supsystic'), wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES));
     $message = !empty($payload['html_message']) ? (string) $payload['html_message'] : '';
     $message = $this->getFrame()->core('helper')->wpKses($message);
     if (trim(wp_strip_all_tags($message)) === '') {
       return [
         'status' => 'error',
-        'message' => __('Please enter an email message before sending.', 'ppsgen'),
+        'message' => __('Please enter an email message before sending.', 'popup-by-supsystic'),
       ];
     }
     $templateId = !empty($payload['template_id']) ? (int) $payload['template_id'] : 0;
@@ -1678,7 +1767,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
     if ($remaining <= 0) {
       return [
         'status' => 'error',
-        'message' => __('Daily email limit has been reached. Please wait until it resets.', 'ppsgen'),
+        'message' => __('Daily email limit has been reached. Please wait until it resets.', 'popup-by-supsystic'),
       ];
     }
     $sendResult = $this->getFrame()->core('helper')->sendEmail($contactEmail, '', '', $subject, $message, '', [], $mailConfigId);
@@ -1686,7 +1775,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
       $providerError = trim((string) $this->getFrame()->core('helper')->getLastMailProviderError());
       return [
         'status' => 'error',
-        'message' => $providerError !== '' ? $providerError : __('Failed to send the email. Please check your mail settings.', 'ppsgen'),
+        'message' => $providerError !== '' ? $providerError : __('Failed to send the email. Please check your mail settings.', 'popup-by-supsystic'),
       ];
     }
     $this->decreaseContactEmailRemainingLimit($remaining, $mailConfigId);
@@ -1695,7 +1784,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
     }
     return [
       'status' => 'success',
-      'message' => __('Email has been sent.', 'ppsgen'),
+      'message' => __('Email has been sent.', 'popup-by-supsystic'),
     ];
   }
 
@@ -1714,7 +1803,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
     if (empty($host) || empty($user) || empty($pass) || empty($port)) {
       return [
         'status' => 'error',
-        'message' => __('IMAP settings are incomplete. Please check Dashboard mail settings.', 'ppsgen'),
+        'message' => __('IMAP settings are incomplete. Please check Dashboard mail settings.', 'popup-by-supsystic'),
       ];
     }
     return [
@@ -1803,7 +1892,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
         'mailbox_type' => $mailboxType,
         'direction' => $outgoing ? 'outgoing' : 'incoming',
         'side' => $outgoing ? 'system' : 'user',
-        'subject' => $subject !== '' ? $subject : __('(No subject)', 'ppsgen'),
+        'subject' => $subject !== '' ? $subject : __('(No subject)', 'popup-by-supsystic'),
         'from' => $from,
         'to' => $to,
         'date' => $date,
@@ -1889,7 +1978,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
   protected function normalizeContactReplySubject(string $subject): string
   {
     $subject = trim($subject);
-    if ($subject === '' || $subject === __('(No subject)', 'ppsgen')) {
+    if ($subject === '' || $subject === __('(No subject)', 'popup-by-supsystic')) {
       return '';
     }
     return stripos($subject, 're:') === 0 ? $subject : 'Re: ' . $subject;
@@ -2041,7 +2130,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
 
   protected function buildContactEmailMessageDocument(array $message): string
   {
-    $subject = !empty($message['subject']) ? (string) $message['subject'] : __('(No subject)', 'ppsgen');
+    $subject = !empty($message['subject']) ? (string) $message['subject'] : __('(No subject)', 'popup-by-supsystic');
     $from = (string) ($message['from'] ?? '');
     $to = (string) ($message['to'] ?? '');
     $date = (string) ($message['date'] ?? '');
@@ -2065,15 +2154,15 @@ class ContactModelPpsgen extends BaseModelPpsgen
       .body a{color:#1d4ed8;}
     </style></head><body><div class="wrap"><div class="card"><div class="head"><h1 class="subject">' . esc_html($subject) . '</h1><div class="meta">'
       . ($date !== '' ? '<span class="pill">' . esc_html($date) . '</span>' : '')
-      . ($from !== '' ? '<span class="pill">' . esc_html__('From:', 'ppsgen') . ' ' . esc_html($from) . '</span>' : '')
-      . ($to !== '' ? '<span class="pill">' . esc_html__('To:', 'ppsgen') . ' ' . esc_html($to) . '</span>' : '')
+      . ($from !== '' ? '<span class="pill">' . esc_html__('From:', 'popup-by-supsystic') . ' ' . esc_html($from) . '</span>' : '')
+      . ($to !== '' ? '<span class="pill">' . esc_html__('To:', 'popup-by-supsystic') . ' ' . esc_html($to) . '</span>' : '')
       . '</div></div><div class="body">' . $content . '</div></div></div></body></html>';
   }
 
   protected function getContactEmailImapLastError(): string
   {
     $error = function_exists('imap_last_error') ? imap_last_error() : '';
-    return !empty($error) ? (string) $error : __('Unable to connect to the mailbox.', 'ppsgen');
+    return !empty($error) ? (string) $error : __('Unable to connect to the mailbox.', 'popup-by-supsystic');
   }
 
   protected function getContactEmailRemainingLimit(int $mailConfigId = 0): int
@@ -2171,8 +2260,8 @@ class ContactModelPpsgen extends BaseModelPpsgen
         'after' => $this->formatTimelineValue($row['field_value'] ?? ''),
         'initiator' => $initiator,
         'initiator_label' => $initiator === 'form_submit'
-          ? __('User', 'ppsgen')
-          : ($initiator === 'admin' ? __('Admin', 'ppsgen') : __('System', 'ppsgen')),
+          ? __('User', 'popup-by-supsystic')
+          : ($initiator === 'admin' ? __('Admin', 'popup-by-supsystic') : __('System', 'popup-by-supsystic')),
         'time' => (string) ($row['updated_at'] ?? ''),
       ];
     }
@@ -2183,7 +2272,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
   {
     $value = (string) $value;
     if ($value === '') {
-      return __('empty', 'ppsgen');
+      return __('empty', 'popup-by-supsystic');
     }
     $decoded = json_decode($value, true);
     if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
@@ -2193,7 +2282,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
           $parts[] = (string) $item;
         }
       });
-      $value = !empty($parts) ? implode(', ', array_slice($parts, 0, 6)) : __('structured data', 'ppsgen');
+      $value = !empty($parts) ? implode(', ', array_slice($parts, 0, 6)) : __('structured data', 'popup-by-supsystic');
     }
     $value = wp_strip_all_tags($value);
     if (mb_strlen($value) > 120) {
@@ -2319,11 +2408,11 @@ class ContactModelPpsgen extends BaseModelPpsgen
             $this->saveContactFieldValues(['fields' => $cdataFields, 'contact_id' => $obj_id, 'initiator' => 'admin']);
               @$this->saveContactTags($cdataTags['selected_contact_tags'], $obj_id, 'admin');
             $this->setStatus('success');
-            $this->setMessage(esc_html__('Contact is updated.', 'ppsgen'));
+            $this->setMessage(esc_html__('Contact is updated.', 'popup-by-supsystic'));
             return !empty($res) ? $res : true;
         } else {
           $this->setStatus('error');
-          $this->setMessage(esc_html__('Error! Contact is not updated.', 'ppsgen'));
+          $this->setMessage(esc_html__('Error! Contact is not updated.', 'popup-by-supsystic'));
           return false;
         }
         } else {
@@ -2333,11 +2422,11 @@ class ContactModelPpsgen extends BaseModelPpsgen
             $this->saveContactFieldValues(['fields' => $cdataFields, 'contact_id' => $contact_id, 'initiator' => 'admin']);
               @$this->saveContactTags($cdataTags['selected_contact_tags'], $contact_id, 'admin');
             $this->setStatus('success');
-            $this->setMessage(esc_html__('Contact is added.', 'ppsgen'));
+            $this->setMessage(esc_html__('Contact is added.', 'popup-by-supsystic'));
             return $contact_id;
         } else {
           $this->setStatus('error');
-          $this->setMessage(esc_html__('Error! Contact is not added.', 'ppsgen'));
+          $this->setMessage(esc_html__('Error! Contact is not added.', 'popup-by-supsystic'));
           return false;
         }
       }
@@ -2362,7 +2451,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
         wp_new_user_notification($userId, null, 'both');
       }
     } else {
-      $errorText = esc_html__('User registration error: ', 'ppsgen') . $userId->get_error_message();
+      $errorText = esc_html__('User registration error: ', 'popup-by-supsystic') . $userId->get_error_message();
       $this->setStatus('error');
       $this->setMessage($errorText);
     }
@@ -2382,6 +2471,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
     global $wpdb;
     if (!empty($obj_id) && !empty($contactFieldValues)) {
       $initiator = $this->resolveContactFieldLogInitiator($data);
+      $changedSlugs = [];
       foreach ($contactFieldValues as $slug => $value) {
         $cfId = $this->getFrame()->useModule('contact', 'contact_field', 'model', 'getContactFieldIdBySlug', ['slug' => $slug]);
         $cfType = $this->getFrame()->useModule('contact', 'contact_field', 'model', 'getContactFieldTypeBySlug', ['slug' => $slug]);
@@ -2404,8 +2494,19 @@ class ContactModelPpsgen extends BaseModelPpsgen
           $wpdb->insert("{$wpdb->prefix}ppsgen_contact_field_values", ['value' => $value, 'contact_id' => $obj_id, 'field_id' => $cfId]);
         }
         $this->logContactFieldValueChange((int) $obj_id, (int) $cfId, $beforeValue, $value, $initiator);
+        if ((string) $beforeValue !== (string) $value) {
+          $changedSlugs[] = (string) $slug;
+        }
       }
       $this->triggerContactUpdated($obj_id);
+      // CES 2.3.0: a changed date (a confirmed re-booking) brings the contact back into a finished automation that
+      // waits for that date
+      if (!empty($changedSlugs)) {
+        $eca = $this->getFrame()->getModule('ecaExt') ?: $this->getFrame()->getModule('eca');
+        if ($eca && method_exists($eca->getModel(), 'restartDateFieldFlows')) {
+          $eca->getModel()->restartDateFieldFlows((int) $obj_id, $changedSlugs);
+        }
+      }
       return true;
     }
     return false;
@@ -2583,6 +2684,11 @@ class ContactModelPpsgen extends BaseModelPpsgen
     if ($contactId <= 0 || empty($tagIds)) {
       return;
     }
+    // B223: a bounce tag taken off the contact takes its delivery-failure mark with it
+    if ($action === 'removed') {
+      require_once __DIR__ . '/bounce.php';
+      CesBouncePpsgen::tagsRemoved($contactId, $tagIds);
+    }
     $action = $action === 'removed' ? 'removed' : 'added';
     $initiator = substr(sanitize_key($initiator), 0, 50) ?: 'system';
     $wpdb->insert(
@@ -2631,6 +2737,11 @@ class ContactModelPpsgen extends BaseModelPpsgen
     }
     $headers[] = 'tag_ids';
     $headers[] = 'tag_names';
+    // CES 2.3.0: the manual lists each contact is in (the last column, so older imports read the file as before)
+    $exportLists = array_column($this->getManualLists(), 'name', 'id');
+    if ($exportLists) {
+      $headers[] = 'list_names';
+    }
     // Write file with WP_Filesystem
     $output = "\xEF\xBB\xBF"; // BOM
     $output .= $this->arrayToCsv($headers);
@@ -2658,7 +2769,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
     }
     if (empty($contacts)) {
       $this->setStatus('error');
-      $this->setMessage(esc_html__('No contacts found to export.', 'ppsgen'));
+      $this->setMessage(esc_html__('No contacts found to export.', 'popup-by-supsystic'));
       return false;
     }
     foreach ($contacts as $contact) {
@@ -2679,14 +2790,16 @@ class ContactModelPpsgen extends BaseModelPpsgen
       }
       $row[] = implode(',', $tag_ids);
       $row[] = implode(',', $tag_names);
+      if ($exportLists) {
+        $row[] = implode(',', array_values(array_intersect_key($exportLists, array_flip($this->getContactManualListIds((int) $contact['contact_id'])))));
+      }
       $output .= $this->arrayToCsv($row);
     }
-    // Save via WP_Filesystem
-    $wp_filesystem->put_contents($file_path, $output, FS_CHMOD_FILE);
+    // CES 2.3.0: sent from memory, never written to the public uploads folder
     $this->setStatus('success');
-    $this->setMessage(esc_html__('Contacts exported successfully.', 'ppsgen'));
+    $this->setMessage(esc_html__('Contacts exported successfully.', 'popup-by-supsystic'));
     return [
-      'file_url' => $file_url,
+      'content' => $output,
       'file_name' => $file_name,
     ];
   }
@@ -2793,6 +2906,10 @@ class ContactModelPpsgen extends BaseModelPpsgen
     $escaped = [];
     foreach ($fields as $field) {
       $field = (string) $field;
+      // a spreadsheet must not run a value as a formula (the import takes the quote off again)
+      if (preg_match('/^[=+\-@\t\r]/', $field)) {
+        $field = "'" . $field;
+      }
       $field = str_replace($enclosure, $enclosure . $enclosure, $field);
       if (preg_match("/[$delimiter\r\n$enclosure]/", $field)) {
         $field = $enclosure . $field . $enclosure;
@@ -2911,7 +3028,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
     // Validate input data
     if (empty($data) || empty($csv_file) || !is_array($data)) {
       $this->setStatus('error');
-      $this->setMessage(esc_html__('Import CSV Contacts Data is Empty', 'ppsgen'));
+      $this->setMessage(esc_html__('Import CSV Contacts Data is Empty', 'popup-by-supsystic'));
       return false;
     }
     // Security checks for uploaded file
@@ -2920,30 +3037,34 @@ class ContactModelPpsgen extends BaseModelPpsgen
     $file_size = !empty($csv_file['size']) ? $csv_file['size'] : '';
     if (empty($file) || empty($file_name) || empty($file_size)) {
       $this->setStatus('error');
-      $this->setMessage(esc_html__('File is undefined', 'ppsgen'));
+      $this->setMessage(esc_html__('File is undefined', 'popup-by-supsystic'));
       return false;
     }
     // Validate file size (5MB limit)
     if ($file_size > 5 * 1024 * 1024) {
       $this->setStatus('error');
-      $this->setMessage(esc_html__('File size exceeds 5MB limit', 'ppsgen'));
+      $this->setMessage(esc_html__('File size exceeds 5MB limit', 'popup-by-supsystic'));
       return false;
     }
     // Validate file type using wp_check_filetype
     $file_type_info = wp_check_filetype($file_name, ['csv' => 'text/csv']);
     if (!$file_type_info['type'] || !in_array($file_type_info['type'], ['text/csv'])) {
       $this->setStatus('error');
-      $this->setMessage(esc_html__('Invalid file type. Please upload a valid CSV file', 'ppsgen'));
+      $this->setMessage(esc_html__('Invalid file type. Please upload a valid CSV file', 'popup-by-supsystic'));
       return false;
     }
     global $wpdb;
     // Sanitize input parameters
     $duplicate_logic = !empty($data['duplicate_logic']) ? sanitize_text_field($data['duplicate_logic']) : 'skip';
     $import_tags = !empty($data['tags']) && is_array($data['tags']) ? array_map('intval', $data['tags']) : [];
+    // CES 2.3.0: the contacts of the file go into a manual list (chosen, or made now by name)
+    $import_list = sanitize_key((string) ($data['list_id'] ?? ''));
+    $import_list_new = trim(sanitize_text_field((string) ($data['list_new'] ?? '')));
+    $import_list_ids = [];
     // Validate duplicate logic
     if (!in_array($duplicate_logic, ['skip', 'rewrite', 'update'])) {
       $this->setStatus('error');
-      $this->setMessage(esc_html__('Invalid duplicate logic specified', 'ppsgen'));
+      $this->setMessage(esc_html__('Invalid duplicate logic specified', 'popup-by-supsystic'));
       return false;
     }
     // Get allowed field slugs
@@ -2960,7 +3081,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
     $csv_content = file_get_contents($file);
     if ($csv_content === false) {
       $this->setStatus('error');
-      $this->setMessage(esc_html__('Failed to read CSV file', 'ppsgen'));
+      $this->setMessage(esc_html__('Failed to read CSV file', 'popup-by-supsystic'));
       return false;
     }
     // Strip UTF-8 BOM (added by our export and by Excel "CSV UTF-8")
@@ -2971,7 +3092,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
     $csv_rows = $this->splitCsvRecords(trim($csv_content), ';');
     if (empty($csv_rows)) {
       $this->setStatus('error');
-      $this->setMessage(esc_html__('Empty or invalid CSV file', 'ppsgen'));
+      $this->setMessage(esc_html__('Empty or invalid CSV file', 'popup-by-supsystic'));
       return false;
     }
     // Get headers from first row
@@ -2986,7 +3107,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
     $missing_headers = array_diff($required_headers, $headers);
     if (!empty($missing_headers)) {
       $this->setStatus('error');
-      $errorMsg = esc_html__('Missing required headers: ', 'ppsgen') . implode(', ', $missing_headers);
+      $errorMsg = esc_html__('Missing required headers: ', 'popup-by-supsystic') . implode(', ', $missing_headers);
       $this->setMessage($errorMsg);
       return false;
     }
@@ -2996,7 +3117,11 @@ class ContactModelPpsgen extends BaseModelPpsgen
       if (count($row) < count($headers)) {
         continue; // Skip malformed rows
       }
-      $row_data = array_combine($headers, array_map('trim', $row));
+      // the export puts a quote before a value that starts like a formula (+1 555…): taken off here
+      $row_data = array_combine($headers, array_map(function ($c) {
+        $c = trim((string) $c);
+        return preg_match("/^'[=+\-@\t\r]/", $c) ? substr($c, 1) : $c;
+      }, $row));
       // Sanitize and validate core fields
       $contact_id = isset($row_data['contact_id']) ? (int) $row_data['contact_id'] : 0;
       $wp_user_id = isset($row_data['wp_user_id']) ? (int) $row_data['wp_user_id'] : 0;
@@ -3096,6 +3221,9 @@ class ContactModelPpsgen extends BaseModelPpsgen
           $contact_data_edit['contact']['contact_tags']['selected_contact_tags'] = array_values(array_unique(array_merge($current_tag_ids, $merged_tag_ids)));
         }
       }
+      if ($existing_contact_id) {
+        $import_list_ids[] = (int) $existing_contact_id;
+      }
       if ($existing_contact_id && $duplicate_logic === 'skip') {
         $skip_count++;
         continue;
@@ -3122,15 +3250,29 @@ class ContactModelPpsgen extends BaseModelPpsgen
         $new_contact_id = $this->createContactBySubmit($contact_data_create);
         if ($new_contact_id) {
           $created_count++;
+          $import_list_ids[] = (int) $new_contact_id;
         }
       }
     }
     // Clean up
     unset($csv_content, $csv_rows);
+    $import_list_note = '';
+    if ($import_list_ids && ($import_list !== '' || $import_list_new !== '')) {
+      if ($import_list === '__new' || ($import_list === '' && $import_list_new !== '')) {
+        $made = $import_list_new !== '' ? $this->createManualList($import_list_new) : ['ok' => false];
+        $import_list = !empty($made['ok']) ? (string) $made['id'] : '';
+      }
+      $list = $import_list !== '' ? $this->getSavedContactList($import_list) : [];
+      if (($list['kind'] ?? '') === 'manual') {
+        $this->addContactsToManualList($import_list, $import_list_ids);
+        // translators: 1: the list name, 2: how many contacts it has now
+        $import_list_note = ' ' . sprintf(esc_html__('List “%1$s” now has %2$d contacts.', 'popup-by-supsystic'), esc_html($list['name']), count($this->getManualListContactIds($import_list)));
+      }
+    }
     if ($created_count > 0 || $updated_count > 0 || $skip_count > 0 || $limited_count > 0) {
       $this->setStatus('success');
       // translators: %1$1d - Created contacts count, %2$2d - Updated contacts count, %3$3d - Skipped contacts count
-      $msg = sprintf(esc_html__('Successfully created %1$1d, updated %2$2d, skipped %3$3d contacts.', 'ppsgen'), $created_count, $updated_count, $skip_count);
+      $msg = sprintf(esc_html__('Successfully created %1$1d, updated %2$2d, skipped %3$3d contacts.', 'popup-by-supsystic'), $created_count, $updated_count, $skip_count) . $import_list_note;
       if ($limited_count > 0) {
         $msg .= ' ' . esc_html(ppsgen_get_contact_import_limit_message($limited_count));
       }
@@ -3138,7 +3280,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
       return true;
     } else {
       $this->setStatus('error');
-      $this->setMessage(esc_html__('No new contacts were created or updated.', 'ppsgen'));
+      $this->setMessage(esc_html__('No new contacts were created or updated.', 'popup-by-supsystic'));
       return false;
     }
   }
@@ -3210,7 +3352,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
     if ($created_count > 0 || $limited_count > 0) {
       $this->setStatus('success');
       // translators: %d - Created contacts count
-      $message = sprintf(esc_html__('Successfully created %d contacts.', 'ppsgen'), $created_count);
+      $message = sprintf(esc_html__('Successfully created %d contacts.', 'popup-by-supsystic'), $created_count);
       if ($limited_count > 0) {
         $message .= ' ' . esc_html(ppsgen_get_contact_import_limit_message($limited_count));
       }
@@ -3218,7 +3360,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
       return $created_count;
     } else {
       $this->setStatus('error');
-      $this->setMessage(esc_html__('No new contacts were created.', 'ppsgen'));
+      $this->setMessage(esc_html__('No new contacts were created.', 'popup-by-supsystic'));
       return false;
     }
   }
@@ -3273,12 +3415,12 @@ class ContactModelPpsgen extends BaseModelPpsgen
 
     if (empty($validContactIds)) {
       $this->setStatus('error');
-      $this->setMessage(__('No valid contacts were selected.', 'ppsgen'));
+      $this->setMessage(__('No valid contacts were selected.', 'popup-by-supsystic'));
       return [];
     }
     if (empty($validTagIds)) {
       $this->setStatus('error');
-      $this->setMessage(__('Please select at least one valid tag.', 'ppsgen'));
+      $this->setMessage(__('Please select at least one valid tag.', 'popup-by-supsystic'));
       return [];
     }
 
@@ -3303,12 +3445,12 @@ class ContactModelPpsgen extends BaseModelPpsgen
 
     if ($updatedContacts > 0) {
       $message = sprintf(
-        __('Tags were added to %1$d contact(s). Skipped: %2$d.', 'ppsgen'),
+        __('Tags were added to %1$d contact(s). Skipped: %2$d.', 'popup-by-supsystic'),
         $updatedContacts,
         $skippedContacts,
       );
     } else {
-      $message = __('No new tags were added. Selected contacts already have these tags.', 'ppsgen');
+      $message = __('No new tags were added. Selected contacts already have these tags.', 'popup-by-supsystic');
     }
 
     $this->setStatus('success');
@@ -3325,12 +3467,12 @@ class ContactModelPpsgen extends BaseModelPpsgen
 
     if (empty($validContactIds)) {
       $this->setStatus('error');
-      $this->setMessage(__('No valid contacts were selected.', 'ppsgen'));
+      $this->setMessage(__('No valid contacts were selected.', 'popup-by-supsystic'));
       return [];
     }
     if (empty($validTagIds)) {
       $this->setStatus('error');
-      $this->setMessage(__('Please select at least one valid tag.', 'ppsgen'));
+      $this->setMessage(__('Please select at least one valid tag.', 'popup-by-supsystic'));
       return [];
     }
 
@@ -3355,12 +3497,12 @@ class ContactModelPpsgen extends BaseModelPpsgen
 
     if ($updatedContacts > 0) {
       $message = sprintf(
-        __('Tags were removed from %1$d contact(s). Skipped: %2$d.', 'ppsgen'),
+        __('Tags were removed from %1$d contact(s). Skipped: %2$d.', 'popup-by-supsystic'),
         $updatedContacts,
         $skippedContacts,
       );
     } else {
-      $message = __('No selected tags were removed. Selected contacts do not have these tags.', 'ppsgen');
+      $message = __('No selected tags were removed. Selected contacts do not have these tags.', 'popup-by-supsystic');
     }
 
     $this->setStatus('success');
@@ -3474,8 +3616,8 @@ class ContactModelPpsgen extends BaseModelPpsgen
       $this->updateOption('wp_user_autoimport_enabled', $this->getContactAutoImportOptionGroup(), $enabled ? 1 : 0, 0, 'contact', 'json');
       $this->setStatus('success');
       $this->setMessage($enabled
-        ? esc_html__('WordPress user contact autoimport is enabled and settings were saved.', 'ppsgen')
-        : esc_html__('WordPress user contact autoimport is disabled and settings were saved.', 'ppsgen'));
+        ? esc_html__('WordPress user contact autoimport is enabled and settings were saved.', 'popup-by-supsystic')
+        : esc_html__('WordPress user contact autoimport is disabled and settings were saved.', 'popup-by-supsystic'));
       return [
         'enabled' => $enabled,
         'config' => $config,
@@ -3485,7 +3627,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
     if ($source === 'woo') {
       if ($enabled && !$this->isWooCommerceActive()) {
         $this->setStatus('error');
-        $this->setMessage(esc_html__('WooCommerce must be active to enable contact autoimport from orders and customers.', 'ppsgen'));
+        $this->setMessage(esc_html__('WooCommerce must be active to enable contact autoimport from orders and customers.', 'popup-by-supsystic'));
         return false;
       }
       $configData = !empty($data['woo_contact_migration']) && is_array($data['woo_contact_migration']) ? $data['woo_contact_migration'] : [];
@@ -3497,8 +3639,8 @@ class ContactModelPpsgen extends BaseModelPpsgen
       $this->updateOption('woo_autoimport_enabled', $this->getContactAutoImportOptionGroup(), $enabled ? 1 : 0, 0, 'contact', 'json');
       $this->setStatus('success');
       $this->setMessage($enabled
-        ? esc_html__('WooCommerce contact autoimport is enabled and settings were saved.', 'ppsgen')
-        : esc_html__('WooCommerce contact autoimport is disabled and settings were saved.', 'ppsgen'));
+        ? esc_html__('WooCommerce contact autoimport is enabled and settings were saved.', 'popup-by-supsystic')
+        : esc_html__('WooCommerce contact autoimport is disabled and settings were saved.', 'popup-by-supsystic'));
       return [
         'enabled' => $enabled,
         'config' => $config,
@@ -3506,7 +3648,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
     }
 
     $this->setStatus('error');
-    $this->setMessage(esc_html__('Invalid autoimport source provided.', 'ppsgen'));
+    $this->setMessage(esc_html__('Invalid autoimport source provided.', 'popup-by-supsystic'));
     return false;
   }
 
@@ -3522,14 +3664,14 @@ class ContactModelPpsgen extends BaseModelPpsgen
     }
     if ($requireEmailMapping && empty($fieldMap['user_email'])) {
       $this->setStatus('error');
-      $this->setMessage(esc_html__('User Email mapping is required to enable WordPress user contact autoimport.', 'ppsgen'));
+      $this->setMessage(esc_html__('User Email mapping is required to enable WordPress user contact autoimport.', 'popup-by-supsystic'));
       return false;
     }
     if (!empty($fieldMap['user_email'])) {
       $emailFieldType = (string) $contactFieldModel->getContactFieldTypeBySlug($fieldMap['user_email']);
       if ($emailFieldType !== 'email') {
         $this->setStatus('error');
-        $this->setMessage(esc_html__('User Email must be mapped to a Contact Field with email type.', 'ppsgen'));
+        $this->setMessage(esc_html__('User Email must be mapped to a Contact Field with email type.', 'popup-by-supsystic'));
         return false;
       }
     }
@@ -3724,13 +3866,13 @@ class ContactModelPpsgen extends BaseModelPpsgen
       return (array) wc_get_order_statuses();
     }
     return [
-      'wc-pending' => __('Pending payment', 'ppsgen'),
-      'wc-processing' => __('Processing', 'ppsgen'),
-      'wc-on-hold' => __('On hold', 'ppsgen'),
-      'wc-completed' => __('Completed', 'ppsgen'),
-      'wc-cancelled' => __('Cancelled', 'ppsgen'),
-      'wc-refunded' => __('Refunded', 'ppsgen'),
-      'wc-failed' => __('Failed', 'ppsgen'),
+      'wc-pending' => __('Pending payment', 'popup-by-supsystic'),
+      'wc-processing' => __('Processing', 'popup-by-supsystic'),
+      'wc-on-hold' => __('On hold', 'popup-by-supsystic'),
+      'wc-completed' => __('Completed', 'popup-by-supsystic'),
+      'wc-cancelled' => __('Cancelled', 'popup-by-supsystic'),
+      'wc-refunded' => __('Refunded', 'popup-by-supsystic'),
+      'wc-failed' => __('Failed', 'popup-by-supsystic'),
     ];
   }
 
@@ -3934,12 +4076,12 @@ class ContactModelPpsgen extends BaseModelPpsgen
   {
     if (empty($data) || !is_array($data)) {
       $this->setStatus('error');
-      $this->setMessage(esc_html__('WooCommerce import data is empty.', 'ppsgen'));
+      $this->setMessage(esc_html__('WooCommerce import data is empty.', 'popup-by-supsystic'));
       return false;
     }
     if (!$this->isWooCommerceActive()) {
       $this->setStatus('error');
-      $this->setMessage(esc_html__('WooCommerce must be active to import contacts from orders.', 'ppsgen'));
+      $this->setMessage(esc_html__('WooCommerce must be active to import contacts from orders.', 'popup-by-supsystic'));
       return false;
     }
 
@@ -3964,7 +4106,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
 
     if (empty($customers)) {
       $this->setStatus('error');
-      $this->setMessage(esc_html__('No WooCommerce customers found for the selected filters.', 'ppsgen'));
+      $this->setMessage(esc_html__('No WooCommerce customers found for the selected filters.', 'popup-by-supsystic'));
       return false;
     }
 
@@ -3988,7 +4130,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
 
     $message = sprintf(
       /* translators: 1: created count, 2: updated count, 3: skipped count, 4: errors count */
-      esc_html__('WooCommerce import finished. created: %1$d updated: %2$d skipped: %3$d errors: %4$d', 'ppsgen'),
+      esc_html__('WooCommerce import finished. created: %1$d updated: %2$d skipped: %3$d errors: %4$d', 'popup-by-supsystic'),
       $createdCount,
       $updatedCount,
       $skippedCount,
@@ -4038,13 +4180,13 @@ class ContactModelPpsgen extends BaseModelPpsgen
     }
     if ($requireEmailMapping && empty($fieldMap['billing_email'])) {
       $this->setStatus('error');
-      $this->setMessage(esc_html__('Billing Email mapping is required.', 'ppsgen'));
+      $this->setMessage(esc_html__('Billing Email mapping is required.', 'popup-by-supsystic'));
       return false;
     }
     $billingEmailFieldType = !empty($fieldMap['billing_email']) ? (string) $contactFieldModel->getContactFieldTypeBySlug($fieldMap['billing_email']) : '';
     if (!empty($fieldMap['billing_email']) && $billingEmailFieldType !== 'email') {
       $this->setStatus('error');
-      $this->setMessage(esc_html__('Billing Email must be mapped to a Contact Field with email type.', 'ppsgen'));
+      $this->setMessage(esc_html__('Billing Email must be mapped to a Contact Field with email type.', 'popup-by-supsystic'));
       return false;
     }
 
@@ -4067,17 +4209,17 @@ class ContactModelPpsgen extends BaseModelPpsgen
     $dateTo = isset($data['date_to']) ? sanitize_text_field((string) $data['date_to']) : '';
     if ($dateFrom !== '' && !$this->isValidImportDate($dateFrom)) {
       $this->setStatus('error');
-      $this->setMessage(esc_html__('Date From is invalid. Use YYYY-MM-DD format.', 'ppsgen'));
+      $this->setMessage(esc_html__('Date From is invalid. Use YYYY-MM-DD format.', 'popup-by-supsystic'));
       return false;
     }
     if ($dateTo !== '' && !$this->isValidImportDate($dateTo)) {
       $this->setStatus('error');
-      $this->setMessage(esc_html__('Date To is invalid. Use YYYY-MM-DD format.', 'ppsgen'));
+      $this->setMessage(esc_html__('Date To is invalid. Use YYYY-MM-DD format.', 'popup-by-supsystic'));
       return false;
     }
     if ($dateFrom !== '' && $dateTo !== '' && strtotime($dateFrom) > strtotime($dateTo)) {
       $this->setStatus('error');
-      $this->setMessage(esc_html__('Date From cannot be later than Date To.', 'ppsgen'));
+      $this->setMessage(esc_html__('Date From cannot be later than Date To.', 'popup-by-supsystic'));
       return false;
     }
 
@@ -4113,7 +4255,7 @@ class ContactModelPpsgen extends BaseModelPpsgen
       $results = wc_get_orders($queryArgs);
       if (!is_object($results) || !isset($results->orders)) {
         $this->setStatus('error');
-        $this->setMessage(esc_html__('Failed to load WooCommerce orders for import.', 'ppsgen'));
+        $this->setMessage(esc_html__('Failed to load WooCommerce orders for import.', 'popup-by-supsystic'));
         return false;
       }
 
@@ -4546,7 +4688,10 @@ class ContactModelPpsgen extends BaseModelPpsgen
   }
   public function triggerContactUpdated($contact_id)
   {
-    $module = $this->getFrame()->getModule('eca');
+    $this->noEmailTagOnUpdate((int) $contact_id);
+    // With CES PRO's Email Campaigns & Automations module on, its model checks the entry and the exit conditions;
+    // the free one checks only the entry. Tags from the contact editor, Bulk add tags and CSV import come this way.
+    $module = $this->getFrame()->getModule('ecaExt') ?: $this->getFrame()->getModule('eca');
     if ($module) {
       $module->getModel()->triggerChangeContactFlow($contact_id);
     }
@@ -4576,6 +4721,11 @@ class ContactModelPpsgen extends BaseModelPpsgen
       'tags' => $tags,
       'replied' => in_array('replied', $tags, true),
       'automations' => $this->getContactAutomationChoices($contactId),
+      // CES 2.3.0: the manual lists, and whether the contact is in each
+      'lists' => array_map(function ($list) use ($contactId) {
+        return ['id' => (string) $list['id'], 'name' => (string) $list['name']];
+      }, $this->getManualLists()),
+      'in_lists' => $this->getContactManualListIds($contactId),
       'timeline' => array_slice($timeline, 0, 6),
       'timeline_total' => count($timeline),
       'edit_url' => admin_url('admin.php?page=ppsgen&tab=contact_edit&id=' . $contactId),
@@ -4627,11 +4777,11 @@ class ContactModelPpsgen extends BaseModelPpsgen
     $eca = $this->getFrame()->getModule('eca');
     $chain = $eca ? $wpdb->get_row($wpdb->prepare("SELECT id, name, active FROM {$wpdb->prefix}ppsgen_eca_chains WHERE id = %d", $chainId), ARRAY_A) : null;
     if (!$chain || $eca->getModel()->isNewsletter($chainId) || empty($this->getContactById($contactId))) {
-      return ['ok' => false, 'message' => __('Automation not found.', 'ppsgen')];
+      return ['ok' => false, 'message' => __('Automation not found.', 'popup-by-supsystic')];
     }
     $already = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_eca_flow WHERE contact_id = %d AND chain_id = %d AND status = 'active'", $contactId, $chainId));
     if ($already > 0) {
-      return ['ok' => false, 'message' => sprintf(__('Already in “%s”.', 'ppsgen'), $chain['name'])];
+      return ['ok' => false, 'message' => sprintf(__('Already in “%s”.', 'popup-by-supsystic'), $chain['name'])];
     }
     $eca->getModel()->contactFlowEntry($contactId, $chainId);
     // A switched-off automation keeps the contact waiting at the start until it is switched on
@@ -4639,8 +4789,8 @@ class ContactModelPpsgen extends BaseModelPpsgen
     return [
       'ok' => true,
       'message' => empty($chain['active'])
-        ? sprintf(__('Added to “%s”. It is switched off, so nothing is sent until you switch it on.', 'ppsgen'), $chain['name'])
-        : sprintf(__('Added to “%s”. The first email follows its schedule.', 'ppsgen'), $chain['name']),
+        ? sprintf(__('Added to “%s”. It is switched off, so nothing is sent until you switch it on.', 'popup-by-supsystic'), $chain['name'])
+        : sprintf(__('Added to “%s”. The first email follows its schedule.', 'popup-by-supsystic'), $chain['name']),
     ];
   }
 
@@ -4682,20 +4832,49 @@ class ContactModelPpsgen extends BaseModelPpsgen
   {
     $name = trim(sanitize_text_field($name));
     $filters = $this->sanitizeSavedContactListFilters($filters);
-    if ($name === '') {
-      return ['ok' => false, 'message' => __('Give the list a name.', 'ppsgen')];
-    }
     $hasFilter = !empty(array_filter(array_keys($filters), function ($key) {
       return strpos($key, 'filter_') === 0;
     }));
     if (!$hasFilter) {
-      return ['ok' => false, 'message' => __('Set at least one filter in the table header first, then save it as a list.', 'ppsgen')];
+      return ['ok' => false, 'message' => __('Set at least one filter in the table header first, then save it as a list.', 'popup-by-supsystic')];
     }
     $lists = $this->getSavedContactLists();
+    // CES 2.3.0: no name prompt — "List — <today>" (renamed with the pencil on the list); a taken name gets " (2)"
+    $name = ppsgen_unique_name($name !== '' ? $name : ppsgen_dated_name(__('List — %s', 'popup-by-supsystic')), array_column($lists, 'name'));
     $id = substr(md5($name . microtime()), 0, 10);
     $lists[] = ['id' => $id, 'name' => $name, 'filters' => $filters];
     $this->updateOption('saved_lists', 'lists', $lists, 0, 'contact', 'json');
-    return ['ok' => true, 'id' => $id, 'message' => __('List saved.', 'ppsgen')];
+    return ['ok' => true, 'id' => $id, 'name' => $name, 'message' => __('List saved.', 'popup-by-supsystic')];
+  }
+
+  // CES 2.3.0: a list (smart or manual) gets a new name; another list's name gets " (2)"
+  public function renameSavedContactList(string $id, string $name): array
+  {
+    $name = trim(sanitize_text_field($name));
+    if ($name === '') {
+      return ['ok' => false, 'message' => __('Give the list a name.', 'popup-by-supsystic')];
+    }
+    $lists = $this->getSavedContactLists();
+    $others = [];
+    $found = false;
+    foreach ($lists as $list) {
+      if ((string) ($list['id'] ?? '') === $id) {
+        $found = true;
+      } else {
+        $others[] = (string) ($list['name'] ?? '');
+      }
+    }
+    if ($id === '' || !$found) {
+      return ['ok' => false, 'message' => __('List not found.', 'popup-by-supsystic')];
+    }
+    $name = ppsgen_unique_name(mb_substr($name, 0, 80), $others);
+    foreach ($lists as $i => $list) {
+      if ((string) ($list['id'] ?? '') === $id) {
+        $lists[$i]['name'] = $name;
+      }
+    }
+    $this->updateOption('saved_lists', 'lists', $lists, 0, 'contact', 'json');
+    return ['ok' => true, 'id' => $id, 'name' => $name, 'message' => __('List renamed.', 'popup-by-supsystic')];
   }
 
   public function getSavedContactList(string $id): array
@@ -4711,6 +4890,10 @@ class ContactModelPpsgen extends BaseModelPpsgen
   // The contacts a saved list shows in the table, as ids (used by newsletters "Send to")
   public function getContactIdsBySavedList(string $id): array
   {
+    // CES 2.3.0: a manual list is the contacts put in it
+    if ($this->isManualList($id)) {
+      return $this->getManualListContactIds($id);
+    }
     $args = $this->getSavedListQueryArgs($id);
     if (empty($args)) {
       return [];
@@ -4722,6 +4905,9 @@ class ContactModelPpsgen extends BaseModelPpsgen
   // Automations "Contact is on list": the same filters, checked for one contact
   public function contactMatchesSavedList(int $contactId, string $id): bool
   {
+    if ($this->isManualList($id)) {
+      return $contactId > 0 && in_array($id, $this->getContactManualListIds($contactId), true);
+    }
     $args = $this->getSavedListQueryArgs($id);
     if (empty($args) || $contactId <= 0) {
       return false;
@@ -4750,6 +4936,10 @@ class ContactModelPpsgen extends BaseModelPpsgen
         $filters[$key] = $saved['filter_' . $key];
       }
     }
+    // a smart list saved while a manual list was open keeps that list as one of its filters
+    if (!empty($saved['filter_list']) && $this->isManualList((string) $saved['filter_list'])) {
+      $filters['list_member'] = (string) $saved['filter_list'];
+    }
     foreach ($saved as $name => $value) {
       if ($name === 'filter_dynamic_tag_titles[]') {
         $dynamic['tag_titles'] = (array) $value;
@@ -4773,10 +4963,351 @@ class ContactModelPpsgen extends BaseModelPpsgen
 
   public function deleteSavedContactList(string $id): bool
   {
+    $wasManual = $this->isManualList($id);
     $lists = array_values(array_filter($this->getSavedContactLists(), function ($list) use ($id) {
       return ($list['id'] ?? '') !== $id;
     }));
     $this->updateOption('saved_lists', 'lists', $lists, 0, 'contact', 'json');
+    if ($wasManual && $this->ensureListMembersTable()) {
+      global $wpdb;
+      $wpdb->delete("{$wpdb->prefix}ppsgen_contact_list_members", ['list_id' => $id]);
+    }
+    return true;
+  }
+
+  //=====================================
+  //  CES 2.3.0 manual lists: contacts ticked by hand ("these 12 for the webinar"). A manual list is an entry in the
+  //  same saved lists (kind "manual", no filters), so newsletters, automations ("Contact is on list"), counts and
+  //  "See who" take it like a smart list; who is in it is the ppsgen_contact_list_members table. Smart lists (saved
+  //  filters) are unchanged.
+  //=====================================
+
+  protected static $listMembersTable = null;
+
+  /** The membership table (made the first time it is needed; older sites get it on their first use) */
+  public function ensureListMembersTable(): bool
+  {
+    if (self::$listMembersTable !== null) {
+      return self::$listMembersTable;
+    }
+    global $wpdb;
+    $table = $wpdb->prefix . 'ppsgen_contact_list_members';
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+    if ((string) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) {
+      require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+      dbDelta("CREATE TABLE {$table} (
+        `id` BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+        `contact_id` BIGINT(20) UNSIGNED NOT NULL,
+        `list_id` VARCHAR(32) NOT NULL,
+        `added_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY  (`id`),
+        UNIQUE KEY `contact_list` (`contact_id`, `list_id`),
+        KEY `list_id` (`list_id`)
+      ) " . $wpdb->get_charset_collate() . ';');
+    }
+    self::$listMembersTable = (string) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) === $table;
+    return self::$listMembersTable;
+  }
+
+  public function isManualList(string $id): bool
+  {
+    $list = $id !== '' ? $this->getSavedContactList($id) : [];
+    return ($list['kind'] ?? '') === 'manual';
+  }
+
+  public function getManualLists(): array
+  {
+    return array_values(array_filter($this->getSavedContactLists(), static function ($list) {
+      return ($list['kind'] ?? '') === 'manual';
+    }));
+  }
+
+  public function createManualList(string $name): array
+  {
+    $name = trim(sanitize_text_field($name));
+    if ($name === '') {
+      return ['ok' => false, 'message' => __('Give the list a name.', 'popup-by-supsystic')];
+    }
+    $lists = $this->getSavedContactLists();
+    $id = substr(md5($name . microtime()), 0, 10);
+    $lists[] = ['id' => $id, 'name' => $name, 'kind' => 'manual', 'filters' => ['filter_list' => $id]];
+    $this->updateOption('saved_lists', 'lists', $lists, 0, 'contact', 'json');
+    return ['ok' => true, 'id' => $id, 'name' => $name];
+  }
+
+  /** The contacts in a manual list (deleted contacts left out) */
+  public function getManualListContactIds(string $id): array
+  {
+    global $wpdb;
+    if (!$this->ensureListMembersTable()) {
+      return [];
+    }
+    return array_map('intval', (array) $wpdb->get_col($wpdb->prepare("SELECT m.contact_id FROM {$wpdb->prefix}ppsgen_contact_list_members m JOIN {$wpdb->prefix}ppsgen_contacts c ON c.id = m.contact_id AND c.deleted_at IS NULL WHERE m.list_id = %s ORDER BY m.contact_id", $id)));
+  }
+
+  /** Members per manual list: [list_id => count] */
+  public function countManualLists(): array
+  {
+    global $wpdb;
+    if (!$this->getManualLists() || !$this->ensureListMembersTable()) {
+      return [];
+    }
+    $out = [];
+    foreach ((array) $wpdb->get_results("SELECT m.list_id, COUNT(*) AS n FROM {$wpdb->prefix}ppsgen_contact_list_members m JOIN {$wpdb->prefix}ppsgen_contacts c ON c.id = m.contact_id AND c.deleted_at IS NULL GROUP BY m.list_id", ARRAY_A) as $row) {
+      $out[(string) $row['list_id']] = (int) $row['n'];
+    }
+    return $out;
+  }
+
+  /** The manual lists a contact is in (their ids, existing lists only) */
+  public function getContactManualListIds(int $contactId): array
+  {
+    global $wpdb;
+    if ($contactId <= 0 || !$this->ensureListMembersTable()) {
+      return [];
+    }
+    $have = array_column($this->getManualLists(), 'id');
+    $ids = (array) $wpdb->get_col($wpdb->prepare("SELECT list_id FROM {$wpdb->prefix}ppsgen_contact_list_members WHERE contact_id = %d", $contactId));
+    return array_values(array_intersect($have, array_map('strval', $ids)));
+  }
+
+  /**
+   * Put contacts in a manual list; the ones added now start the automations whose entry is "Contact is on list"
+   * (the same check a new tag runs). Returns how many were added.
+   */
+  public function addContactsToManualList(string $id, array $contactIds): int
+  {
+    global $wpdb;
+    if (!$this->isManualList($id) || !$this->ensureListMembersTable()) {
+      return 0;
+    }
+    $now = current_time('mysql');
+    $added = [];
+    foreach (array_unique(array_filter(array_map('intval', $contactIds))) as $cid) {
+      $exists = (int) $wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}ppsgen_contacts WHERE id = %d AND deleted_at IS NULL", $cid));
+      if (!$exists) {
+        continue;
+      }
+      // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+      $res = $wpdb->query($wpdb->prepare("INSERT IGNORE INTO {$wpdb->prefix}ppsgen_contact_list_members (contact_id, list_id, added_at) VALUES (%d, %s, %s)", $cid, $id, $now));
+      if ($res) {
+        $added[] = $cid;
+      }
+    }
+    foreach ($added as $cid) {
+      $this->triggerContactUpdated($cid);
+    }
+    return count($added);
+  }
+
+  public function removeContactsFromManualList(string $id, array $contactIds): int
+  {
+    global $wpdb;
+    $contactIds = array_values(array_unique(array_filter(array_map('intval', $contactIds))));
+    if (!$contactIds || !$this->ensureListMembersTable()) {
+      return 0;
+    }
+    $in = implode(',', $contactIds);
+    // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- integers only
+    return (int) $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}ppsgen_contact_list_members WHERE list_id = %s AND contact_id IN ({$in})", $id));
+  }
+  //=====================================
+  //  CES 2.3.0 contacts without an email (a form whose email is optional, e.g. Callback): the phone is who they
+  //  are, the "no-email" tag marks them, they are never emailed (automation steps log "Skipped: no email",
+  //  newsletters leave them out) and they take the email once a later form brings one
+  //=====================================
+
+  const NO_EMAIL_TAG = 'no-email';
+
+  /** "+1 (555) 010-20 30" → "+15550102030": the digits, with the leading + kept; '' when there are under 5 digits */
+  public static function normalizePhone($phone): string
+  {
+    $phone = trim(is_scalar($phone) ? (string) $phone : '');
+    $digits = preg_replace('/\D+/', '', $phone);
+    if (strlen((string) $digits) < 5) {
+      return '';
+    }
+    return (strpos($phone, '+') === 0 ? '+' : '') . $digits;
+  }
+
+  /** The contact (the oldest one) whose Phone is this number, written in any of the usual ways; 0 = none */
+  public function getContactIdByPhone($phone): int
+  {
+    global $wpdb;
+    $phone = self::normalizePhone($phone);
+    if ($phone === '') {
+      return 0;
+    }
+    $fieldId = (int) $this->getFrame()->useModule('contact', 'contact_field', 'model', 'getContactFieldIdBySlug', ['slug' => 'phone']);
+    if ($fieldId <= 0) {
+      return 0;
+    }
+    $strip = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(v.value), ' ', ''), '-', ''), '(', ''), ')', ''), '.', ''), '/', '')";
+    $ids = $wpdb->get_col($wpdb->prepare(
+      "SELECT v.contact_id, v.value FROM {$wpdb->prefix}ppsgen_contact_field_values v
+      INNER JOIN {$wpdb->prefix}ppsgen_contacts c ON c.id = v.contact_id AND c.deleted_at IS NULL
+      WHERE v.field_id = %d AND {$strip} = %s ORDER BY v.contact_id ASC LIMIT 20", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+      $fieldId,
+      $phone
+    ));
+    foreach ((array) $ids as $id) {
+      if ((int) $id > 0) {
+        return (int) $id;
+      }
+    }
+    return 0;
+  }
+
+  public function contactHasEmail(int $contactId): bool
+  {
+    return $contactId > 0 && is_email($this->getContactFieldValueBySlug($contactId, 'email'));
+  }
+
+  public function getNoEmailTagId(bool $create = true): int
+  {
+    global $wpdb;
+    $id = (int) $wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}ppsgen_contact_tags WHERE slug = %s", self::NO_EMAIL_TAG));
+    if ($id > 0 || !$create) {
+      return $id;
+    }
+    $now = current_time('mysql');
+    $wpdb->insert("{$wpdb->prefix}ppsgen_contact_tags", ['slug' => self::NO_EMAIL_TAG, 'order_index' => 0, 'created_at' => $now, 'updated_at' => $now]);
+    return (int) $wpdb->insert_id;
+  }
+
+  // On every contact update: the "no-email" tag goes off once the contact has an email, on for a contact with a
+  // phone and no email (CES PRO's triggerContactUpdated calls it too)
+  public function noEmailTagOnUpdate(int $contactId): void
+  {
+    if ($contactId <= 0) {
+      return;
+    }
+    if ($this->contactHasEmail($contactId)) {
+      if ($this->getNoEmailTagId(false) > 0) {
+        $this->syncNoEmailTag($contactId);
+      }
+    } elseif (self::normalizePhone($this->getContactFieldValueBySlug($contactId, 'phone')) !== '') {
+      $this->syncNoEmailTag($contactId);
+    }
+  }
+
+  /** The "no-email" tag follows the email: on while there is none, off once there is one */
+  public function syncNoEmailTag(int $contactId): void
+  {
+    global $wpdb;
+    if ($contactId <= 0) {
+      return;
+    }
+    $tagId = $this->getNoEmailTagId(false);
+    $has = $tagId > 0 && (bool) $wpdb->get_var($wpdb->prepare("SELECT 1 FROM {$wpdb->prefix}ppsgen_contact_to_tags WHERE contact_id = %d AND tag_id = %d LIMIT 1", $contactId, $tagId));
+    if ($this->contactHasEmail($contactId)) {
+      if ($has) {
+        $this->deleteContactTags([$tagId], $contactId, 'system');
+      }
+    } elseif (!$has) {
+      $this->addContactTags([$this->getNoEmailTagId()], $contactId, 'system');
+    }
+  }
+
+  /**
+   * A form brought a real email and a phone: the contact without an email that has this phone gets the email (and
+   * loses the "no-email" tag), or, when a contact with that email already exists, is merged into it. Returns the
+   * contact id to use, 0 when there is nothing to do.
+   */
+  public function adoptNoEmailContact(string $email, $phone): int
+  {
+    if (!is_email($email) || self::normalizePhone($phone) === '') {
+      return 0;
+    }
+    $phoneId = $this->getContactIdByPhone($phone);
+    if ($phoneId <= 0 || $this->contactHasEmail($phoneId)) {
+      return 0;
+    }
+    $emailId = (int) $this->getContactIdByEmail($email);
+    if ($emailId > 0 && $emailId !== $phoneId) {
+      $this->mergeContacts($phoneId, $emailId);
+      return $emailId;
+    }
+    $this->saveContactFieldValues(['fields' => ['email' => $email], 'contact_id' => $phoneId, 'initiator' => 'form_submit']);
+    $this->syncNoEmailTag($phoneId);
+    return $phoneId;
+  }
+
+  /**
+   * Moves everything of contact $from to contact $into and deletes $from: tags, the field values $into does not
+   * have, form submissions, automations (a chain $into is not in yet), logs, events and every other row of the
+   * CES tables that points at a contact
+   */
+  public function mergeContacts(int $from, int $into): bool
+  {
+    global $wpdb;
+    if ($from <= 0 || $into <= 0 || $from === $into) {
+      return false;
+    }
+    $p = $wpdb->prefix;
+    // field values: the ones $into lacks (or has empty)
+    $rows = (array) $wpdb->get_results($wpdb->prepare("SELECT field_id, value FROM {$p}ppsgen_contact_field_values WHERE contact_id = %d", $from), ARRAY_A);
+    foreach ($rows as $row) {
+      if ((string) $row['value'] === '') {
+        continue;
+      }
+      $have = $wpdb->get_var($wpdb->prepare("SELECT value FROM {$p}ppsgen_contact_field_values WHERE contact_id = %d AND field_id = %d", $into, (int) $row['field_id']));
+      if ($have === null) {
+        $wpdb->insert("{$p}ppsgen_contact_field_values", ['contact_id' => $into, 'field_id' => (int) $row['field_id'], 'value' => $row['value']]);
+      } elseif ((string) $have === '') {
+        $wpdb->update("{$p}ppsgen_contact_field_values", ['value' => $row['value']], ['contact_id' => $into, 'field_id' => (int) $row['field_id']]);
+      }
+    }
+    $wpdb->delete("{$p}ppsgen_contact_field_values", ['contact_id' => $from]);
+    // tags: the ones $into lacks
+    $intoTags = array_map('intval', (array) $wpdb->get_col($wpdb->prepare("SELECT tag_id FROM {$p}ppsgen_contact_to_tags WHERE contact_id = %d", $into)));
+    $fromTags = array_map('intval', (array) $wpdb->get_col($wpdb->prepare("SELECT tag_id FROM {$p}ppsgen_contact_to_tags WHERE contact_id = %d", $from)));
+    $noEmailTag = $this->getNoEmailTagId(false);
+    $moveTags = array_values(array_diff(array_unique($fromTags), $intoTags, [$noEmailTag]));
+    $wpdb->delete("{$p}ppsgen_contact_to_tags", ['contact_id' => $from]);
+    if ($moveTags) {
+      $this->addContactTags($moveTags, $into, 'system');
+    }
+    // CES 2.3.0 manual lists: the ones $into is not in yet
+    if ($this->ensureListMembersTable()) {
+      foreach ($this->getContactManualListIds($from) as $listId) {
+        $this->addContactsToManualList($listId, [$into]);
+      }
+      $wpdb->delete("{$p}ppsgen_contact_list_members", ['contact_id' => $from]);
+    }
+    // automations: one flow per chain
+    $intoChains = array_map('intval', (array) $wpdb->get_col($wpdb->prepare("SELECT chain_id FROM {$p}ppsgen_eca_flow WHERE contact_id = %d", $into)));
+    foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT id, chain_id FROM {$p}ppsgen_eca_flow WHERE contact_id = %d", $from), ARRAY_A) as $flow) {
+      if (in_array((int) $flow['chain_id'], $intoChains, true)) {
+        $wpdb->delete("{$p}ppsgen_eca_mail_queue", ['flow_id' => (int) $flow['id']]);
+        $wpdb->delete("{$p}ppsgen_eca_flow", ['id' => (int) $flow['id']]);
+      } else {
+        $wpdb->update("{$p}ppsgen_eca_flow", ['contact_id' => $into], ['id' => (int) $flow['id']]);
+        $intoChains[] = (int) $flow['chain_id'];
+      }
+    }
+    // every other CES table with a contact_id: the rows now belong to $into
+    $done = ["{$p}ppsgen_contacts", "{$p}ppsgen_contact_field_values", "{$p}ppsgen_contact_to_tags", "{$p}ppsgen_eca_flow"];
+    $tables = (array) $wpdb->get_col($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($p . 'ppsgen_') . '%'));
+    foreach ($tables as $table) {
+      if (in_array($table, $done, true) || !preg_match('/^[A-Za-z0-9_]+$/', (string) $table)) {
+        continue;
+      }
+      if ($wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM `{$table}` LIKE %s", 'contact_id'))) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $wpdb->update($table, ['contact_id' => $into], ['contact_id' => $from]);
+      }
+    }
+    // the contact row: a WordPress user and a confirmed email carry over
+    $a = (array) $wpdb->get_row($wpdb->prepare("SELECT wp_user_id, verified FROM {$p}ppsgen_contacts WHERE id = %d", $from), ARRAY_A);
+    $b = (array) $wpdb->get_row($wpdb->prepare("SELECT wp_user_id, verified FROM {$p}ppsgen_contacts WHERE id = %d", $into), ARRAY_A);
+    $update = ['updated_at' => current_time('mysql')];
+    if (empty($b['wp_user_id']) && !empty($a['wp_user_id'])) {
+      $update['wp_user_id'] = (int) $a['wp_user_id'];
+    }
+    $wpdb->update("{$p}ppsgen_contacts", $update, ['id' => $into]);
+    $wpdb->delete("{$p}ppsgen_contacts", ['id' => $from]);
+    $this->syncNoEmailTag($into);
+    $this->triggerContactUpdated($into);
     return true;
   }
 }
