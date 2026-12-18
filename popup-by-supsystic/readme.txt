@@ -4,7 +4,7 @@ Tags: lead generation, optin, crm, popup, email marketing
 Requires at least: 5.9
 Tested up to: 7.2
 Requires PHP: 7.3
-Stable tag: 2.3.0
+Stable tag: 2.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,8 +15,6 @@ Popups, opt-in forms, notification bars, a WordPress CRM and email marketing aut
 **[Customer Engagement System (CES)](https://supsystic.com/plugins/customer-engagement-system/) by [Supsystic](https://supsystic.com/)** turns visitors into contacts and contacts into customers. A [popup builder](https://supsystic.com/plugins/wordpress-popup-plugin/), a [form builder](https://supsystic.com/plugins/contact-form-plugin/), a [CRM](https://supsystic.com/plugins/wordpress-crm-plugin/), [email campaigns and marketing automation](https://supsystic.com/plugins/wordpress-email-newsletters-campaigns-automations-plugin/) share one contact base inside your WordPress. An exit-intent popup captures an email, the form tags the contact, and the right follow-up goes out on its own. No Zapier, no syncing between services, no per-contact fees.
 
 Popups, forms and contacts are unlimited, and your contacts stay in your own WordPress database.
-
-**Try it in your browser:** [open a live demo in WordPress Playground](https://playground.wordpress.net/?plugin=popup-by-supsystic) – no install, no account.
 
 ## AI Assistant: create and edit popups, forms and emails with Claude, ChatGPT, Gemini or DeepSeek
 
@@ -29,10 +27,8 @@ Tell CES what you need in plain words. The AI Assistant builds it from the best 
 * **Reports and ideas:** what worked last month, which popup converts worst on phones and why, and what to try next, from your own CES numbers
 * **Asks before it acts:** sending emails, deleting, changing many contacts and going live wait for your yes, and every action is in the Activity log with Undo
 * **Private by default:** personal data of contacts stays masked unless you allow it, and the AI never sees passwords, the licence key or API keys
-* **In wp-admin:** the AI Assistant chat on every CES page, with the AI key you add in WordPress 7.0+ (Settings › Connectors: Anthropic Claude, OpenAI GPT or Google Gemini). Pick the model level: Economy (the default), Balanced or Best. The assistant sends only the tools a task needs, so every request stays small. You pay the AI provider directly, by use; CES adds nothing.
-* **In your AI app:** connect Claude, ChatGPT, Gemini or any app that supports MCP connectors with sign-in, whatever model it runs, DeepSeek included. It works within your own plan of that app. CES has its own MCP server with secure sign-in, off until an administrator switches it on.
-
-[See everything CES can do](https://supsystic.com/plugins/customer-engagement-system/)
+* **In wp-admin:** the AI Assistant chat on every CES page, with the AI key you add in WordPress 7.0+ (Settings › Connectors: Anthropic Claude, OpenAI GPT or Google Gemini). Pick the model level: Economy (the default), Balanced or Best. You pay the AI provider directly, by use; CES adds nothing.
+* **In your AI app:** connect Claude, ChatGPT, Gemini or any app that supports MCP connectors with sign-in, whatever model it runs, DeepSeek included. CES has its own MCP server with secure sign-in, off until an administrator switches it on.
 
 = From visitor to customer in five steps =
 
@@ -48,15 +44,13 @@ Tell CES what you need in plain words. The AI Assistant builds it from the best 
 * More enquiries with quote, contact, callback and booking forms
 * Appointment bookings with a reminder the day before, moved when the visitor picks a new time
 * Abandoned cart emails, unique coupons for every signup, and back-in-stock and price-drop alerts for your store (PRO)
-* Announcement bars, free-shipping bars that count down as the cart grows, cookie notices, video popups
+* Announcement bars, free-shipping bars, cookie notices, video popups
 * Quizzes that send people to the right offer and tag them by their result (PRO)
 * Welcome series, quote follow-ups, review requests and win-back emails
-* Newsletters and one-off campaigns to a tag or a saved list
-* Login, signup and password reset forms in the style of your site
 
 = 12 Plays: pick a goal, CES builds the rest =
 
-Open **Plays**, choose an outcome and answer a few plain questions. CES creates the popup, the form, the tags, the emails and the automation, and you switch it on. Everything stays editable in the full editors.
+Open **Plays**, choose an outcome and answer a few plain questions. CES creates the popup, the form, the tags, the emails and the automation, and you switch it on.
 
 * Get more enquiries
 * Build my email list
@@ -86,7 +80,6 @@ Pick a template, change the words and go live. Popup templates come with their o
 * **Who sees it:** pages, posts, any post type, categories and tags, the front page, blog, archives, search and 404 pages, store pages, URL rules, devices, user roles, guests or logged-in users, languages, countries, IP addresses, referrers and search engines, UTM parameters, new or returning visitors, browsers and operating systems, contacts with a tag or in a list, the WooCommerce cart and past orders
 * **Shop targeting:** people who bought or never bought a product or category, total spent, number of orders, carts with a product from a category, product pages on sale or out of stock, and no popup for people who already bought the product on the page (PRO)
 * **Smart tags:** the visitor's first name, UTM source and campaign, country, the product of the page, the cart total and what is left for free shipping, each with a fallback and updated live when the cart changes
-* **Come-back tab title:** while the visitor is in another tab, your tab title calls them back
 * **When:** dates, hours and days of the week; every time, first visit only, N times a day or week, or until the visitor acts
 * **Priority:** set which popup wins and how many popups one visit may see
 * **Closing:** the close button in your style, click outside; close after the form is sent or after N seconds (PRO)
@@ -108,11 +101,7 @@ Pick a template, change the words and go live. Popup templates come with their o
 * **Webhooks:** every send also goes to Zapier, Make or your own app as signed JSON, tried again if it fails
 * **Unique coupons:** every signup gets its own one-use WooCommerce coupon, shown in the popup and in the emails; spin-to-win prizes become real codes (PRO)
 * **Partly filled forms** are kept with a "Partial" badge, and a typed email starts your follow-up (PRO)
-* Optional email: a callback form with a phone only still saves the contact
-* Re-booking: a visitor who books again confirms the new time by email, and the reminder moves with it
-* Columns per device, regex validation and placeholders in emails
 * Auto-insert a form into your posts after paragraph N, and lock the rest of the post until the form is sent (PRO)
-* Submissions with search and stats per form
 
 = CRM =
 
@@ -125,7 +114,6 @@ Pick a template, change the words and go live. Popup templates come with their o
 * Email replies read over IMAP and shown on the contact as a chat, answered from the contact card
 * Import from CSV, WordPress users and WooCommerce (guest orders too), and add new users and customers by themselves
 * Contacts with a phone and no email: kept, tagged and never emailed, and given the email when they send it later
-* Suspicious opens and clicks by mail scanners spotted and tagged
 
 = Email marketing =
 
@@ -150,8 +138,6 @@ Pick a template, change the words and go live. Popup templates come with their o
 * "N contacts match now", with **See who** before you switch it on
 * Delays in minutes, hours or days, on a day of the month or a set date
 * Wait for a date in a contact field (a booking, a birthday, a renewal), before or after it, and every year
-* Sending days and hours, required tags per step and what to do when they are missing
-* The flow log shows every contact's step, wait and reason
 * Exit rules, field conditions, tags on open and click, loops, and every automation running at once (PRO)
 
 = Reports and dashboard =
@@ -173,7 +159,6 @@ Pick a template, change the words and go live. Popup templates come with their o
 
 * New customers and orders become contacts with tags, guest orders included
 * Total spent, orders and average order value on every contact
-* Automations that start when an order is placed or completed
 * Free-shipping bars that count down live: "Add $12 more for free shipping"
 * Orders on the Conversions report, credited to the email that brought the buyer
 * Popups after checkout or a review, and audience rules on the cart and past orders
@@ -186,20 +171,9 @@ Gutenberg blocks, Elementor widgets, classic and block widgets, classic editor b
 
 = Multilingual =
 
-CES speaks your language. The whole admin and every text CES itself shows on your site (form messages, validation, system emails) are translated into:
+The whole admin and every text CES itself shows on your site (form messages, validation, system emails) are translated into English, French, German, Spanish, Portuguese, Italian, Dutch, Polish, Japanese and Russian.
 
-* English
-* French (Français)
-* German (Deutsch)
-* Spanish (Español)
-* Portuguese (Português)
-* Italian (Italiano)
-* Dutch (Nederlands)
-* Polish (Polski)
-* Japanese (日本語)
-* Russian (Русский)
-
-CES follows the language of your WordPress: every admin user sees CES in their own profile language, and visitors see it in your site language. To use one language for CES everywhere, pick it in Settings › Plugin language.
+Each admin user sees CES in their own WordPress language and visitors see your site language, or you pick one language in Settings › Plugin language.
 
 = For developers =
 
@@ -208,20 +182,6 @@ CES follows the language of your WordPress: every admin user sees CES in their o
 * Webhooks from forms with an HMAC signature, and analytics events (ces_popup_view, ces_popup_submit, ces_popup_close, ces_form_submit)
 * Actions when popups, forms and contacts change
 * Custom CSS per popup and form; custom JavaScript (PRO)
-* Every text is translation-ready
-
-= Coming from Classic Popup =
-
-Classic Popup popups move into CES automatically, with their look, subscribers and statistics.
-
-= Why one system =
-
-* **No Zapier needed.** Popups, forms, the CRM and email share one database and react to each other instantly. When you do want another app, a webhook sends it the data.
-* **No per-contact fees.** Your list can grow without a bigger bill.
-* **Your data stays yours.** Contacts, campaigns and statistics live in your WordPress database.
-* **One plugin to update.** Fewer integrations to break.
-
-[See how the five tools work together](https://supsystic.com/plugins/customer-engagement-system/)
 
 = Learn more =
 
@@ -496,6 +456,11 @@ Customer Engagement System connects to the services below only for the features 
 17. Home dashboard in light or dark, on desktop and phone – works with Gutenberg, Elementor, WooCommerce, GA4 and Zapier.
 
 == Changelog ==
+
+= 2.3.1 =
+
+* Fixed: after the update to 2.3.0, Classic popups that never showed on any page (drafts never saved with their page settings) appeared empty on every page. They stay hidden again; every other moved popup shows on the same pages as before.
+* Fixed: Classic popups that open on a click on an element are in the page code only where they are called (a link in the page text, a menu or the [supsystic-show-popup] shortcode), as in Classic, not on every page. Pages load lighter.
 
 = 2.3.0 — December 18, 2026 =
 

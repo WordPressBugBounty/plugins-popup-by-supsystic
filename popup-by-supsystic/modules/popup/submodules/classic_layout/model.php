@@ -138,6 +138,22 @@ class ClassicLayoutSubmoduleModelPpsgen extends BaseModelPpsgen
     global $wpdb;
     $main = is_array($classic['params']['main'] ?? null) ? $classic['params']['main'] : [];
     $settings = ClassicLayoutMappingPpsgen::settingsFromMain($main, (array) ($classic['show_pages_list'] ?? []), (array) ($classic['show_categories_list'] ?? []));
+    // Classic chose the pages by the row's columns, not by params.main (rules.php classicShowPagesColumn)
+    $cols = [];
+    foreach (['show_pages', 'show_on'] as $col) {
+      if (isset($classic[$col]) && is_numeric($classic[$col])) {
+        $cols[$col] = (int) $classic[$col];
+      }
+    }
+    if (isset($cols['show_pages']) && ($cols['show_pages'] < 1 || $cols['show_pages'] > 5) && (int) ($classic['ab_id'] ?? 0) <= 0) {
+      // Classic showed it on no page: only on the chosen pages, none chosen (the CES editor shows it so). Not an A/B
+      // variant: Classic swapped it in for its base popup whatever its own column
+      $settings['show_pages'] = 'show_on_pages';
+      $settings['show_pages_list'] = [];
+      $settings['not_show_pages_list'] = [];
+      $settings['show_categories_list'] = [];
+      $settings['not_show_categories_list'] = [];
+    }
     // While the "where" settings stay as moved, Classic's page semantics apply (rules.php)
     require_once __DIR__ . '/rules.php';
     $settings['classic_where_sig'] = ClassicLayoutRulesPpsgen::whereSignature($settings);
@@ -169,6 +185,7 @@ class ClassicLayoutSubmoduleModelPpsgen extends BaseModelPpsgen
       'tpl' => self::moveAssetUrlsDeep($tpl, $assetsUrl),
       'opts_attrs' => is_array($classic['params']['opts_attrs'] ?? null) ? $classic['params']['opts_attrs'] : [],
       'main' => $main,
+      'classic_cols' => $cols,
       // Classic PRO modules that were on (licence working): their look stays with or without CES PRO — fonts and text
       // colours (render.php), the layered position (module.php)
       'classic_pro_on' => self::classicProModulesOn(),

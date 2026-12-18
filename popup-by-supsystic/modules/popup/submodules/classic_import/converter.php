@@ -571,6 +571,8 @@ class ClassicImportConverterPpsgen
     // Pages and categories
     $showPages = (string) ($main['show_pages'] ?? 'all');
     $s['show_pages'] = in_array($showPages, ['all', 'show_on_pages', 'not_show_on_pages', 'show_on_categories', 'not_show_on_categories'], true) ? $showPages : 'all';
+    // Classic chose the pages by the row's show_pages column: 0 (a draft never saved with its page settings) = no page
+    $noPage = isset($classic['show_pages']) && is_numeric($classic['show_pages']) && ((int) $classic['show_pages'] < 1 || (int) $classic['show_pages'] > 5);
     $pages = [];
     foreach ((array) ($classic['show_pages_list'] ?? []) as $row) {
       if (!empty($row['post_id'])) {
@@ -586,6 +588,11 @@ class ClassicImportConverterPpsgen
     }
     $s['show_pages_list'] = array_values(array_unique($pages));
     $s['show_categories_list'] = implode(',', array_unique($cats));
+    if ($noPage) {
+      $s['show_pages'] = 'show_on_pages';
+      $s['show_pages_list'] = [];
+      $s['show_categories_list'] = '';
+    }
     if ($s['show_pages'] !== 'all') {
       $this->moved(__('Pages and categories', 'popup-by-supsystic'));
     }

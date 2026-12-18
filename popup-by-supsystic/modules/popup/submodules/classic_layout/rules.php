@@ -29,6 +29,54 @@ class ClassicLayoutRulesPpsgen
     return !empty($settings['classic_where_sig']) && hash_equals((string) $settings['classic_where_sig'], self::whereSignature($settings));
   }
 
+  /** @var array|null Classic popup id => the show_pages column of Classic's pps_popup table (read once per request) */
+  protected static $classicShowPages = null;
+
+  /**
+   * Classic loaded a popup only by the show_pages column of its pps_popup row (legacy mod.php checkPopupShow: 1 = every
+   * page, 2–5 = chosen pages / categories). 0 — a popup never saved with its page settings, e.g. a draft made from a
+   * template and left as it was — showed on no page. Its params.main has no show_pages, which the 2.3.0 move read as
+   * "all". The column at the move is kept in the layout (classic_cols); popups moved before that read it from
+   * Classic's table, which stays after the move. Without either: null (the moved settings decide).
+   */
+  public static function classicShowPagesColumn(array $layout): ?int
+  {
+    if (isset($layout['classic_cols']['show_pages'])) {
+      return (int) $layout['classic_cols']['show_pages'];
+    }
+    $classicId = (int) ($layout['classic_id'] ?? 0);
+    if ($classicId <= 0) {
+      return null;
+    }
+    if (self::$classicShowPages === null) {
+      self::$classicShowPages = [];
+      global $wpdb;
+      $table = $wpdb->prefix . 'pps_popup';
+      $suppress = $wpdb->suppress_errors(true);
+      if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) === $table) {
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Classic's own table, one small query per request
+        foreach ((array) $wpdb->get_results("SELECT id, show_pages FROM {$table} WHERE original_id <> 0", ARRAY_A) as $row) {
+          self::$classicShowPages[(int) $row['id']] = (int) $row['show_pages'];
+        }
+      }
+      $wpdb->suppress_errors($suppress);
+    }
+    return self::$classicShowPages[$classicId] ?? null;
+  }
+
+  /**
+   * False for a moved popup Classic showed on no page (show_pages column 0), see classicShowPagesColumn. An A/B variant
+   * (Classic PRO) is left alone: Classic swapped it in for its base popup whatever its own column.
+   */
+  public static function shownByClassicColumn(?array $layout): bool
+  {
+    if (!$layout || !empty($layout['classic_ab_base'])) {
+      return true;
+    }
+    $column = self::classicShowPagesColumn($layout);
+    return $column === null || ($column >= 1 && $column <= 5);
+  }
+
   /**
    * Classic: page and category rules are decided only on a single post / page (incl. the blog page and the WooCommerce
    * shop) or on the front page (id 0; page 2+ of the front page is not "home"). Everywhere else only "all" popups load.

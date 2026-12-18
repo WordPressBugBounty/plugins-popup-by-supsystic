@@ -67,6 +67,10 @@ class ClassicLayoutShortcodesPpsgen
   public static function showScript($atts)
   {
     $id = self::classicId($atts);
+    // its ppsCheckShowPopup(N) calls the popup on this page: a "click on an element" popup stays on it (triggers.php)
+    if (class_exists('ClassicLayoutTriggersPpsgen')) {
+      ClassicLayoutTriggersPpsgen::calledOnPage($id);
+    }
     self::queue($id, false);
     return '<script> jQuery(document).ready(function(){ setTimeout(function(){ ppsCheckShowPopup(' . (int) $id . '); }, 100) }); </script>';
   }

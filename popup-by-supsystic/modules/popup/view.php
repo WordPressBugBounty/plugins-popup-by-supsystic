@@ -463,6 +463,14 @@ class PopupViewPpsgen extends BaseViewPpsgen
     if (!$skipWhere && !($classicWhere ? ClassicLayoutRulesPpsgen::passesPages($settings) : PopupTargetingPpsgen::passesWhere($settings))) {
       $res = false;
     }
+    // A popup Classic showed on no page (its show_pages column 0: a draft never saved with its page settings) stays
+    // off every page while its "where" settings are the moved ones (rules.php shownByClassicColumn)
+    if ($res && !$skipWhere && $classicWhere) {
+      $classicLayout = $this->getModule()->classicLayout();
+      if ($classicLayout && !ClassicLayoutRulesPpsgen::shownByClassicColumn($classicLayout->getModel()->getLayout((int) ($popup['id'] ?? 0)))) {
+        $res = false;
+      }
+    }
     if ($isClassic && !ClassicLayoutRulesPpsgen::passesDevices($settings)) {
       $res = false;
     }

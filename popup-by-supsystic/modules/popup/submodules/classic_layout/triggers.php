@@ -15,6 +15,8 @@ if (!defined('ABSPATH')) {
  *   (AdBlock bait), before the Classic runtime, as Classic loaded them.
  * - Server: "after comment" popups only right after a comment (?ppsCtAdded=<time> on the comment redirect, 10 s), and the
  *   URL pattern rule on the full URL with Classic's regex (also in the browser), while the rule is the moved one.
+ * - "Click on an element": as Classic, such a popup goes on a page only where it is called — the text of the page's
+ *   posts, a menu link, a shortcode — not into the code of every page (while its "where" settings are the moved ones).
  */
 final class ClassicLayoutTriggersPpsgen
 {
@@ -23,10 +25,25 @@ final class ClassicLayoutTriggersPpsgen
   /** @var bool|null */
   private static $commentWindow;
 
+  /** @var int[]|null Classic runtime ids the text of this page's posts calls, read once (contentCalls) */
+  private static $contentCalls = null;
+
+  /** @var int[] Classic runtime ids called on this page otherwise: [supsystic-popup id=N] (its ppsCheckShowPopup(N)) */
+  private static $pageCalls = [];
+
+  /** @var int[] Classic runtime ids linked from this page's menus (collectMenuCalls) */
+  private static $menuCalls = [];
+
   public static function register(): void
   {
     add_filter('ppsgen_classic_runtime_popup', [__CLASS__, 'checkPopup'], 4, 3);
     add_filter('comment_post_redirect', [__CLASS__, 'commentRedirect'], 11, 2);
+    // "Click on an element" popups linked from menus (Classic checkMenuItemsForPopUps): collected while the menus are
+    // printed, put on the page before the page's own popups (renderPopupsAuto, wp_footer 10), as Classic's footer list
+    if (!(function_exists('ppsgen_legacy_code_exists') && ppsgen_legacy_code_exists())) {
+      add_filter('wp_nav_menu_objects', [__CLASS__, 'collectMenuCalls']);
+      add_action('wp_footer', [__CLASS__, 'renderMenuCalls'], 9);
+    }
   }
 
   /** ppsgen_classic_runtime_popup: the server side of "after comment" and of the URL pattern rule */
@@ -45,6 +62,17 @@ final class ClassicLayoutTriggersPpsgen
     // popupCheckCondition); the Classic runtime then shows it at once
     if (($main['show_on'] ?? '') === 'after_comment' && $ownList && !self::commentJustAdded()) {
       return null;
+    }
+
+    // "Click on an element" (Classic show_on 3): Classic's page list held such a popup only when the text of the page's
+    // posts calls it (checkPopupShow: show_on != 3 OR id IN …); menu links (renderMenuCalls) and [supsystic-show-popup]
+    // put it on the page through the footer list (skip_where). While its "where" settings are the moved ones.
+    if (($main['show_on'] ?? '') === 'click_on_element' && $ownList) {
+      require_once __DIR__ . '/rules.php';
+      $runtimeId = (int) ($classic['id'] ?? 0);
+      if (ClassicLayoutRulesPpsgen::usesClassicWhere($settings) && !in_array($runtimeId, self::contentCalls(), true) && !in_array($runtimeId, self::$pageCalls, true)) {
+        return null;
+      }
     }
 
     // URL pattern (add_options popupListFilterBeforeRender + the same check in the browser, frontend.triggers.js).
@@ -66,6 +94,94 @@ final class ClassicLayoutTriggersPpsgen
       }
     }
     return $classic;
+  }
+
+  /**
+   * Classic runtime ids the text of the page's posts (the main query: one post or a list) calls, by Classic's patterns:
+   * ppsShowPopup(N), ppsShowPopUpOnClick(N, this), "#ppsShowPopUp_N", ppsCheckShowPopup(N). Every match counts (Classic
+   * kept only the first pattern that matched), and #ppsShowPopUp_N also in single quotes or a full URL, as the runtime
+   * binds any href / title holding it.
+   */
+  public static function contentCalls(): array
+  {
+    if (self::$contentCalls === null) {
+      self::$contentCalls = [];
+      $query = $GLOBALS['wp_the_query'] ?? ($GLOBALS['wp_query'] ?? null);
+      $posts = is_object($query) && isset($query->posts) && is_array($query->posts) ? $query->posts : [];
+      foreach ($posts as $post) {
+        $text = is_object($post) && isset($post->post_content) ? (string) $post->post_content : '';
+        if ($text === '' || stripos($text, 'pps') === false) {
+          continue;
+        }
+        if (preg_match_all('/(?:ppsShowPopup|ppsCheckShowPopup)\s*\(\s*(\d+)\s*\)|ppsShowPopUpOnClick\s*\(\s*(\d+)\s*,|#ppsShowPopUp_(\d+)/i', $text, $found, PREG_SET_ORDER)) {
+          foreach ($found as $hit) {
+            $id = (int) (($hit[1] ?? '') !== '' ? $hit[1] : (($hit[2] ?? '') !== '' ? $hit[2] : ($hit[3] ?? 0)));
+            if ($id > 0) {
+              self::$contentCalls[] = $id;
+            }
+          }
+        }
+      }
+      self::$contentCalls = array_values(array_unique(self::$contentCalls));
+    }
+    return self::$contentCalls;
+  }
+
+  /** [supsystic-popup id=N] on this page: its ppsCheckShowPopup(N) calls the popup here */
+  public static function calledOnPage(int $runtimeId): void
+  {
+    if ($runtimeId > 0) {
+      self::$pageCalls[] = $runtimeId;
+    }
+  }
+
+  /** wp_nav_menu_objects: "#ppsShowPopUp_N" in a menu item's link or title attribute (Classic checkMenuItemsForPopUps) */
+  public static function collectMenuCalls($items)
+  {
+    if (is_array($items)) {
+      foreach ($items as $item) {
+        if (!is_object($item)) {
+          continue;
+        }
+        foreach ([$item->attr_title ?? '', $item->url ?? ''] as $value) {
+          if (is_string($value) && strpos($value, '#ppsShowPopUp_') !== false && preg_match('/#ppsShowPopUp_(\d+)/', $value, $m)) {
+            self::$menuCalls[] = (int) $m[1];
+          }
+        }
+      }
+    }
+    return $items;
+  }
+
+  /**
+   * wp_footer 9: the "click on an element" popups the menus link to go on the page whatever their page rules (Classic's
+   * footer list: collectFooterRender). Popups with other triggers, and those whose "where" settings were changed in
+   * CES, are left to the page's own list as before.
+   */
+  public static function renderMenuCalls(): void
+  {
+    if (!self::$menuCalls || is_admin()) {
+      return;
+    }
+    $frame = class_exists('FramePpsgen') ? FramePpsgen::getInstance() : null;
+    $popupModule = $frame ? $frame->getModule('popup') : null;
+    $classicLayout = $popupModule ? $popupModule->classicLayout() : null;
+    if (!$classicLayout) {
+      return;
+    }
+    require_once __DIR__ . '/rules.php';
+    foreach (array_unique(self::$menuCalls) as $runtimeId) {
+      $cesId = (int) $classicLayout->getModel()->popupIdByRuntimeId((int) $runtimeId);
+      $row = $cesId ? $popupModule->getModel()->getPopupById($cesId) : null;
+      if (empty($row)) {
+        continue;
+      }
+      $settings = $popupModule->getModel()->_prepareValueFromStore($row['settings'] ?? '', 'json');
+      if (!is_array($settings) || ($settings['layout'] ?? '') !== 'classic' || ($settings['show_on'] ?? '') !== 'click_on_element' || !ClassicLayoutRulesPpsgen::usesClassicWhere($settings)) {
+        continue;
+      }
+      $popupModule->getView()->renderPopupView(['id' => $cesId, 'skip_where' => 1]);
+    }
   }
 
   /** Classic add_options _canShowAfterComment(): ?ppsCtAdded=<time> less than 10 seconds old */

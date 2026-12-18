@@ -527,6 +527,14 @@ class ClassicLayoutNativePpsgen
     $classicWhere = ClassicLayoutRulesPpsgen::usesClassicWhere($s);
     $classicUrl = ClassicLayoutRulesPpsgen::usesClassicUrl($s);
     $out = $s;
+    if ($classicWhere && !ClassicLayoutRulesPpsgen::shownByClassicColumn($layout)) {
+      // Classic showed it on no page (show_pages column 0): only on the chosen pages, none chosen
+      $out['show_pages'] = 'show_on_pages';
+      foreach (['show_pages_list', 'not_show_pages_list', 'show_categories_list', 'not_show_categories_list', 'show_targets', 'hide_targets'] as $key) {
+        unset($out[$key]);
+      }
+      $out['show_pages_list'] = [];
+    }
     foreach (['layout', 'classic_where_sig', 'classic_url_sig', 'groups', 'show_in_admin_area', 'close_on_after_action_enb_close_btn', 'classic_native'] as $key) {
       unset($out[$key]);
     }
