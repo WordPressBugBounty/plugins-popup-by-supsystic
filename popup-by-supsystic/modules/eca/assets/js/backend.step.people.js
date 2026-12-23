@@ -1,8 +1,8 @@
 /**
  * CES 2.3.0 (B217): the Contacts tab of an email step: the people of this email by state (waiting, sent, opened,
- * clicked, unsubscribed, bounced), a search, links to each contact's card and, for waiting, when the email goes out.
+ * clicked, unsubscribed, bounced and, when there are such people, not opened, replied, not sent…), a search, links to each contact's card and, for waiting, when the email goes out.
  * A counter on a step card opens this tab with its state; ?ces_step=<id>&ces_people=<state> opens it from a link (the
- * automation's Contacts tab links each person's step here).
+ * automation's Contacts tab links each person's step here; stats = the step's Stats, mail = its email).
  */
 (function ($) {
   'use strict';
@@ -15,6 +15,12 @@
     ['click', 'admin-links', t('click', ppsgenT('Clicked'))],
     ['unsub', 'dismiss', t('unsub', ppsgenT('Unsubscribed'))],
     ['bounce', 'warning', t('bounce', ppsgenT('Bounced'))],
+    // shown only when there is someone (CES 2.3.2): the numbers of the Stats lead here
+    ['quiet', 'hidden', t('quiet', 'Not opened'), true],
+    ['app', 'smartphone', t('app', 'Opened by a mail app'), true],
+    ['reply', 'undo', t('reply', 'Replied'), true],
+    ['notsent', 'no', t('notsent', 'Not sent'), true],
+    ['robot', 'shield', t('robot', 'Opened by a security scanner'), true],
   ];
   const esc = (s) => $('<div>').text(s == null ? '' : String(s)).html();
   const num = (n) => (Number(n) || 0).toLocaleString();
@@ -26,8 +32,15 @@
   let loadedFor = 0;
   let pending = null;
 
-  const $box = () => $('.ppsgenChainStepTabContent[data-tab="' + TAB + '"] .cesStepPeople');
-  const stepId = () => parseInt(window.ppsgenChainSelectedStepId, 10) || 0;
+  // a sent newsletter has one email: its people are over the list of its Recipients tab
+  const letter = () => !!(window.cesStatsEmail && window.cesStatsEmail.letter);
+  const $box = () => {
+    if (!letter()) return $('.ppsgenChainStepTabContent[data-tab="' + TAB + '"] .cesStepPeople');
+    const $tab = $('.ppsgenObjEditTab[data-tab="contacts"]');
+    if (!$tab.children('.cesStepPeople').length) $tab.prepend('<div class="cesStepPeople isLetter"></div>');
+    return $tab.children('.cesStepPeople');
+  };
+  const stepId = () => parseInt(window.ppsgenChainSelectedStepId || (letter() && $('.ppsgenChainStep').first().data('step-id')), 10) || 0;
 
   function skeleton() {
     const chips = STATES.map(
@@ -56,6 +69,7 @@
     if (st === 'sent' && r.click) marks.push(`<span class="cesPeopleMark cesPeopleMarkClick">${esc(t('clickedMark', ppsgenT('clicked')))}</span>`);
     else if (st === 'sent' && r.open) marks.push(`<span class="cesPeopleMark cesPeopleMarkOpen">${esc(t('openedMark', ppsgenT('opened')))}</span>`);
     if (r.bounced) marks.push(`<span class="cesPeopleMark cesPeopleMarkBounce">${esc(t('bouncedMark', ppsgenT('bounced')))}</span>`);
+    if (r.why) marks.push(`<span class="cesPeopleMark cesPeopleMarkBounce">${esc(r.why)}</span>`);
     const initial = (r.name || r.email || '?').trim().charAt(0).toUpperCase();
     // quick actions, as in the automation's Contacts tab (the logs and events of this step)
     const link = (href, label) => `<a class="ppsgenChainContactsAction" href="${esc(href)}">${esc(label)}</a>`;
@@ -79,8 +93,9 @@
     const $b = $box();
     if (!$b.find('.cesPeople').length) skeleton();
     state = d.state;
-    STATES.forEach(([k]) => {
+    STATES.forEach(([k, , , extra]) => {
       const $c = $b.find(`.cesPeopleChip[data-state="${k}"]`);
+      $c.prop('hidden', !!extra && !d.counts[k] && k !== d.state);
       $c.find('b').text(num(d.counts[k]));
       $c.toggleClass('cesPeopleChipOn', k === d.state).attr('aria-selected', k === d.state ? 'true' : 'false');
       $c.toggleClass('cesPeopleChipZero', !d.counts[k]);
@@ -107,7 +122,8 @@
     ['wait', 'sent', 'open', 'click', 'unsub'].forEach((k) => $m.find(`.cesMini-${k} > b`).text(short(c[k] || 0)));
     ['open', 'click'].forEach((k) => {
       const $p = $m.find(`.cesMini-${k} .cesMiniP`);
-      if ($p.length && c.sent) $p.text(Math.round(Math.min(1, (c[k] || 0) / c.sent) * 100) + '%');
+      const got = c.sent - (c.bounce || 0);
+      if ($p.length && got > 0) $p.text(Math.round(Math.min(1, (c[k] || 0) / got) * 100) + '%');
     });
   }
 
@@ -145,9 +161,13 @@
     search = '';
     page = 1;
     $box().find('.cesPeopleSearch').val('');
-    const $btn = $(`.ppsgenChainStepBtn[data-tab="${TAB}"]`);
-    if (!$btn.hasClass('ppsgenChainStepBtnActive')) $btn.first().trigger('click', [{ cesPeopleSilent: true }]);
+    const $btn = letter() ? $('.ppsgenObjEditTabButton[data-tab="contacts"]') : $(`.ppsgenChainStepBtn[data-tab="${TAB}"]`);
+    if (!$btn.is('.ppsgenChainStepBtnActive, .ppsgenObjEditTabButtonActive')) $btn.first().trigger('click', [{ cesPeopleSilent: true }]);
     load(false);
+    if (letter()) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     // phones: the step panel sits under the steps
     const el = $('.ppsgenChainStepWrapper').get(0);
     if (el && window.matchMedia('(max-width: 960px)').matches) {
@@ -156,8 +176,8 @@
     }
   }
 
-  $(document).on('click', `.ppsgenChainStepBtn[data-tab="${TAB}"]`, (e, extra) => {
-    if (extra && extra.cesPeopleSilent) return;
+  $(document).on('click', `.ppsgenChainStepBtn[data-tab="${TAB}"], .ppsgenObjEditTabButton[data-tab="contacts"]`, function (e, extra) {
+    if ((extra && extra.cesPeopleSilent) || $(this).is('.ppsgenObjEditTabButton') !== letter()) return;
     if (loadedFor !== stepId() || !$box().find('.cesPeopleRow, .cesPeopleEmpty').length) {
       state = '';
       search = '';
@@ -237,18 +257,27 @@
     },
     true
   );
+  // a number of the step's Stats (ppsgen.backend.stats.js): its people
+  window.cesStepPeople = open;
   $(document).on('ppsgenChainStepLoaded', (e, id) => {
     loadedFor = 0;
-    $box().empty();
+    // the list of a newsletter may be open already
+    if (!letter()) $box().empty();
     const p = pending;
     pending = null;
     // after the automation editor's own "show the step settings" (ajaxSuccess, backend.compose.js)
-    if (p && p.id === parseInt(id, 10) && Date.now() - p.at < 60000) window.setTimeout(() => open(p.state), 0);
+    if (!p || p.id !== parseInt(id, 10) || Date.now() - p.at > 60000 || p.state === 'mail') return;
+    window.setTimeout(() => (p.state === 'stats' ? $('.ppsgenChainStepBtn[data-tab="stepStats"]').first().trigger('click') : open(p.state)), 0);
   });
 
   // ?ces_step=<id>&ces_people=<state>: the automation's Contacts tab links a person's step here
   $(function () {
     const q = new URL(window.location.href).searchParams;
+    if (letter()) {
+      // after the compose screen has put its tabs in order
+      if (q.get('ces_people') || $('.ppsgenObjEditTabButton[data-tab="contacts"]').is('.ppsgenObjEditTabButtonActive')) window.setTimeout(() => open(q.get('ces_people') || ''), 0);
+      return;
+    }
     const id = parseInt(q.get('ces_step') || '', 10) || 0;
     if (!id) return;
     const $card = $(`.ppsgenChainStepsContainer .ppsgenChainStep[data-step-id="${id}"]`);

@@ -6,9 +6,6 @@ $component = $this->component;
 $options = $this->options;
 $chain_id = !empty($options['obj_id']) ? $options['obj_id'] : 0;
 $chainStats = !empty($this->chainStats) && is_array($this->chainStats) ? $this->chainStats : [];
-$trend = is_array($this->chainTrend ?? null) ? $this->chainTrend : [];
-$trendGroup = !empty($this->chainTrendGroup) ? $this->chainTrendGroup : 'day';
-$trendRange = !empty($this->chainTrendRange) ? (int) $this->chainTrendRange : 30;
 if (empty($chain_id)) {
   return esc_html__('Cant find Campaign with specific ID', 'popup-by-supsystic');
 }
@@ -83,62 +80,12 @@ $statsSections = [
     ],
   ],
 ];
-$trendBaseUrl = admin_url('admin.php?page=ppsgen&tab=eca_chain_edit&id=' . (int) $chain_id . '&chain_edit_active_tab=stats');
-$trendMax = 0;
-foreach ($trend as $point) {
-  $trendMax = max($trendMax, (int) ($point['entries'] ?? 0), (int) ($point['emails_sent'] ?? 0), (int) ($point['opens'] ?? 0), (int) ($point['clicks'] ?? 0));
-}
 ?>
 <?php
-// CES 2.3.0 (review 12-09): the big numbers and a funnel first, as on a popup's or a form's Stats
-$cesEng = is_array($this->chainEngagement ?? null) ? $this->chainEngagement : ['reached' => 0, 'opened' => 0, 'clicked' => 0];
-$cesReached = (int) $cesEng['reached'];
-$cesRate = static function (int $n, int $of): string {
-  return $of > 0 ? number_format_i18n($n / $of * 100, 1) . '%' : '—';
-};
-$cesFunnel = [
-  ['label' => __('Got the email', 'popup-by-supsystic'), 'value' => $cesReached, 'note' => sprintf(_n('%s email sent', '%s emails sent', $totalLetters, 'popup-by-supsystic'), number_format_i18n($totalLetters))],
-  ['label' => __('Opened', 'popup-by-supsystic'), 'value' => (int) $cesEng['opened'], 'note' => $cesRate((int) $cesEng['opened'], $cesReached)],
-  ['label' => __('Clicked', 'popup-by-supsystic'), 'value' => (int) $cesEng['clicked'], 'note' => $cesRate((int) $cesEng['clicked'], $cesReached)],
-  ['label' => __('Converted', 'popup-by-supsystic'), 'value' => $conversionPaidContacts, 'note' => $cesRate($conversionPaidContacts, $cesReached)],
-];
-$cesTop = max(1, $cesReached, (int) $cesEng['opened'], (int) $cesEng['clicked'], $conversionPaidContacts);
+// CES 2.3.2: the numbers, what to do next, the charts (stats_tab.php); the subject test goes under them
+echo CesEmailStatsTabPpsgen::html((int) $chain_id, (string) $this->getFrame()->core('request')->getVar('chain_edit_active_tab') === 'stats'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- an empty element with escaped attributes
 ?>
-<div class="ppsgenStatCards cesChainKpis">
-  <div class="ppsgenCard ppsgenStatCard">
-    <div class="ppsgenStatLabel"><?php esc_html_e('Sent', 'popup-by-supsystic'); ?></div>
-    <div class="ppsgenStatValue"><?php echo esc_html(number_format_i18n($totalLetters)); ?></div>
-    <div class="ppsgenStatSub"><?php echo esc_html(sprintf(_n('to %s person', 'to %s people', $cesReached, 'popup-by-supsystic'), number_format_i18n($cesReached))); ?></div>
-  </div>
-  <div class="ppsgenCard ppsgenStatCard">
-    <div class="ppsgenStatLabel"><?php esc_html_e('Opened', 'popup-by-supsystic'); ?></div>
-    <div class="ppsgenStatValue"><?php echo esc_html($cesRate((int) $cesEng['opened'], $cesReached)); ?></div>
-    <div class="ppsgenStatSub"><?php echo esc_html(sprintf(_n('%s person', '%s people', (int) $cesEng['opened'], 'popup-by-supsystic'), number_format_i18n((int) $cesEng['opened']))); ?></div>
-  </div>
-  <div class="ppsgenCard ppsgenStatCard">
-    <div class="ppsgenStatLabel"><?php esc_html_e('Clicked', 'popup-by-supsystic'); ?></div>
-    <div class="ppsgenStatValue"><?php echo esc_html($cesRate((int) $cesEng['clicked'], $cesReached)); ?></div>
-    <div class="ppsgenStatSub"><?php echo esc_html(sprintf(_n('%s person', '%s people', (int) $cesEng['clicked'], 'popup-by-supsystic'), number_format_i18n((int) $cesEng['clicked']))); ?></div>
-  </div>
-  <div class="ppsgenCard ppsgenStatCard">
-    <div class="ppsgenStatLabel"><?php esc_html_e('Conversions', 'popup-by-supsystic'); ?></div>
-    <div class="ppsgenStatValue"><?php echo esc_html(number_format_i18n($conversionPaidTotal)); ?></div>
-    <div class="ppsgenStatSub"><?php echo esc_html(sprintf(__('Value: %s', 'popup-by-supsystic'), $conversionPaidValue)); ?></div>
-  </div>
-</div>
-<div class="cesInsights cesChainInsights">
-  <section class="cesInsight cesFunnel">
-    <h4><?php esc_html_e('From the email to a sale', 'popup-by-supsystic'); ?></h4>
-    <?php foreach ($cesFunnel as $st) { ?>
-      <div class="cesFunnelRow">
-        <span class="cesFunnelLabel"><?php echo esc_html($st['label']); ?></span>
-        <span class="cesFunnelBar"><i style="width: <?php echo esc_attr((string) ($st['value'] > 0 ? max(2, round($st['value'] / $cesTop * 100)) : 0)); ?>%"></i></span>
-        <b><?php echo esc_html(number_format_i18n($st['value'])); ?></b>
-        <small><?php echo esc_html($st['note']); ?></small>
-      </div>
-    <?php } ?>
-  </section>
-</div>
+<div class="cesStatsExtra">
 <?php
 // Cd subject test: several subjects in a step, each contact always got the same one
 $cesSubjects = is_array($this->subjectTest ?? null) ? $this->subjectTest : [];
@@ -214,7 +161,7 @@ foreach ($cesSubjects as $cesTest) {
     <?php } ?>
   </section>
 <?php } ?>
-
+</div>
 
 <details class="cesAdv cesChainStatsMore">
   <summary><?php esc_html_e('All numbers', 'popup-by-supsystic'); ?></summary>
@@ -240,51 +187,6 @@ foreach ($cesSubjects as $cesTest) {
 </div>
 
 </details>
-
-<div class="ppsgenStatsTrendPanel">
-  <div class="ppsgenStatsTrendToolbar">
-    <div class="ppsgenStatsTrendGroup">
-      <strong><?php esc_html_e('Group:', 'popup-by-supsystic'); ?></strong>
-      <?php foreach (['day' => __('Day', 'popup-by-supsystic'), 'week' => __('Week', 'popup-by-supsystic'), 'month' => __('Month', 'popup-by-supsystic'), 'year' => __('Year', 'popup-by-supsystic')] as $groupKey => $groupLabel) { ?>
-        <a class="ppsgenStatsTrendBtn<?php echo $trendGroup === $groupKey ? ' ppsgenStatsTrendBtnActive' : ''; ?>" href="<?php echo esc_url(add_query_arg(['chain_stats_group' => $groupKey, 'chain_stats_range' => $trendRange], $trendBaseUrl)); ?>"><?php echo esc_html($groupLabel); ?></a>
-      <?php } ?>
-    </div>
-    <div class="ppsgenStatsTrendGroup">
-      <strong><?php esc_html_e('Range:', 'popup-by-supsystic'); ?></strong>
-      <?php foreach ([7, 30, 365] as $rangeOption) { ?>
-        <a class="ppsgenStatsTrendBtn<?php echo $trendRange === $rangeOption ? ' ppsgenStatsTrendBtnActive' : ''; ?>" href="<?php echo esc_url(add_query_arg(['chain_stats_group' => $trendGroup, 'chain_stats_range' => $rangeOption], $trendBaseUrl)); ?>"><?php echo esc_html($rangeOption); ?></a>
-      <?php } ?>
-    </div>
-  </div>
-  <div class="ppsgenStatsTrendLegend">
-    <span class="ppsgenStatsTrendLegendItem"><i class="ppsgenStatsTrendColor ppsgenStatsTrendColorPrimary"></i><?php esc_html_e('New Entries', 'popup-by-supsystic'); ?></span>
-    <span class="ppsgenStatsTrendLegendItem"><i class="ppsgenStatsTrendColor ppsgenStatsTrendColorSecondary"></i><?php esc_html_e('Emails Sent', 'popup-by-supsystic'); ?></span>
-    <span class="ppsgenStatsTrendLegendItem"><i class="ppsgenStatsTrendColor ppsgenStatsTrendColorTertiary"></i><?php esc_html_e('Opens', 'popup-by-supsystic'); ?></span>
-    <span class="ppsgenStatsTrendLegendItem"><i class="ppsgenStatsTrendColor ppsgenStatsTrendColorDanger"></i><?php esc_html_e('Clicks', 'popup-by-supsystic'); ?></span>
-  </div>
-  <div class="ppsgenStatsTrendChart">
-    <?php if (!empty($trend) && $trendMax > 0) { ?>
-      <?php foreach ($trend as $point) {
-        $entriesHeight = $trendMax > 0 ? max(4, (int) round(((int) ($point['entries'] ?? 0) / $trendMax) * 140)) : 4;
-        $sentHeight = $trendMax > 0 ? max(4, (int) round(((int) ($point['emails_sent'] ?? 0) / $trendMax) * 140)) : 4;
-        $openHeight = $trendMax > 0 ? max(4, (int) round(((int) ($point['opens'] ?? 0) / $trendMax) * 140)) : 4;
-        $clickHeight = $trendMax > 0 ? max(4, (int) round(((int) ($point['clicks'] ?? 0) / $trendMax) * 140)) : 4;
-        ?>
-        <div class="ppsgenStatsTrendCol">
-          <div class="ppsgenStatsTrendBars">
-            <span class="ppsgenStatsTrendBar ppsgenStatsTrendBarPrimary" style="height: <?php echo esc_attr($entriesHeight); ?>px;" title="<?php echo esc_attr(sprintf(__('New Entries: %d', 'popup-by-supsystic'), (int) ($point['entries'] ?? 0))); ?>"></span>
-            <span class="ppsgenStatsTrendBar ppsgenStatsTrendBarSecondary" style="height: <?php echo esc_attr($sentHeight); ?>px;" title="<?php echo esc_attr(sprintf(__('Emails Sent: %d', 'popup-by-supsystic'), (int) ($point['emails_sent'] ?? 0))); ?>"></span>
-            <span class="ppsgenStatsTrendBar ppsgenStatsTrendBarTertiary" style="height: <?php echo esc_attr($openHeight); ?>px;" title="<?php echo esc_attr(sprintf(__('Opens: %d', 'popup-by-supsystic'), (int) ($point['opens'] ?? 0))); ?>"></span>
-            <span class="ppsgenStatsTrendBar ppsgenStatsTrendBarDanger" style="height: <?php echo esc_attr($clickHeight); ?>px;" title="<?php echo esc_attr(sprintf(__('Clicks: %d', 'popup-by-supsystic'), (int) ($point['clicks'] ?? 0))); ?>"></span>
-          </div>
-          <div class="ppsgenStatsTrendLabel"><?php echo esc_html($point['label'] ?? ''); ?></div>
-        </div>
-      <?php } ?>
-    <?php } else { ?>
-      <div class="ppsgenStatsTrendEmpty"><?php esc_html_e('Not enough campaign activity yet to build a trend chart.', 'popup-by-supsystic'); ?></div>
-    <?php } ?>
-  </div>
-</div>
 
 <div class="ppsgenChainStatsActions cesQuietActs">
   <button type="button" class="ppsgenTableListBtn ppsgenChainStatsResetBtn" data-action="resetChainLogs" data-chain-id="<?php echo esc_attr($chain_id); ?>">

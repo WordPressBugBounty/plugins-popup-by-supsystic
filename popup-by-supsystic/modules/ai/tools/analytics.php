@@ -79,12 +79,17 @@ $period = [
 CesAiPpsgen::add('analytics-popups', [
   'module' => 'reports',
   'label' => 'Popup analytics by page, device, source, UTM and time',
-  'description' => 'Popup actions and sign-ups (and views by day) broken down by: page, device (pc / mobile / tablet), country (recorded since CES 2.3.0), source site, utm_source / utm_medium / utm_campaign, day, hour of day, weekday or the popup. For one popup or all. Use it to see where and when popups work, and where they do not.',
+  'description' => 'Popup views, showings with an action, the rate and sign-ups broken down by: page, device, country, source (the site or "utm:source / campaign" a visit came from), day or popup (counted since CES 2.3.2); the entries alone also by utm_source / utm_medium / utm_campaign, hour of day and weekday. For one popup or all. Use it to see where and when popups work, and where they do not: compare rates only with enough views.',
   'input' => array_merge(['popup_id' => $S::int('Only this popup.'), 'by' => $S::enum(['page', 'device', 'country', 'source', 'utm_source', 'utm_medium', 'utm_campaign', 'day', 'hour', 'weekday', 'popup'], 'Break down by (default page).')], $period),
   'run' => function ($a) use ($A) {
     global $wpdb;
     list($from, $to) = $A::period($a);
     $by = (string) ($a['by'] ?? 'page');
+    $counted = CesStatsPpsgen::since();
+    $dims = ['page' => 'page', 'device' => 'device', 'country' => 'country', 'source' => 'source', 'day' => 'day', 'popup' => 'object'];
+    if (isset($dims[$by]) && $counted !== '' && $from >= substr($counted, 0, 10)) {
+      return ['from' => $from, 'to' => $to, 'by' => $by, 'rows' => CesStatsPpsgen::report('p', (int) ($a['popup_id'] ?? 0), $dims[$by], substr($from, 0, 10), substr($to, 0, 10), (int) ($a['limit'] ?? 20)), 'note' => 'with_action = showings in which the visitor did something or sent the form; rate = with_action / views, in percent. Visits of the owner and bots are not counted.'];
+    }
     $exprs = [
       'page' => "SUBSTRING_INDEX(SUBSTRING_INDEX(REPLACE(REPLACE(url, 'https://', ''), 'http://', ''), '?', 1), '#', 1)",
       'device' => 'user_agent',
@@ -118,19 +123,27 @@ CesAiPpsgen::add('analytics-popups', [
       }
       $views = $A::group("SELECT stat_date AS `key`, SUM(total) AS views, SUM(uniq) AS unique_views FROM {$wpdb->prefix}ppsgen_popup_daily WHERE event_code = 'ces_show' AND stat_date >= DATE(%s) AND stat_date <= DATE(%s){$vw} GROUP BY stat_date ORDER BY stat_date ASC", $vargs);
     }
-    return ['from' => $from, 'to' => $to, 'by' => $by, 'rows' => $rows, 'views_by_day' => $views, 'note' => 'Actions are clicks and sign-ups in popups; views are counted per day only. Country is recorded since CES 2.3.0 (older rows: unknown).'];
+    $out = ['from' => $from, 'to' => $to, 'by' => $by, 'rows' => $rows, 'views_by_day' => $views, 'note' => 'Actions are clicks and sign-ups in popups. Country is recorded since CES 2.3.0 (older rows: unknown).'];
+    if (isset($dims[$by]) && $counted !== '' && $to >= $counted) {
+      $out['rows_with_views'] = CesStatsPpsgen::report('p', (int) ($a['popup_id'] ?? 0), $dims[$by], substr($counted, 0, 10), substr($to, 0, 10), $limit);
+      $out['rows_with_views_since'] = $counted;
+    }
+    return $out;
   },
 ]);
 
 CesAiPpsgen::add('analytics-forms', [
   'module' => 'reports',
   'label' => 'Form analytics by time and popup',
-  'description' => 'Form entries (full and partial) broken down by day, week, month, hour of day, weekday, country (recorded since CES 2.3.0), the form or the popup the form was in.',
-  'input' => array_merge(['form_id' => $S::int('Only this form.'), 'by' => $S::enum(['day', 'week', 'month', 'hour', 'weekday', 'country', 'form', 'popup'], 'Break down by (default day).')], $period),
+  'description' => 'Form entries (full and partial) broken down by day, week, month, hour of day, weekday, country, the form or the popup the form was in; and by page, device and source with views, people who started, sends and the rate (counted since CES 2.3.2).',
+  'input' => array_merge(['form_id' => $S::int('Only this form.'), 'by' => $S::enum(['day', 'week', 'month', 'hour', 'weekday', 'country', 'form', 'popup', 'page', 'device', 'source'], 'Break down by (default day).')], $period),
   'run' => function ($a) use ($A) {
     global $wpdb;
     list($from, $to) = $A::period($a);
     $by = (string) ($a['by'] ?? 'day');
+    if (in_array($by, ['page', 'device', 'source'], true)) {
+      return ['from' => $from, 'to' => $to, 'by' => $by, 'rows' => CesStatsPpsgen::report('f', (int) ($a['form_id'] ?? 0), $by, substr($from, 0, 10), substr($to, 0, 10), (int) ($a['limit'] ?? 60)), 'counted_since' => CesStatsPpsgen::since(), 'note' => 'started = people who touched a field; signups = sends; rate = sends / views, in percent.'];
+    }
     if ($by === 'country' && !$A::hasCountry()) {
       return ['by' => 'country', 'rows' => [], 'note' => 'No country data yet: CES records it from version 2.3.0 on.'];
     }
@@ -158,7 +171,8 @@ CesAiPpsgen::add('analytics-emails', [
     $p = $wpdb->prefix;
     list($from, $to) = $A::period($a);
     $by = (string) ($a['by'] ?? 'hour');
-    $where = 'e.is_suspicious = 0 AND e.created_at >= %s AND e.created_at <= %s';
+    // people only: no scanners, no mail apps that open every email by themselves
+    $where = "e.is_suspicious = 0 AND (e.event_type = 'click' OR COALESCE(e.user_agent, '') <> 'Mozilla/5.0') AND e.created_at >= %s AND e.created_at <= %s";
     $args = [$from, $to];
     if (!empty($a['campaign_id'])) {
       $where .= ' AND e.chain_id = %d';
@@ -171,13 +185,13 @@ CesAiPpsgen::add('analytics-emails', [
         return new WP_Error('invalid_input', __('by step needs campaign_id.', 'popup-by-supsystic'));
       }
       $steps = [];
-      foreach (CesAiCampaignsPpsgen::steps($chain) as $s) {
+      $all = CesAiCampaignsPpsgen::steps($chain);
+      $numbers = CesEmailStatsPpsgen::steps(array_column($all, 'id'), $from, $to);
+      foreach ($all as $s) {
         $sid = (int) $s['id'];
-        $sent = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(DISTINCT contact_id) FROM {$p}ppsgen_eca_flow_logs WHERE step_id = %d AND status IN ('success', 'success_finished') AND run_at >= %s AND run_at <= %s", $sid, $from, $to));
-        $ev = $wpdb->get_row($wpdb->prepare("SELECT COUNT(DISTINCT CASE WHEN event_type = 'open' THEN contact_id END) AS opened, COUNT(DISTINCT CASE WHEN event_type = 'click' THEN contact_id END) AS clicked FROM {$p}ppsgen_eca_step_events WHERE step_id = %d AND is_suspicious = 0 AND created_at >= %s AND created_at <= %s", $sid, $from, $to), ARRAY_A);
-        $unsub = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(DISTINCT contact_id) FROM {$p}ppsgen_eca_flow_logs WHERE step_id = %d AND status = 'unsubscribed' AND run_at >= %s AND run_at <= %s", $sid, $from, $to));
+        $n = $numbers[$sid];
         $exited = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(DISTINCT contact_id) FROM {$p}ppsgen_eca_flow_logs WHERE step_id = %d AND status = 'exit' AND run_at >= %s AND run_at <= %s", $sid, $from, $to));
-        $steps[] = ['step_id' => $sid, 'name' => (string) $s['name'], 'subject' => (string) ($s['settings']['email_subject'] ?? ''), 'sent' => $sent, 'opened' => (int) ($ev['opened'] ?? 0), 'clicked' => (int) ($ev['clicked'] ?? 0), 'unsubscribed' => $unsub, 'left' => $exited, 'open_rate' => $sent ? round(($ev['opened'] ?? 0) / $sent * 100, 1) : null, 'click_rate' => $sent ? round(($ev['clicked'] ?? 0) / $sent * 100, 1) : null];
+        $steps[] = ['step_id' => $sid, 'name' => (string) $s['name'], 'subject' => (string) ($s['settings']['email_subject'] ?? ''), 'sent' => $n['sent'], 'delivered' => $n['delivered'], 'opened' => $n['opened'], 'opened_by_mail_app_only' => $n['app'], 'clicked' => $n['clicked'], 'unsubscribed' => $n['unsub'], 'left' => $exited, 'open_rate' => $n['delivered'] ? round($n['opened'] / $n['delivered'] * 100, 1) : null, 'click_rate' => $n['delivered'] ? round($n['clicked'] / $n['delivered'] * 100, 1) : null];
       }
       return ['from' => $from, 'to' => $to, 'by' => 'step', 'steps' => $steps];
     }
@@ -233,8 +247,9 @@ CesAiPpsgen::add('analytics-ab', [
           continue;
         }
         $items = [];
+        $goal = CesAbPpsgen::goal($id, $kind);
         foreach (CesAbPpsgen::pool($id, $c, $kind) as $pid) {
-          $items[$pid] = ['id' => $pid] + CesAbPpsgen::stats($pid, $kind);
+          $items[$pid] = ['id' => $pid] + CesAbPpsgen::stats($pid, $kind, $goal);
         }
         $lead = null;
         foreach ($items as $pid => $it) {
@@ -249,7 +264,7 @@ CesAiPpsgen::add('analytics-ab', [
           }
         }
         unset($it);
-        $tests[] = ['kind' => $kind, 'id' => $id, 'on' => (bool) $c['on'], 'auto' => (bool) $c['auto'], 'min_views' => (int) $c['min'], 'winner' => (int) $c['winner'], 'leader' => $lead, 'items' => array_values($items), 'enough_data' => min(array_column($items, 'base') ?: [0]) >= $c['min']];
+        $tests[] = ['kind' => $kind, 'id' => $id, 'counted_by' => $kind === 'form' ? 'submit' : $goal, 'on' => (bool) $c['on'], 'auto' => (bool) $c['auto'], 'min_views' => (int) $c['min'], 'winner' => (int) $c['winner'], 'leader' => $lead, 'items' => array_values($items), 'enough_data' => min(array_column($items, 'base') ?: [0]) >= $c['min']];
       }
     }
     $subjects = [];

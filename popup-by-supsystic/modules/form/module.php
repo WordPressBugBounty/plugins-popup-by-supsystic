@@ -30,10 +30,14 @@ class FormModulePpsgen extends BaseModulePpsgen
       $dispatcher->addFilter('form.edit.design_html', [$this->getView(), 'renderFormEditDesign']);
       $dispatcher->addFilter('form.edit.options_html', [$this->getView(), 'renderFormEditOptions'], 10);
       $dispatcher->addFilter('form.edit.submits_html', [$this->getView(), 'renderFormEditSubmits'], 10);
+      $dispatcher->addFilter('form.edit.submits_html', [$this->getView(), 'renderCesFormStats'], 0);
       $dispatcher->addFilter('form.edit.fields_html.options', [$this->getView(), 'renderFormEditFieldsOptions'], 10);
       $dispatcher->addFilter('contact.form_submits.options_html', [$this->getView(), 'renderContactFormSubmits'], 10);
       $dispatcher->addFilter('form.edit.design_html.options', [$this->getView(), 'renderFormEditDesignOptions'], 10);
     }
+    // B247: before the form's own controller, the free one and CES PRO's
+    add_action('wp_ajax_frontendFormSubmit', [$this->getController(), 'answerStaleNonce'], 1);
+    add_action('wp_ajax_nopriv_frontendFormSubmit', [$this->getController(), 'answerStaleNonce'], 1);
     if ($context == 'frontend') {
       $this->getFrame()->core('component')->initFrontendScripts();
     }

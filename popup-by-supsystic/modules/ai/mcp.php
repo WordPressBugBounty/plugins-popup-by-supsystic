@@ -1,8 +1,10 @@
 <?php
 /**
- * CES AI: the plugin's own MCP server (Streamable HTTP, JSON-RPC 2.0) at /wp-json/ces/v1/mcp with OAuth 2.1, for
- * Claude, ChatGPT and other MCP clients. It exists only while Settings › AI & MCP has it on: otherwise none of its
+ * CES AI: the plugin's own MCP server (Streamable HTTP, JSON-RPC 2.0) at /wp-json/ces/v1/mcp/<secret> with OAuth 2.1,
+ * for Claude, ChatGPT and other MCP clients. It exists only while Settings › AI & MCP has it on: otherwise none of its
  * routes, the OAuth routes, the .well-known documents or the consent page are registered (404), and no token works.
+ * The secret part (CesAiOauthPpsgen::mcpKey) is not listed in /wp-json/, and only the metadata document of that very
+ * address names it (RFC 9728 path form); every other address, the bare /mcp included, is WordPress's own 404.
  */
 if (!defined('ABSPATH')) {
   exit();
@@ -18,6 +20,8 @@ final class CesAiMcpPpsgen
     if (!CesAiSettingsPpsgen::on('mcp_enabled')) {
       return;
     }
+    // the secret address is made on the first request after the update, while connected apps still count (the notice)
+    CesAiOauthPpsgen::mcpKey();
     add_action('rest_api_init', [__CLASS__, 'routes']);
     add_action('init', [__CLASS__, 'wellKnown'], 0);
     add_action('admin_menu', [__CLASS__, 'authorizeMenu']);
@@ -26,11 +30,14 @@ final class CesAiMcpPpsgen
 
   public static function routes(): void
   {
-    register_rest_route(self::NS, '/mcp', [
-      ['methods' => 'POST', 'callback' => [__CLASS__, 'handle'], 'permission_callback' => '__return_true'],
+    $key = CesAiOauthPpsgen::mcpKey();
+    // the secret address is never listed in /wp-json/ or /wp-json/ces/v1 (show_in_index)
+    register_rest_route(self::NS, '/mcp/' . $key, [
+      'show_in_index' => false,
+      ['methods' => 'POST', 'callback' => [__CLASS__, 'handle'], 'permission_callback' => '__return_true', 'show_in_index' => false],
       // no server-to-client stream: JSON answers only (Streamable HTTP allows it)
-      ['methods' => 'GET', 'callback' => [__CLASS__, 'noStream'], 'permission_callback' => '__return_true'],
-      ['methods' => 'DELETE', 'callback' => [__CLASS__, 'endSession'], 'permission_callback' => '__return_true'],
+      ['methods' => 'GET', 'callback' => [__CLASS__, 'noStream'], 'permission_callback' => '__return_true', 'show_in_index' => false],
+      ['methods' => 'DELETE', 'callback' => [__CLASS__, 'endSession'], 'permission_callback' => '__return_true', 'show_in_index' => false],
     ]);
     register_rest_route(self::NS, '/oauth/register', ['methods' => 'POST', 'callback' => [__CLASS__, 'registerClient'], 'permission_callback' => '__return_true']);
     register_rest_route(self::NS, '/oauth/token', ['methods' => 'POST', 'callback' => [__CLASS__, 'token'], 'permission_callback' => '__return_true']);
@@ -82,8 +89,14 @@ final class CesAiMcpPpsgen
     if (preg_match('#^/\.well-known/(oauth-authorization-server|openid-configuration)(/.*)?$#', $p)) {
       self::json(self::asMetadata());
     }
-    if (preg_match('#^/\.well-known/oauth-protected-resource(/.*)?$#', $p)) {
-      self::json(self::prMetadata());
+    if (preg_match('#^/\.well-known/oauth-protected-resource(/.*)?$#', $p, $m)) {
+      // only at the path of the secret address (RFC 9728 /.well-known/oauth-protected-resource/<path of the address>);
+      // the bare document and any other path are WordPress's 404
+      $suffix = strtolower(trim((string) ($m[1] ?? ''), '/'));
+      $want = 'ces/v1/mcp/' . CesAiOauthPpsgen::mcpKey();
+      if ($suffix === $want || substr($suffix, -strlen('/' . $want)) === '/' . $want) {
+        self::json(self::prMetadata());
+      }
     }
   }
 
@@ -272,7 +285,7 @@ final class CesAiMcpPpsgen
   protected static function unauthorized(string $why): WP_REST_Response
   {
     $res = new WP_REST_Response(['jsonrpc' => '2.0', 'id' => null, 'error' => ['code' => -32001, 'message' => $why]], 401);
-    $res->header('WWW-Authenticate', 'Bearer resource_metadata="' . home_url('/.well-known/oauth-protected-resource') . '", scope="' . CesAiOauthPpsgen::SCOPE . '"');
+    $res->header('WWW-Authenticate', 'Bearer resource_metadata="' . CesAiOauthPpsgen::prmUrl() . '", scope="' . CesAiOauthPpsgen::SCOPE . '"');
     $res->header('Access-Control-Allow-Origin', '*');
     $res->header('Access-Control-Expose-Headers', 'WWW-Authenticate, Mcp-Session-Id');
     return $res;

@@ -122,8 +122,10 @@ class ClassicLayoutStatsPpsgen
     $uniq = $isUnique ? 1 : 0;
     $suppress = $wpdb->suppress_errors(true);
     $ok = $wpdb->query($wpdb->prepare(
-      'INSERT INTO ' . self::table() . ' (popup_id, stat_date, event_code, detail, part, total, uniq) VALUES (%d, CURDATE(), %s, %d, 0, 1, %d) ON DUPLICATE KEY UPDATE total = total + 1, uniq = uniq + %d',
+      'INSERT INTO ' . self::table() . ' (popup_id, stat_date, event_code, detail, part, total, uniq) VALUES (%d, %s, %s, %d, 0, 1, %d) ON DUPLICATE KEY UPDATE total = total + 1, uniq = uniq + %d',
       $popupId,
+      // the site's day (CES 2.3.2), as the chart and every other number; it was the database's
+      current_time('Y-m-d'),
       $type,
       self::detail($type, $smType),
       $uniq,
@@ -132,30 +134,6 @@ class ClassicLayoutStatsPpsgen
     $wpdb->suppress_errors($suppress);
     if ($ok === false) {
       // The table went away (or never came): made again on the next event
-      delete_option(self::DB_OPTION);
-    }
-  }
-
-  /**
-   * CES 2.3.0: one view counted by the CES runtime (the popup list's 7-day chart). Its own code, not 'show': the Classic
-   * history of a moved / migrated popup (data(), CSV) keeps only what the Classic runtime counted.
-   */
-  public static function recordCesView(int $popupId, int $isUnique): void
-  {
-    if ($popupId <= 0 || !self::ensureTable()) {
-      return;
-    }
-    global $wpdb;
-    $uniq = $isUnique ? 1 : 0;
-    $suppress = $wpdb->suppress_errors(true);
-    $ok = $wpdb->query($wpdb->prepare(
-      'INSERT INTO ' . self::table() . " (popup_id, stat_date, event_code, detail, part, total, uniq) VALUES (%d, CURDATE(), 'ces_show', 0, 0, 1, %d) ON DUPLICATE KEY UPDATE total = total + 1, uniq = uniq + %d",
-      $popupId,
-      $uniq,
-      $uniq
-    ));
-    $wpdb->suppress_errors($suppress);
-    if ($ok === false) {
       delete_option(self::DB_OPTION);
     }
   }
@@ -462,6 +440,24 @@ class ClassicLayoutStatsPpsgen
     ));
   }
 
+  /**
+   * SQL for the day table: without Classic's history (part > 0) of the popups whose statistics were reset. The history
+   * stays in the table after "Reset Stats" (isReset), so every sum of views by day has to leave it out.
+   */
+  public static function withoutResetSql(array $popupIds): string
+  {
+    $ids = array_values(array_filter(array_map('intval', $popupIds)));
+    if (!$ids) {
+      return '';
+    }
+    global $wpdb;
+    $reset = array_map('intval', (array) $wpdb->get_col($wpdb->prepare(
+      "SELECT mod_obj_id FROM {$wpdb->prefix}ppsgen_options WHERE mod_slug = 'popup' AND option_group = 'classic' AND option_name = %s AND mod_obj_id IN (" . implode(',', $ids) . ')',
+      self::RESET_NAME
+    )));
+    return $reset ? ' AND NOT (part > 0 AND popup_id IN (' . implode(',', $reset) . '))' : '';
+  }
+
   /** The moved popup (CES row with decoded settings) or null */
   protected static function movedPopup(int $popupId): ?array
   {
@@ -514,7 +510,7 @@ class ClassicLayoutStatsPpsgen
     }
     global $wpdb;
     if (!self::movedPopup($popupId)) {
-      // A CES popup: only the views of its list chart are here
+      // A CES popup: only its views by day counted by CES 2.3.0 - 2.3.1 ('ces_show') are here
       if (get_option(self::DB_OPTION) === self::DB_VERSION) {
         $suppress = $wpdb->suppress_errors(true);
         $wpdb->delete(self::table(), ['popup_id' => $popupId, 'event_code' => 'ces_show'], ['%d', '%s']);
@@ -600,9 +596,8 @@ class ClassicLayoutStatsPpsgen
     $html .= '<div class="ppsgenClassicStatsHead"><span class="ppsgenClassicStatsTitle">' . esc_html__('Classic Popup statistics', 'popup-by-supsystic') . '</span>';
     $migration = class_exists('ClassicLayoutMigratePpsgen') ? ClassicLayoutMigratePpsgen::state() : [];
     global $wpdb;
-    $dates = $wpdb->get_row($wpdb->prepare('SELECT CURDATE() AS today, DATE(FROM_UNIXTIME(%d)) AS moved', max(0, (int) ($migration['finished_at'] ?? 0))), ARRAY_A);
-    $today = (string) ($dates['today'] ?? current_time('Y-m-d'));
-    $movedOn = !empty($migration['finished_at']) ? (string) ($dates['moved'] ?? '') : '';
+    $today = current_time('Y-m-d');
+    $movedOn = !empty($migration['finished_at']) ? (string) wp_date('Y-m-d', (int) $migration['finished_at']) : '';
     $reset = self::isReset($popupId);
     $native = ($popup['settings']['layout'] ?? '') !== 'classic' ? ClassicLayoutNativePpsgen::backup($popupId) : null;
     if ($reset) {

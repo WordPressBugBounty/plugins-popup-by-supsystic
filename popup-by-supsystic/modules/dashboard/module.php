@@ -257,6 +257,12 @@ class DashboardModulePpsgen extends BaseModulePpsgen
         'entries' => __('Entries', 'popup-by-supsystic'),
         'submissions' => __('Submissions', 'popup-by-supsystic'),
         'searchEntries' => __('Search entries', 'popup-by-supsystic'),
+        /* translators: 1: first entry on the page, 2: last, 3: all */
+        'subRange' => __('%1$s–%2$s of %3$s', 'popup-by-supsystic'),
+        'subPrev' => __('Previous page', 'popup-by-supsystic'),
+        'subNext' => __('Next page', 'popup-by-supsystic'),
+        'subPages' => __('Pages', 'popup-by-supsystic'),
+        'subError' => __('Something went wrong. Reload the page and try again.', 'popup-by-supsystic'),
         'showMore' => __('Show %d more', 'popup-by-supsystic'),
         'moreActions' => __('More actions', 'popup-by-supsystic'),
         'mpSearch' => __('Search', 'popup-by-supsystic'),
@@ -402,7 +408,7 @@ class DashboardModulePpsgen extends BaseModulePpsgen
       // CES 2.3.0: the one PRO window (prices from the pricing configs, landing pages, what each PRO feature does)
       require_once __DIR__ . '/pro_offer.php';
       wp_localize_script('ppsgen-backend-prooffer', 'ppsgenProOfferL10n', CesProOfferPpsgen::windowData());
-      wp_register_script('ppsgen-backend', $pluginAssetsUrl . 'js/ppsgen.backend.js', ['jquery'], PPSGEN_VERSION, ['in_footer' => true]);
+      wp_register_script('ppsgen-backend', $pluginAssetsUrl . 'js/ppsgen.backend.js', ['jquery'], PPSGEN_VERSION . '.' . (int) @filemtime(PPSGEN_PLUGIN_DIR . 'public/assets/js/ppsgen.backend.js'), ['in_footer' => true]);
       wp_enqueue_script('ppsgen-backend');
       // File time in the version so browsers pick up preview fixes without a plugin version bump
       $livePreviewFile = PPSGEN_PLUGIN_DIR . 'public/assets/js/ppsgen.backend.livepreview.js';

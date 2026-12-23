@@ -245,13 +245,15 @@
     const vals = (r) => {
       const v = Object.assign({}, st.p === 'all' ? r.d.all : r.d[st.p] || {});
       if (isPopup) {
-        const res = (v.clicks || 0) + (v.subs || 0);
-        v.conv = v.uniq > 0 ? (res / v.uniq) * 100 : v.uniq === 0 && res === 0 ? 0 : null;
+        // CES 2.3.2: "done" = people who clicked or sent the form, "uniq" = people who saw the popup
+        const res = v.done || 0;
+        v.conv = v.uniq > 0 ? Math.min(100, (res / v.uniq) * 100) : v.uniq === 0 && res === 0 ? 0 : null;
         v.activity = (v.seen || 0) + (v.clicks || 0) + (v.subs || 0);
         if (st.p !== 'all') v.bounce = null;
       } else {
-        v.conv = st.p === 'all' ? (v.views > 0 ? (v.success / v.views) * 100 : 0) : null;
-        v.activity = st.p === 'all' ? v.views || 0 : v.success || 0;
+        // a period: the rate of the days that have views (kept by day since CES 2.3.2)
+        v.conv = st.p === 'all' ? (v.views > 0 ? Math.min(100, (v.success / v.views) * 100) : 0) : typeof v.rate === 'number' ? v.rate : null;
+        v.activity = st.p === 'all' ? v.views || 0 : (v.views || 0) + (v.success || 0);
       }
       return v;
     };
@@ -295,11 +297,11 @@
       if (isPopup) {
         const seen = sum('seen');
         const uniq = sum('uniq');
-        const res = sum('clicks') + sum('subs');
+        const res = sum('done');
         $k('views').text(fmt(seen));
         $k('viewsSub').text((window.ppsgenTablesL10n && window.ppsgenTablesL10n.uniqueVisitors ? window.ppsgenTablesL10n.uniqueVisitors : '%s unique visitors').replace('%s', fmt(uniq)));
         $k('results').text(fmt(res));
-        $k('rate').text(uniq > 0 ? pct((res / uniq) * 100) : '—');
+        $k('rate').text(uniq > 0 ? pct(Math.min(100, (res / uniq) * 100)) : '—');
       } else {
         const views = st.p === 'all' ? sum('views') : null;
         const ok = sum('success');

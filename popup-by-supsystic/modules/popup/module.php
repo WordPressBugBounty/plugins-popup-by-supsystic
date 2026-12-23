@@ -44,6 +44,9 @@ class PopupModulePpsgen extends BaseModulePpsgen
       $this->getFrame()
         ->core('eventDispatcher')
         ->addFilter('popup.edit.stats_html', [$this->getView(), 'renderPopupEditStats'], 10);
+      $this->getFrame()
+        ->core('eventDispatcher')
+        ->addFilter('popup.edit.stats_html', [$this->getView(), 'renderCesPopupStats'], 0);
       add_filter('tiny_mce_before_init', [$this, 'disableTinyMceAutop'], 99);
     }
     if ($context == 'frontend') {

@@ -203,6 +203,10 @@ class ClassicLayoutSubmodulePpsgen extends BaseModulePpsgen
    */
   protected function recordStat(int $popupId, string $type, string $smType, int $isUnique): void
   {
+    // The site's administrators and editors, known bots: not a visit (CES 2.3.2, as every CES popup)
+    if (!CesStatsPpsgen::counts()) {
+      return;
+    }
     // Every Classic event also goes to the popup's day-by-day counts (the Classic statistics on its Stats tab)
     try {
       require_once __DIR__ . '/stats.php';

@@ -6,6 +6,9 @@ if (!defined('ABSPATH')) {
 
 class PopupViewPpsgen extends BaseViewPpsgen
 {
+  /** Entries listed on the Stats tab of a popup in the Classic layout (the newest); its numbers are counted in SQL */
+  const STATS_ENTRIES = 200;
+
   /** Default step of the popup being rendered: other steps start hidden (the PRO script switches them) */
   public $defaultStepSlug = '';
 
@@ -158,11 +161,30 @@ class PopupViewPpsgen extends BaseViewPpsgen
     return $html;
   }
 
+  /**
+   * 'popup.edit.stats_html' before CES PRO's own (older) Stats template: the tab of a CES popup is drawn here, with or
+   * without PRO (CES 2.3.2, stats_tab.php). A popup in the Classic layout passes on to the older screen: CES PRO adds its
+   * Classic A/B variants there.
+   */
+  public function renderCesPopupStats($params)
+  {
+    $id = is_array($params) ? (int) ($params['id'] ?? 0) : 0;
+    if (!$id || !is_array($params['settings'] ?? null) || ($params['settings']['layout'] ?? '') === 'classic') {
+      return $params;
+    }
+    // Reset Stats
+    wp_enqueue_script('ppsgen-backend-popup-submits-edit', PPSGEN_PLUGIN_URL . 'modules/popup/assets/js/backend.submits_edit.js', [], PPSGEN_VERSION, ['in_footer' => true]);
+    require_once __DIR__ . '/ab_panel.php';
+    // over the numbers while there is a test, else under them
+    return ppsgen_ab_panel_first($id) . CesStatsTabPpsgen::html('p', $id) . ppsgen_popup_ab_panel_html($id);
+  }
+
   public function renderPopupEditStats($params)
   {
+    $this->assign('options', $params);
     $request = $this->getFrame()->core('request');
     $objId = !empty($params['id']) ? $params['id'] : false;
-    $popupSubmits = !empty($objId) ? $this->getModel()->getPopupSubmits($objId) : '';
+    $popupSubmits = !empty($objId) ? $this->getModel()->getPopupSubmits($objId, self::STATS_ENTRIES) : '';
     $groupBy = $request->getVar('popup_stats_group', 'get');
     $range = (int) $request->getVar('popup_stats_range', 'get');
     $groupBy = in_array($groupBy, ['day', 'week', 'month'], true) ? $groupBy : 'day';

@@ -16,6 +16,12 @@ final class CesAiOauthPpsgen
   const REFRESH_TTL = 2592000; // 30 days
   const CODE_TTL = 600;
   const SCOPE = 'ces';
+  /** The secret last part of the MCP address (/wp-json/ces/v1/mcp/<key>) */
+  const KEY_OPT = 'ppsgen_ai_mcp_key';
+  /** Set once when the update gave a site with AI apps connected its secret address: administrators are told (admin.php) */
+  const KEY_NOTICE_OPT = 'ppsgen_ai_mcp_key_notice';
+  const KEY_MIN = 16;
+  const KEY_MAX = 64;
 
   public static function clientsTable(): string
   {
@@ -94,9 +100,102 @@ final class CesAiOauthPpsgen
     return untrailingslashit(home_url());
   }
 
+  /** The MCP address: /wp-json/ces/v1/mcp/<secret> */
   public static function mcpUrl(): string
   {
-    return rest_url('ces/v1/mcp');
+    return rest_url('ces/v1/mcp/' . self::mcpKey());
+  }
+
+  /**
+   * The secret part of the MCP address, made once on every site (a new one, or the update from 2.3.0, whose
+   * /wp-json/ces/v1/mcp then stops answering): random (128 bits), so the server cannot be found by trying addresses.
+   * Where the MCP server was on with AI apps connected, administrators are told once (KEY_NOTICE_OPT).
+   */
+  public static function mcpKey(): string
+  {
+    $key = get_option(self::KEY_OPT, false);
+    if (is_string($key) && self::validKey($key)) {
+      return $key;
+    }
+    $tell = CesAiSettingsPpsgen::on('mcp_enabled') && self::liveGrants() > 0;
+    $key = self::newKey();
+    // two first requests at once: the one stored first wins
+    if (!add_option(self::KEY_OPT, $key, '', true)) {
+      $saved = get_option(self::KEY_OPT, false);
+      if (is_string($saved) && self::validKey($saved)) {
+        return $saved;
+      }
+      update_option(self::KEY_OPT, $key, true);
+    }
+    if ($tell) {
+      update_option(self::KEY_NOTICE_OPT, 1, true);
+    }
+    return $key;
+  }
+
+  public static function newKey(): string
+  {
+    try {
+      return bin2hex(random_bytes(16));
+    } catch (\Throwable $e) {
+      return strtolower(wp_generate_password(32, false, false));
+    }
+  }
+
+  /** Lowercase letters, digits and hyphens, 16–64 characters */
+  public static function validKey(string $key): bool
+  {
+    return (bool) preg_match('/^[a-z0-9-]{' . self::KEY_MIN . ',' . self::KEY_MAX . '}$/', $key);
+  }
+
+  /** Easy to guess: few different characters, a run or a sequence, or under ~72 bits for its kind of characters */
+  public static function weakKey(string $key): bool
+  {
+    $pool = (preg_match('/[a-z]/', $key) ? 26 : 0) + (preg_match('/[0-9]/', $key) ? 10 : 0) + (strpos($key, '-') !== false ? 1 : 0);
+    $bits = strlen(str_replace('-', '', $key)) * log(max(2, $pool), 2);
+    if ($bits < 72 || count(array_unique(str_split($key))) < 8 || preg_match('/(.)\1{3,}/', $key)) {
+      return true;
+    }
+    foreach (['0123', '1234', '2345', '3456', '4567', '5678', '6789', 'abcd', 'qwer', 'asdf', 'password', 'secret', 'admin', 'mcp'] as $easy) {
+      if (strpos($key, $easy) !== false) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public static function setKey(string $key): void
+  {
+    update_option(self::KEY_OPT, $key, true);
+  }
+
+  /**
+   * Where the 401 answer points AI apps for the sign-in (RFC 9728 resource_metadata): the metadata of this very address
+   * (/.well-known/oauth-protected-resource + its path)
+   */
+  public static function prmUrl(): string
+  {
+    $key = self::mcpKey();
+    $path = (string) wp_parse_url(self::mcpUrl(), PHP_URL_PATH);
+    if (strpos($path, '/ces/v1/mcp/') === false) {
+      // plain permalinks (?rest_route=): the route itself
+      $path = '/ces/v1/mcp/' . $key;
+    }
+    return home_url('/.well-known/oauth-protected-resource' . $path);
+  }
+
+  /** Access or refresh tokens still alive (an AI app connected and not disconnected) */
+  public static function liveGrants(): int
+  {
+    global $wpdb;
+    $t = self::tokensTable();
+    $suppress = $wpdb->suppress_errors(true);
+    $n = 0;
+    if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($t))) === $t) {
+      $n = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$t} WHERE revoked = 0 AND type IN ('access', 'refresh') AND expires_at > UTC_TIMESTAMP()");
+    }
+    $wpdb->suppress_errors($suppress);
+    return $n;
   }
 
   public static function authorizeUrl(): string

@@ -40,6 +40,7 @@ if (in_array('email', $columns, true)) {
 }
 ?>
 
+<?php echo CesStatsTabPpsgen::sourceNote((string) ($filters['ces_src'] ?? ''), 'contact_list'); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts ?>
 <div class="ppsgenModulePageTitleWrapper">
   <h2 class="ppsgenModulePageTitle">
     <span class="dashicons dashicons-admin-users"></span> <?php esc_html_e('Contacts', 'popup-by-supsystic'); ?>

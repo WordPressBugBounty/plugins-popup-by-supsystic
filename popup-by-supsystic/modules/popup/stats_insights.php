@@ -24,7 +24,8 @@ if (!function_exists('ppsgen_popup_stats_insights_html')) {
     }
     $views = (int) ($stats['total_views'] ?? 0);
     $unique = (int) ($stats['unique_views'] ?? 0);
-    $acted = $actionCount + $submitCount;
+    // CES 2.3.2: showings with an action (several in one showing count once), when the tab has them
+    $acted = isset($stats['conversions']) ? (int) $stats['conversions'] : $actionCount + $submitCount;
     if (!$views && !$acted) {
       return '';
     }
@@ -42,7 +43,7 @@ if (!function_exists('ppsgen_popup_stats_insights_html')) {
     }
     $top = max(1, $views, $unique, $acted);
 
-    // devices and pages of the entries (an entry = a click, a form sent or a close)
+    // devices and pages of the entries (an entry = a click or a form sent)
     $devices = ['desktop' => 0, 'mobile' => 0, 'tablet' => 0];
     $pages = [];
     foreach ($submits as $s) {
@@ -68,6 +69,11 @@ if (!function_exists('ppsgen_popup_stats_insights_html')) {
     }
     arsort($pages);
     $pages = array_slice($pages, 0, 5, true);
+    // CES 2.3.2: counted over all entries in SQL (getPopupEntriesBy); $submits may be only the newest
+    if (isset($stats['devices'], $stats['pages'])) {
+      $devices = ['desktop' => (int) ($stats['devices']['pc'] ?? 0), 'mobile' => (int) ($stats['devices']['mobile'] ?? 0), 'tablet' => (int) ($stats['devices']['tablet'] ?? 0)];
+      $pages = $stats['pages'];
+    }
     $devTotal = array_sum($devices);
     $pageTop = $pages ? max($pages) : 1;
     $devNames = ['desktop' => __('Desktop', 'popup-by-supsystic'), 'mobile' => __('Phone', 'popup-by-supsystic'), 'tablet' => __('Tablet', 'popup-by-supsystic')];
@@ -80,7 +86,7 @@ if (!function_exists('ppsgen_popup_stats_insights_html')) {
         <?php foreach ($steps as $st) { ?>
           <div class="cesFunnelRow<?php echo !empty($st['sale']) ? ' cesFunnelSale' : ''; ?>">
             <span class="cesFunnelLabel"><?php echo esc_html($st['label']); ?></span>
-            <span class="cesFunnelBar"><i style="width: <?php echo esc_attr((string) max(2, round($st['value'] / $top * 100))); ?>%"></i></span>
+            <span class="cesFunnelBar"><?php if ($st['value'] > 0) { ?><i style="width: <?php echo esc_attr((string) max(2, round($st['value'] / $top * 100))); ?>%"></i><?php } ?></span>
             <b><?php echo esc_html(number_format_i18n($st['value'])); ?></b>
             <small><?php echo esc_html($st['note']); ?></small>
           </div>

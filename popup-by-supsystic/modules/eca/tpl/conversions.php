@@ -24,6 +24,7 @@ require_once PPSGEN_PLUGIN_DIR . 'modules/eca/replinks.php';
 $rep = new CesRepLinksPpsgen(is_array($rows) ? $rows : []);
 ?>
 
+<?php echo CesStatsTabPpsgen::sourceNote((string) $this->getFrame()->core('request')->getVar('ces_src', 'get'), 'eca_conversions'); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts ?>
 <div class="ppsgenModulePageTitleWrapper">
   <h2 class="ppsgenModulePageTitle">
     <span class="dashicons dashicons-chart-line"></span> <?php esc_html_e('Conversions', 'popup-by-supsystic'); ?>

@@ -177,6 +177,8 @@ class PopupModelPpsgen extends BaseModelPpsgen
         'unique_views' => 0,
         'actions' => 0,
         'form_submits' => 0,
+        // people who acted or sent the form (CES 2.3.2), as unique_views are people who saw the popup
+        'conversions' => 0,
         'bounces' => 0,
         'ctr' => 0,
         'bounce_rate' => 0,
@@ -213,15 +215,16 @@ class PopupModelPpsgen extends BaseModelPpsgen
       }
     }
 
+    // Until CES 2.3.2 every entry of the log was one conversion; since then they are counted by day (CesStatsPpsgen)
     $submitSql = "
       SELECT popup_id,
              SUM(CASE WHEN action_type = 'submit' THEN 1 ELSE 0 END) AS form_submits,
              SUM(CASE WHEN action_type <> 'submit' THEN 1 ELSE 0 END) AS actions
       FROM {$wpdb->prefix}ppsgen_popup_submits
-      WHERE popup_id IN ($placeholders)
+      WHERE popup_id IN (" . implode(',', $popupIds) . ')' . CesStatsPpsgen::oldLogSql() . '
       GROUP BY popup_id
-    ";
-    $submitRows = $wpdb->get_results($wpdb->prepare($submitSql, ...$popupIds), ARRAY_A);
+    ';
+    $submitRows = $wpdb->get_results($submitSql, ARRAY_A); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- numbers
 
     foreach ($submitRows as $row) {
       $popupId = (int) $row['popup_id'];
@@ -230,11 +233,16 @@ class PopupModelPpsgen extends BaseModelPpsgen
       }
       $summaries[$popupId]['form_submits'] = (int) $row['form_submits'];
       $summaries[$popupId]['actions'] = (int) $row['actions'];
+      $summaries[$popupId]['conversions'] = (int) $row['form_submits'] + (int) $row['actions'];
+    }
+    foreach (CesStatsPpsgen::totals('p', $popupIds) as $popupId => $n) {
+      $summaries[$popupId]['form_submits'] += $n['sends'];
+      $summaries[$popupId]['actions'] += $n['acts'];
+      $summaries[$popupId]['conversions'] += $n['actors'];
     }
 
     foreach ($summaries as $popupId => $summary) {
-      $interactions = (int) $summary['form_submits'] + (int) $summary['actions'];
-      $summaries[$popupId]['ctr'] = (int) $summary['unique_views'] > 0 ? round(($interactions / (int) $summary['unique_views']) * 100, 2) : 0;
+      $summaries[$popupId]['ctr'] = (int) $summary['unique_views'] > 0 ? min(100, round(((int) $summary['conversions'] / (int) $summary['unique_views']) * 100, 2)) : 0;
       $summaries[$popupId]['bounce_rate'] = (int) $summary['total_views'] > 0 ? round(((int) $summary['bounces'] / (int) $summary['total_views']) * 100, 2) : 0;
 
       $summaries[$popupId]['avg_time_on_screen'] = self::avgTimeOnScreen((string) ($summary['time_on_screen_raw'] ?? ''));
@@ -423,12 +431,14 @@ class PopupModelPpsgen extends BaseModelPpsgen
       //$cdata['fields'] = $this->_prepareValueToStore($cdataFields, 'json');
 
       if (!empty($obj_id)) {
+        $statsWas = CesStatsPpsgen::state('p', (int) $obj_id);
         $res = $wpdb->update("{$wpdb->prefix}ppsgen_popups", $cdata, ['id' => $obj_id]);
         // 0 rows = nothing changed (the same data saved again within the same second): saved, not an error; only
         // false is a database error
         if ($res !== false) {
           $res = $res ?: true;
           $this->savePopupFields($obj_id, $cdataFields);
+          CesStatsPpsgen::markSaved('p', (int) $obj_id, $statsWas);
           $this->setStatus('success');
           $this->setMessage(__('Popup is updated.', 'popup-by-supsystic'));
           do_action('ppsgen_popup_saved', (int) $obj_id);
@@ -559,28 +569,40 @@ class PopupModelPpsgen extends BaseModelPpsgen
   public function savePopupAction($popup_id, $action, $action_meta, $wp_user_id = null, $options = [])
   {
     global $wpdb;
-    $ip = $this->getFrame()->core('request')->getServerVar('REMOTE_ADDR');
+    $popup_id = (int) $popup_id;
     $user_agent = !empty($options['user_agent']) ? substr($options['user_agent'], 0, 1000) : null;
     $is_unique = !empty($options['is_unique']) ? 1 : 0;
     $is_bounce = !empty($options['is_bounce']) ? 1 : 0;
     $time_on_screen = !empty($options['time_on_screen']) ? (int) $options['time_on_screen'] : 0;
     $extra = !empty($options['extra']) ? $options['extra'] : null;
+    // The site's administrators and editors, known bots (CES 2.3.2): not a visit
+    if (!CesStatsPpsgen::counts()) {
+      return true;
+    }
+    $ago = $options['ago'] ?? null;
+    $context = CesStatsPpsgen::context();
     if ($action === 'view') {
+      $new = CesStatsPpsgen::isNew('p', $popup_id, $ago) ? 1 : 0;
       $this->statsAddTotalView($popup_id);
-      if ($is_unique) {
+      if ($new) {
         $this->statsAddUniqueView($popup_id);
       }
-      // Views by day (CES 2.3.0: the 7-day chart of the popup list) in the day table moved Classic popups already use,
-      // under their own code: the Classic history of a migrated popup must not count them
-      require_once __DIR__ . '/submodules/classic_layout/stats.php';
-      ClassicLayoutStatsPpsgen::recordCesView((int) $popup_id, $is_unique);
+      CesStatsPpsgen::record('p', $popup_id, ['views' => 1, 'people' => $new], $context + ['seen' => CesStatsPpsgen::gap($ago)]);
+      $this->countFormViews($popup_id, is_array($options['forms'] ?? null) ? $options['forms'] : []);
+      return true;
+    }
+    if ($action === 'start') {
+      // "Started filling in" (CES 2.3.2), for the popup and for the form itself. Not an action: no entry, no conversion
+      CesStatsPpsgen::record('p', $popup_id, ['starts' => 1], $context);
+      $formModule = $this->getFrame()->getModule('form');
+      if ($formModule) {
+        $formModule->getModel()->statsAddStart((int) $action_meta);
+      }
       return true;
     }
     if ($action === 'close') {
-      $this->statsAddTotalView($popup_id);
-      if ($is_unique) {
-        $this->statsAddUniqueView($popup_id);
-      }
+      // The view was counted when the popup opened (before 2.3.2 closing it counted one more)
+      CesStatsPpsgen::record('p', $popup_id, ['closes' => 1, 'quick' => $is_bounce, 'ms' => min($time_on_screen, HOUR_IN_SECONDS * 1000)], $context);
       if ($is_bounce) {
         $this->statsAddBounce($popup_id);
       }
@@ -589,12 +611,37 @@ class PopupModelPpsgen extends BaseModelPpsgen
       }
       return true;
     }
+    // The text of a clicked link (CES 2.3.2) may hold characters the column's charset has not (emoji in utf8mb3):
+    // wpdb would refuse the whole row
+    if (is_string($action_meta) && $action_meta !== '') {
+      $fits = $wpdb->strip_invalid_text_for_column("{$wpdb->prefix}ppsgen_popup_submits", 'action_meta', $action_meta);
+      $action_meta = is_string($fits) ? $fits : '';
+    }
+    // Several actions while the popup is open once are one conversion: the first one counts
+    $first = empty($options['again']);
+    $kind = $action === 'action' ? (in_array($options['kind'] ?? '', CesStatsPpsgen::KINDS, true) ? $options['kind'] : 'click') : $action;
+    if (!empty($options['goal'])) {
+      CesStatsPpsgen::reach($popup_id, CesGoalPpsgen::reached($kind), $options['goal_ago'] ?? null);
+    }
+    CesStatsPpsgen::record('p', $popup_id, [
+      $action === 'submit' ? 'sends' : 'acts' => 1,
+      'conv' => $first ? 1 : 0,
+      'actors' => $first && CesStatsPpsgen::isNew('p', $popup_id, $ago) ? 1 : 0,
+    ], $context + [
+      'what' => $action . ':' . $action_meta,
+      'did' => $first ? CesStatsPpsgen::gap($ago) : '',
+      'kind' => $kind,
+      'kind_first' => !empty($options['kind_first']) || $first,
+    ]);
+    if (!CesStatsPpsgen::logHasRoom($popup_id)) {
+      return true;
+    }
     $data = [
       'popup_id' => $popup_id,
       'action_type' => $action,
       'action_meta' => $action_meta,
       'wp_user_id' => $wp_user_id,
-      'ip' => $ip,
+      'ip' => null, // not kept since CES 2.3.2
       'created_at' => current_time('mysql'),
     ];
     if (!is_null($is_unique)) {
@@ -648,25 +695,62 @@ class PopupModelPpsgen extends BaseModelPpsgen
     return $result !== false ? $wpdb->insert_id : false;
   }
 
-  public function statsAddTotalView($popup_id)
+  /** The forms of a popup (their main ids, without A/B variants): its form elements and the forms put into its texts */
+  public function getPopupFormIds(int $popupId): array
   {
-    $stats = $this->getOption('total_views', 'stats', $popup_id, 'popup');
-    $newCounter = !empty($stats) ? (int) $stats + 1 : 1;
-    return $this->updateOption('total_views', 'stats', $newCounter, $popup_id, 'popup', 'json');
+    static $found = [];
+    if (!isset($found[$popupId])) {
+      global $wpdb;
+      $ids = [];
+      $rows = (array) $wpdb->get_results($wpdb->prepare("SELECT type, settings FROM {$wpdb->prefix}ppsgen_popup_fields WHERE popup_id = %d AND (type = 'form' OR settings LIKE %s)", $popupId, '%ces-form%'), ARRAY_A);
+      foreach ($rows as $row) {
+        $settings = $this->_prepareValueFromStore((string) $row['settings'], 'json');
+        if ($row['type'] === 'form') {
+          $ids[] = (int) ($settings['form_id'] ?? 0);
+        } elseif (preg_match_all('/ces-form[^\]>]*?(?:\bid|formId|form_id)\W{1,4}(\d+)/', htmlspecialchars_decode(stripslashes((string) ($settings['html_textarea_content'] ?? ''))), $m)) {
+          $ids = array_merge($ids, array_map('intval', $m[1]));
+        }
+      }
+      $found[$popupId] = array_values(array_unique(array_filter($ids)));
+    }
+    return $found[$popupId];
   }
 
+  /**
+   * CES 2.3.2: a form in a popup is seen when the popup is shown, not when the page with the hidden popup is built.
+   * $seen = the forms the browser found in the popup (form id => seconds since its previous view of the form): only this
+   * popup's own forms and their A/B variants count.
+   */
+  protected function countFormViews(int $popupId, array $seen): void
+  {
+    $formModule = $this->getFrame()->getModule('form');
+    $formIds = $formModule && $seen ? $this->getPopupFormIds($popupId) : [];
+    if (!$formIds) {
+      return;
+    }
+    require_once __DIR__ . '/ab.php';
+    foreach (array_slice($seen, 0, 10, true) as $formId => $ago) {
+      $formId = (int) $formId;
+      if ($formId > 0 && in_array(CesAbPpsgen::baseOf($formId, 'form') ?: $formId, $formIds, true)) {
+        $formModule->getModel()->statsAddView($formId, CesStatsPpsgen::ago($ago));
+      }
+    }
+  }
+
+  public function statsAddTotalView($popup_id)
+  {
+    return CesStatsPpsgen::bump('popup', (int) $popup_id, 'total_views');
+  }
+
+  /** A person who sees the popup for the first time (until CES 2.3.2: for the first time in 30 days) */
   public function statsAddUniqueView($popup_id)
   {
-    $stats = $this->getOption('unique_views', 'stats', $popup_id, 'popup');
-    $newCounter = !empty($stats) ? (int) $stats + 1 : 1;
-    return $this->updateOption('unique_views', 'stats', $newCounter, $popup_id, 'popup', 'json');
+    return CesStatsPpsgen::bump('popup', (int) $popup_id, 'unique_views');
   }
 
   public function statsAddBounce($popup_id)
   {
-    $stats = $this->getOption('bounces', 'stats', $popup_id, 'popup');
-    $newCounter = !empty($stats) ? (int) $stats + 1 : 1;
-    return $this->updateOption('bounces', 'stats', $newCounter, $popup_id, 'popup', 'json');
+    return CesStatsPpsgen::bump('popup', (int) $popup_id, 'bounces');
   }
 
   /**
@@ -742,50 +826,53 @@ class PopupModelPpsgen extends BaseModelPpsgen
     return $wpdb->get_var($wpdb->prepare("SELECT active FROM {$wpdb->prefix}ppsgen_popups WHERE active = 1 AND id = %d", $popup_id));
   }
 
-  public function getPopupSubmits($popup_id)
+  /** The popup's entries; $latest > 0: only that many, the newest first (the Stats tab counts in SQL, CES 2.3.2) */
+  public function getPopupSubmits($popup_id, int $latest = 0)
   {
     global $wpdb;
+    if ($latest > 0) {
+      return $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}ppsgen_popup_submits WHERE popup_id = %d ORDER BY id DESC LIMIT %d", $popup_id, $latest), ARRAY_A);
+    }
     return $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}ppsgen_popup_submits WHERE popup_id = %d", $popup_id), ARRAY_A);
+  }
+
+  /** Where and on what people act: entries by device and the five pages with most of them (counted in SQL) */
+  public function getPopupEntriesBy(int $popupId): array
+  {
+    global $wpdb;
+    $table = "{$wpdb->prefix}ppsgen_popup_submits";
+    $devices = (array) $wpdb->get_results($wpdb->prepare("SELECT user_agent AS k, COUNT(*) AS n FROM {$table} WHERE popup_id = %d AND user_agent <> '' GROUP BY user_agent", $popupId), ARRAY_A);
+    $urls = (array) $wpdb->get_results($wpdb->prepare("SELECT SUBSTRING_INDEX(SUBSTRING_INDEX(url, '?', 1), '#', 1) AS k, COUNT(*) AS n FROM {$table} WHERE popup_id = %d AND url <> '' GROUP BY k ORDER BY n DESC LIMIT 50", $popupId), ARRAY_A);
+    $pages = [];
+    foreach ($urls as $row) {
+      $path = (string) wp_parse_url((string) $row['k'], PHP_URL_PATH);
+      $path = $path === '' ? '/' : $path;
+      $pages[$path] = ($pages[$path] ?? 0) + (int) $row['n'];
+    }
+    arsort($pages);
+    return ['devices' => array_map('intval', array_column($devices, 'n', 'k')), 'pages' => array_slice($pages, 0, 5, true)];
   }
 
   protected function getTrendBuckets(string $groupBy, int $range): array
   {
-    $buckets = [];
-    $today = current_time('timestamp');
+    // Days of the site's time zone, as created_at and the day table are written. current_time('timestamp') is already
+    // shifted and wp_date() shifted it once more: in the evening the last column was tomorrow
+    $start = current_datetime()->setTime(0, 0);
     if ($groupBy === 'month') {
-      for ($i = $range - 1; $i >= 0; $i--) {
-        $ts = strtotime("-{$i} month", $today);
-        $key = wp_date('Y-m-01', $ts);
-        $buckets[$key] = [
-          'label' => wp_date('M Y', $ts),
-          'entries' => 0,
-          'actions' => 0,
-          'submits' => 0,
-          'bounces' => 0,
-        ];
-      }
-      return $buckets;
+      $start = $start->modify('first day of this month'); // "-1 month" from the 31st skips a month
+    } elseif ($groupBy === 'week') {
+      $start = $start->modify('monday this week');
+    } else {
+      $groupBy = 'day';
     }
-    if ($groupBy === 'week') {
-      $monday = strtotime('monday this week', $today);
-      for ($i = $range - 1; $i >= 0; $i--) {
-        $ts = strtotime('-' . $i . ' week', $monday);
-        $key = wp_date('Y-m-d', $ts);
-        $buckets[$key] = [
-          'label' => wp_date('d M', $ts),
-          'entries' => 0,
-          'actions' => 0,
-          'submits' => 0,
-          'bounces' => 0,
-        ];
-      }
-      return $buckets;
-    }
+    $buckets = [];
     for ($i = $range - 1; $i >= 0; $i--) {
-      $ts = strtotime("-{$i} day", $today);
-      $key = wp_date('Y-m-d', $ts);
-      $buckets[$key] = [
-        'label' => wp_date('d M', $ts),
+      $date = $start->modify("-{$i} {$groupBy}");
+      $buckets[$date->format('Y-m-d')] = [
+        'label' => wp_date($groupBy === 'month' ? 'M Y' : 'd M', $date->getTimestamp()),
+        'views' => 0,
+        'closes' => 0,
+        'starts' => 0,
         'entries' => 0,
         'actions' => 0,
         'submits' => 0,
@@ -798,7 +885,7 @@ class PopupModelPpsgen extends BaseModelPpsgen
   /**
    * The popup list (CES 2.3.0): views and conversions of the last 14 days per popup, by day, in two queries.
    * Views come from the day table (counted since 2.3.0, and the history of popups moved from Classic), conversions
-   * (actions and form sends) from the popup's own log.
+   * (actions and form sends) from the popup's own log, and both from CesStatsPpsgen since 2.3.2.
    * @return array [popupId => ['views' => [14 ints, oldest first], 'conv' => [14 ints]]]
    */
   public function getListActivity(array $popupIds): array
@@ -810,9 +897,9 @@ class PopupModelPpsgen extends BaseModelPpsgen
       return $out;
     }
     $days = [];
-    $today = current_time('timestamp');
+    $today = current_datetime();
     for ($i = 13; $i >= 0; $i--) {
-      $days[] = wp_date('Y-m-d', strtotime("-{$i} day", $today));
+      $days[] = $today->modify("-{$i} day")->format('Y-m-d');
     }
     $pos = array_flip($days);
     foreach ($ids as $id) {
@@ -821,7 +908,9 @@ class PopupModelPpsgen extends BaseModelPpsgen
     $in = implode(',', $ids);
     $daily = $wpdb->prefix . 'ppsgen_popup_daily';
     if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $daily)) === $daily) {
-      $rows = $wpdb->get_results($wpdb->prepare("SELECT popup_id, stat_date, SUM(total) AS n FROM {$daily} WHERE event_code IN ('show', 'ces_show') AND stat_date >= %s AND popup_id IN ({$in}) GROUP BY popup_id, stat_date", $days[0]), ARRAY_A);
+      require_once __DIR__ . '/submodules/classic_layout/stats.php';
+      $live = ClassicLayoutStatsPpsgen::withoutResetSql($ids);
+      $rows = $wpdb->get_results($wpdb->prepare("SELECT popup_id, stat_date, SUM(total) AS n FROM {$daily} WHERE event_code IN ('show', 'ces_show') AND stat_date >= %s AND popup_id IN ({$in}) {$live} GROUP BY popup_id, stat_date", $days[0]), ARRAY_A);
       foreach ((array) $rows as $r) {
         $d = substr((string) $r['stat_date'], 0, 10);
         if (isset($pos[$d], $out[(int) $r['popup_id']])) {
@@ -829,16 +918,30 @@ class PopupModelPpsgen extends BaseModelPpsgen
         }
       }
     }
-    $rows = $wpdb->get_results($wpdb->prepare("SELECT popup_id, DATE(created_at) AS d, COUNT(*) AS n FROM {$wpdb->prefix}ppsgen_popup_submits WHERE created_at >= %s AND popup_id IN ({$in}) GROUP BY popup_id, d", $days[0] . ' 00:00:00'), ARRAY_A);
+    $rows = $wpdb->get_results($wpdb->prepare("SELECT popup_id, DATE(created_at) AS d, COUNT(*) AS n FROM {$wpdb->prefix}ppsgen_popup_submits WHERE created_at >= %s AND popup_id IN ({$in})", $days[0] . ' 00:00:00') . CesStatsPpsgen::oldLogSql() . ' GROUP BY popup_id, d', ARRAY_A);
     foreach ((array) $rows as $r) {
       $d = (string) $r['d'];
       if (isset($pos[$d], $out[(int) $r['popup_id']])) {
         $out[(int) $r['popup_id']]['conv'][$pos[$d]] += (int) $r['n'];
       }
     }
+    // everything since CES 2.3.2
+    foreach (CesStatsPpsgen::days('p', $ids, $days[0]) as $id => $byDay) {
+      foreach ($byDay as $d => $n) {
+        if (isset($pos[$d], $out[$id])) {
+          $out[$id]['views'][$pos[$d]] += $n['views'];
+          $out[$id]['conv'][$pos[$d]] += $n['conv'];
+        }
+      }
+    }
     return $out;
   }
 
+  /**
+   * The Stats tab's chart: per day, week or month the views, closes, forms started, actions and form sends. Since CES
+   * 2.3.2 all of them are in CesStatsPpsgen; before it the actions are in the popup's log and the views (since 2.3.0, and
+   * the history of popups moved from Classic Popup) in the day table. 'entries' = actions + submits.
+   */
   public function getPopupTrend(int $popup_id, string $groupBy = 'day', int $range = 30): array
   {
     global $wpdb;
@@ -852,13 +955,13 @@ class PopupModelPpsgen extends BaseModelPpsgen
     $keys = array_keys($buckets);
     $dateFrom = reset($keys);
 
-    if ($groupBy === 'month') {
-      $bucketSql = "DATE_FORMAT(created_at, '%Y-%m-01')";
-    } elseif ($groupBy === 'week') {
-      $bucketSql = "DATE_SUB(DATE(created_at), INTERVAL WEEKDAY(created_at) DAY)";
-    } else {
-      $bucketSql = 'DATE(created_at)';
-    }
+    $bucketOf = static function (string $column) use ($groupBy): string {
+      if ($groupBy === 'month') {
+        return "DATE_FORMAT({$column}, '%Y-%m-01')";
+      }
+      return $groupBy === 'week' ? "DATE_SUB(DATE({$column}), INTERVAL WEEKDAY({$column}) DAY)" : "DATE({$column})";
+    };
+    $bucketSql = $bucketOf('created_at');
 
     $rows = $wpdb->get_results(
       $wpdb->prepare(
@@ -869,12 +972,10 @@ class PopupModelPpsgen extends BaseModelPpsgen
           SUM(CASE WHEN action_type = 'submit' THEN 1 ELSE 0 END) AS submits,
           SUM(CASE WHEN is_bounce = 1 THEN 1 ELSE 0 END) AS bounces
         FROM {$wpdb->prefix}ppsgen_popup_submits
-        WHERE popup_id = %d AND created_at >= %s
-        GROUP BY bucket_key
-        ORDER BY bucket_key ASC",
+        WHERE popup_id = %d AND created_at >= %s",
         $popup_id,
         $dateFrom . ' 00:00:00',
-      ),
+      ) . CesStatsPpsgen::oldLogSql() . ' GROUP BY bucket_key ORDER BY bucket_key ASC',
       ARRAY_A,
     );
 
@@ -887,6 +988,40 @@ class PopupModelPpsgen extends BaseModelPpsgen
       $buckets[$bucketKey]['actions'] = (int) $row['actions'];
       $buckets[$bucketKey]['submits'] = (int) $row['submits'];
       $buckets[$bucketKey]['bounces'] = (int) $row['bounces'];
+    }
+
+    $daily = $wpdb->prefix . 'ppsgen_popup_daily';
+    if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $daily)) === $daily) {
+      require_once __DIR__ . '/submodules/classic_layout/stats.php';
+      $live = ClassicLayoutStatsPpsgen::withoutResetSql([$popup_id]);
+      $rows = $wpdb->get_results($wpdb->prepare(
+        "SELECT {$bucketOf('stat_date')} AS bucket_key,
+          SUM(CASE WHEN event_code IN ('show', 'ces_show') THEN total ELSE 0 END) AS views,
+          SUM(CASE WHEN event_code = 'close' THEN total ELSE 0 END) AS closes
+        FROM {$daily}
+        WHERE popup_id = %d AND stat_date >= %s {$live}
+        GROUP BY bucket_key",
+        $popup_id,
+        $dateFrom
+      ), ARRAY_A);
+      foreach ((array) $rows as $row) {
+        $bucketKey = (string) ($row['bucket_key'] ?? '');
+        if (isset($buckets[$bucketKey])) {
+          $buckets[$bucketKey]['views'] = (int) $row['views'];
+          $buckets[$bucketKey]['closes'] = (int) $row['closes'];
+        }
+      }
+    }
+
+    foreach (CesStatsPpsgen::days('p', [$popup_id], (string) $dateFrom)[$popup_id] as $day => $n) {
+      $date = new DateTimeImmutable($day, wp_timezone());
+      $key = $groupBy === 'month' ? $date->format('Y-m-01') : ($groupBy === 'week' ? $date->modify('monday this week')->format('Y-m-d') : $day);
+      if (isset($buckets[$key])) {
+        foreach (['views' => 'views', 'closes' => 'closes', 'starts' => 'starts', 'actions' => 'acts', 'submits' => 'sends', 'bounces' => 'quick'] as $to => $from) {
+          $buckets[$key][$to] += $n[$from];
+        }
+        $buckets[$key]['entries'] += $n['acts'] + $n['sends'];
+      }
     }
 
     return array_values($buckets);

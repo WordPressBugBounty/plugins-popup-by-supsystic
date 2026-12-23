@@ -4,7 +4,7 @@ if (!defined('ABSPATH')) {
   exit();
 }
 
-define('PPSGEN_VERSION', '2.3.1');
+define('PPSGEN_VERSION', '2.3.2');
 define('PPSGEN_DS', DIRECTORY_SEPARATOR);
 define('PPSGEN_PLUGIN_NAME', 'ppsgen');
 define('PPSGEN_PLUGIN_SHORTNAME', 'ppsgen');
@@ -2385,6 +2385,7 @@ function ppsgen_reset_new_object(string $kind, int $id): void
       $wpdb->delete($p . $table, [$column => $id]);
     }
   }
+  CesStatsPpsgen::delete($kind === 'form' ? 'f' : 'p', $id);
 }
 
 if (!function_exists('ppsgen_tag_line_html')) {

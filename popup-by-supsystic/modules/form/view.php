@@ -204,20 +204,41 @@ class FormViewPpsgen extends BaseViewPpsgen
     return $html;
   }
 
+  /**
+   * 'form.edit.submits_html' first (CES 2.3.2): the form's statistics (popup/stats_tab.php) over its list of entries. The
+   * list is CES PRO's when it is there (files of the entries), else the one below.
+   */
+  public function renderCesFormStats($params)
+  {
+    $id = is_array($params) ? (int) ($params['id'] ?? 0) : 0;
+    if (!$id) {
+      return $params;
+    }
+    // one page of them, the others come as they are asked for (ppsgen.backend.ui.js, FormControllerPpsgen::formSubmitsPage)
+    $found = $this->getModel()->findFormSubmits($id, []);
+    require_once PPSGEN_PLUGIN_DIR . 'modules/popup/ab_panel.php';
+    return '<div class="cesStatsForm" data-id="' . $id . '" data-total="' . $found['total'] . '" data-pages="' . $found['pages'] . '">' . ppsgen_ab_panel_first($id, 'form') . CesStatsTabPpsgen::html('f', $id) . $this->submitsHtml($params, $found['rows']) . '</div>';
+  }
+
+  /** The screen of these entries: CES PRO's when it is there (it shows the files of the entries), else the free one */
+  public function submitsHtml(array $params, array $rows): string
+  {
+    $pro = $this->getFrame()->getModule('formExt');
+    $view = $pro && method_exists($pro->getView(), 'renderFormEditSubmits') ? $pro->getView() : $this;
+    if (empty($view->options['obj_id'])) {
+      $view->assign('options', ['obj_id' => (int) ($params['id'] ?? 0)] + $params);
+    }
+    return (string) $this->getModel()->withSubmits($rows, static function () use ($view, $params) {
+      return $view->renderFormEditSubmits($params);
+    });
+  }
+
   public function renderFormEditSubmits($params)
   {
     $request = $this->getFrame()->core('request');
     $objId = !empty($params['id']) ? $params['id'] : false;
     $formSubmits = !empty($objId) ? $this->getModel()->getFormSubmits($objId) : '';
-    $groupBy = $request->getVar('form_stats_group', 'get');
-    $range = (int) $request->getVar('form_stats_range', 'get');
-    $groupBy = in_array($groupBy, ['day', 'week', 'month'], true) ? $groupBy : 'day';
-    $range = in_array($range, [7, 30, 90, 365], true) ? $range : 30;
-    $trend = !empty($objId) ? $this->getModel()->getFormSubmitTrend((int) $objId, $groupBy, $range) : [];
     $this->assign('formSubmits', $formSubmits);
-    $this->assign('formTrend', $trend);
-    $this->assign('formTrendGroup', $groupBy);
-    $this->assign('formTrendRange', $range);
     $html = $this->renderTpl('edit_submits', 'form');
     return $html;
   }
@@ -375,7 +396,8 @@ class FormViewPpsgen extends BaseViewPpsgen
     // An @import of the Custom CSS (a web font) only works at the top of the stylesheet, as in the editor preview
     $css = $helper->moveCssImportsToTop($css);
     $this->loadFrontendFormScripts();
-    $this->getModel()->statsAddView($objId);
+    // Its view is sent by the browser (CES 2.3.2, ppsgen.frontend.forms.js; in a popup: when the popup is shown), so
+    // pages from a cache count too, bots and the site's own administrators do not
     $formStyleTitle = 'ppsgen-frontend-forms-' . $objId;
     wp_register_style($formStyleTitle, false, [], PPSGEN_VERSION);
     wp_enqueue_style($formStyleTitle);

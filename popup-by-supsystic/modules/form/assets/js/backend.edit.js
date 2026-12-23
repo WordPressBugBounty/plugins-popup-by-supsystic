@@ -656,7 +656,7 @@ function base64ToUtf8(str) {
         const $el = $(el);
         const name = $el.attr('name');
         if (typeof tinymce !== 'undefined' && tinymce.get(name)) {
-          data[name] = tinymce.get(name).getContent();
+          data[name] = window.ppsgenEditorText.get(name);
         } else if ($el.is(':checkbox')) {
           data[name] = $el.is(':checked') ? '1' : '0';
         } else {
@@ -714,8 +714,7 @@ function base64ToUtf8(str) {
         const fieldValue = typeof data[name] !== 'undefined' ? data[name] : mappedValue;
         if (typeof fieldValue !== 'undefined') {
           if (typeof tinymce !== 'undefined' && tinymce.get(name)) {
-            tinymce.get(name).setContent('');
-            setTimeout(() => tinymce.get(name).setContent(fieldValue), 10);
+            window.ppsgenEditorText.load(name, fieldValue);
           } else if ($el.is(':checkbox')) {
             $el.prop('checked', fieldValue === '1' || fieldValue === 1);
             $el.trigger('change');
@@ -725,7 +724,7 @@ function base64ToUtf8(str) {
           }
         } else {
           if (typeof tinymce !== 'undefined' && tinymce.get(name)) {
-            tinymce.get(name).setContent('');
+            window.ppsgenEditorText.set(name, '');
           } else if ($el.is(':checkbox')) {
             $el.prop('checked', false);
             $el.trigger('change');

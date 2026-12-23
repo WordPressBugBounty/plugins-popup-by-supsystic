@@ -1,0 +1,874 @@
+/* CES 2.3.2: the Stats of popups, forms, newsletters, automations and their steps (ppsgen.backend.stats.js) */
+.cesStats {
+  --cesv: #4f46e5;
+  --cesa: #0891b2;
+  --cess: #8b90a8;
+  --cesup: #157a43;
+  --cesdown: #b42318;
+  --cesgood: #e7f6ee;
+  --cesgoodtx: #12653a;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  color: var(--ces-tx);
+  font-size: 14px;
+  line-height: 1.5;
+  transition: opacity 0.15s;
+}
+body.ppsgen-theme-dark .cesStats {
+  --cesv: #7c83f7;
+  --cesa: #1aa7c4;
+  --cess: #8f95b2;
+  --cesup: #4fd18b;
+  --cesdown: #ff8f85;
+  --cesgood: rgba(79, 209, 139, 0.16);
+  --cesgoodtx: #8be8b5;
+}
+.cesStatsLog.isLoading,
+.cesStats.isLoading {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.cesStats.isLoading:empty {
+  min-height: 220px;
+  border-radius: 16px;
+  background: var(--ces-surf2);
+}
+.cesStats h3,
+.cesStats h4,
+.cesStats p {
+  margin: 0;
+  padding: 0;
+  color: var(--ces-tx);
+}
+.cesStats h3 {
+  font-size: 20px;
+  line-height: 1.4;
+}
+.cesStats h4 {
+  font-size: 15px;
+}
+.cesStats small {
+  display: block;
+  font-size: 13px;
+  color: var(--ces-mut);
+}
+.cesStatsCard {
+  background: var(--ces-surf);
+  border: 1px solid var(--ces-line);
+  border-radius: 16px;
+  box-shadow: var(--ces-shadow);
+  padding: 18px 20px;
+  min-width: 0;
+}
+.cesStatsMuted,
+.cesStatsHead p {
+  color: var(--ces-mut) !important;
+}
+.cesStatsNote {
+  margin-top: 10px !important;
+  font-size: 13px;
+}
+.cesStatsHead,
+.cesStatsTitle,
+.cesStatsFoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.cesStatsRating {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--ces-surf2);
+  color: var(--ces-tx2);
+  font-size: 13px;
+  font-weight: 600;
+  vertical-align: 3px;
+}
+.cesStatsRating.isGood {
+  background: var(--cesgood);
+  color: var(--cesgoodtx);
+}
+
+/* buttons */
+.cesStats button {
+  font-family: inherit;
+  cursor: pointer;
+}
+.cesStats .cesStatsBtn,
+.cesStats .cesStatsTabs button {
+  display: inline-block;
+  border: 1px solid var(--ces-cl);
+  border-radius: 999px;
+  background: var(--ces-surf);
+  color: var(--ces-tx2);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  padding: 7px 16px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.cesStats .cesStatsBtn:hover,
+.cesStats .cesStatsTabs button:hover {
+  border-color: var(--ces-pri);
+  color: var(--ces-tx);
+}
+.cesStats .cesStatsBtn.isQuiet {
+  border-color: transparent;
+  background: none;
+  color: var(--ces-mut);
+}
+.cesStats .cesStatsAsk {
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4f46e5, #2563eb);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  padding: 8px 18px;
+}
+.cesStats .cesStatsAsk:hover {
+  filter: brightness(1.08);
+}
+.cesStats .cesStatsMore {
+  display: block;
+  margin-top: 10px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--ces-ict, var(--ces-pri));
+  font-size: 13px;
+  font-weight: 600;
+}
+.cesStats button:focus-visible,
+.cesStats a:focus-visible,
+.cesStatsPlots:focus-visible {
+  outline: 2px solid var(--ces-pri);
+  outline-offset: 2px;
+}
+
+/* four numbers */
+.cesStatsKpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.cesStatsKpis.is3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.cesStatsLabel {
+  color: var(--ces-mut);
+  font-weight: 600;
+}
+body.ppsgen-ui .cesStats select.cesStatsGoal {
+  width: auto;
+  max-width: 100%;
+  min-height: 0;
+  height: auto;
+  margin: -5px 0 -3px -9px;
+  padding: 2px 26px 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--ces-mut);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+body.ppsgen-ui .cesStats select.cesStatsGoal:hover,
+body.ppsgen-ui .cesStats select.cesStatsGoal:focus {
+  border-color: var(--ces-cl);
+  color: var(--ces-tx);
+}
+.cesStatsValue {
+  margin-top: 2px;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.cesStatsValue.isText {
+  font-size: 20px;
+  line-height: 35px;
+}
+.cesStatsValue a,
+.cesStatsValue a:hover {
+  color: inherit;
+  text-decoration: underline dashed 1px;
+  text-underline-offset: 6px;
+}
+.cesStatsValue a:hover {
+  color: var(--ces-ict, var(--ces-pri));
+}
+.cesStatsKpi .cesStatsMore {
+  margin-top: 4px;
+}
+.cesStatsKpi.isOff .cesStatsBtn {
+  margin: 8px 0;
+}
+.cesStatsSub a,
+.cesStatsRow b a,
+.cesStatsMails b a,
+.cesMailGap a {
+  color: inherit;
+  text-decoration: underline dashed 1px;
+  text-underline-offset: 4px;
+}
+.cesStatsSub a:hover,
+.cesStatsRow b a:hover,
+.cesStatsMails b a:hover,
+.cesMailGap a:hover {
+  color: var(--ces-ict, var(--ces-pri));
+}
+.cesStatsSub {
+  min-height: 21px;
+  color: var(--ces-tx2);
+}
+.cesStatsChange {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.cesStatsChange.isUp {
+  color: var(--cesup);
+}
+.cesStatsChange.isDown {
+  color: var(--cesdown);
+}
+
+/* what to do next */
+.cesStatsNext ul {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cesStatsNext li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--ces-surf2);
+}
+.cesStatsNext p {
+  margin-top: 8px;
+}
+.cesStatsIcon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--ces-ic);
+  color: var(--ces-ict, var(--ces-pri));
+}
+.cesStatsIcon svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* by day */
+.cesStatsPlots {
+  position: relative;
+  touch-action: pan-y;
+}
+.cesStatsPlots svg {
+  display: block;
+}
+.cesStatsSeries {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 14px;
+  font-weight: 600;
+  color: var(--ces-tx2);
+}
+.cesStatsSeries i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 7px;
+  border-radius: 3px;
+  background: var(--cesv);
+}
+.cesStatsSeries i.isActions {
+  background: var(--cesa);
+}
+.cesStatsSeries i.isSent {
+  background: var(--cess);
+}
+.cesStatsSeries span > span {
+  white-space: nowrap;
+}
+.cesStatsSeries span > span + span {
+  margin-left: 16px;
+}
+.cesStatsSeries em {
+  margin-left: 6px;
+  color: var(--ces-mut);
+  font-style: normal;
+  font-weight: 400;
+}
+.cesStatsBar.isSent {
+  fill: var(--cess);
+}
+.cesStatsGrid {
+  stroke: var(--ces-line);
+}
+.cesStatsLn {
+  stroke: var(--cesv);
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+.cesStatsLn.isActions {
+  stroke: var(--cesa);
+}
+.cesStatsLn.isNow {
+  stroke-dasharray: 4 5;
+}
+.cesStatsDot {
+  fill: var(--cesv);
+  stroke: var(--ces-surf);
+  stroke-width: 2;
+}
+.cesStatsDot.isActions {
+  fill: var(--cesa);
+}
+.cesStatsBar {
+  fill: var(--cesv);
+}
+.cesStatsBar.isActions {
+  fill: var(--cesa);
+}
+.cesStatsAxis {
+  stroke: var(--ces-cl);
+}
+.cesStatsMark {
+  stroke: var(--ces-mut);
+  stroke-dasharray: 3 3;
+}
+.cesStatsDate,
+.cesStatsMarkText {
+  fill: var(--ces-mut);
+  font-size: 12px;
+}
+.cesStatsPeak {
+  fill: var(--ces-tx);
+  font-size: 12px;
+  font-weight: 700;
+}
+.cesStatsHover {
+  fill: var(--ces-surf2);
+}
+.cesStatsTip {
+  position: absolute;
+  top: 34px;
+  z-index: 3;
+  display: grid;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #1c1f2e;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  color: #fff;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.cesStatsTip[hidden] {
+  display: none;
+}
+.cesStatsTip em {
+  color: #c7cbe6;
+  font-style: normal;
+}
+
+.cesStats .cesStatsEdited {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: baseline;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ces-line);
+  color: var(--ces-tx2);
+}
+.cesStats .cesStatsEdited .cesStatsMore {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+}
+
+/* what people did, where it works */
+.cesStatsTwo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.cesStatsRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px 44px;
+  gap: 12px;
+  align-items: center;
+  padding: 9px 0;
+  border-top: 1px solid var(--ces-line);
+}
+.cesStatsRow.isPlain {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.cesStatsRow.isPlain .cesStatsName,
+.cesStatsRow.isPlain small {
+  white-space: normal;
+}
+.cesStatsTwo.isOne {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cesStatsExtra:empty {
+  display: none;
+}
+.cesStatsRow:first-child,
+.cesStatsDid h4 + .cesStatsRow {
+  border-top: 0;
+}
+.cesStatsRow b {
+  text-align: right;
+}
+.cesStatsName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cesStatsName small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cesStatsDid h4,
+.cesStatsWhere h4 {
+  margin-bottom: 8px;
+}
+.cesStatsLine {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--ces-surf2);
+  overflow: hidden;
+}
+.cesStatsLine i {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--cesa);
+}
+.cesStatsLine.isGrey i {
+  background: var(--ces-cl);
+}
+.cesStatsTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 6px;
+}
+.cesStats .cesStatsTabs button {
+  padding: 5px 12px;
+}
+.cesStats .cesStatsTabs button.isOn {
+  border-color: transparent;
+  background: var(--ces-ic);
+  color: var(--ces-ict, var(--ces-pri));
+}
+.cesStatsWhere table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.cesStatsWhere th,
+.cesStatsWhere td {
+  width: 62px;
+  padding: 9px 0;
+  border-top: 1px solid var(--ces-line);
+  color: var(--ces-tx);
+  text-align: right;
+  white-space: nowrap;
+}
+.cesStatsWhere th {
+  border-top: 0;
+  color: var(--ces-mut);
+  font-size: 13px;
+  font-weight: 600;
+}
+.cesStatsWhere th:first-child,
+.cesStatsWhere td:first-child {
+  width: auto;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.cesStatsWhere .cesStatsBarCell {
+  width: 96px;
+  padding-left: 14px;
+}
+
+/* an automation, email by email */
+.cesMailRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) 80px minmax(0, 1fr) minmax(0, 1fr) 60px;
+  gap: 18px;
+  align-items: center;
+  padding: 10px 0;
+}
+.cesMailRow.isHead {
+  padding: 10px 0 0;
+  color: var(--ces-mut);
+  font-size: 13px;
+  font-weight: 600;
+}
+.cesMailRow.isHead :nth-child(2),
+.cesMailRow.isHead :nth-child(5),
+.cesMailNum {
+  text-align: right;
+}
+.cesMailName a {
+  color: var(--ces-tx);
+  font-weight: 700;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.cesMailName a:hover {
+  color: var(--ces-ict, var(--ces-pri));
+  text-decoration: underline;
+}
+.cesMailLabel {
+  display: none;
+}
+.cesMailShare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 42px;
+  gap: 10px;
+  align-items: center;
+}
+.cesMailShare .cesStatsLine i {
+  background: var(--cesv);
+}
+.cesMailShare .cesStatsLine.isActions i {
+  background: var(--cesa);
+}
+.cesMailShare b {
+  text-align: right;
+}
+.cesMailHook {
+  grid-column: 3 / -1;
+  color: var(--ces-mut);
+}
+.cesMailRow.isHead + .cesMailGap {
+  margin-top: 8px;
+}
+.cesMailGap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-left: 8px;
+  padding: 6px 0 6px 16px;
+  border-left: 2px dashed var(--ces-cl);
+  color: var(--ces-tx2);
+  font-size: 13px;
+}
+
+/* from the form to a sale */
+.cesStatsPath {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 14px;
+  margin-top: 14px;
+}
+.cesStatsPath div {
+  padding-left: 12px;
+  border-left: 3px solid var(--cesv);
+}
+.cesStatsPath b {
+  display: block;
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+.cesStatsLeft {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ces-line);
+}
+.cesStatsLeft h5 {
+  margin: 0 0 4px;
+  color: var(--ces-tx);
+  font-size: 14px;
+}
+.cesStatsLeft h5 + .cesStatsRow {
+  border-top: 0;
+}
+
+/* the foot, the log, the empty state */
+.cesStatsFoot {
+  color: var(--ces-mut);
+}
+.cesStatsFoot > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cesStatsLog[hidden] {
+  display: none;
+}
+.cesStatsLog .cesSubPager {
+  padding-top: 12px;
+  border-top: 1px solid var(--ces-line);
+}
+.cesStatsEntry {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) 28px;
+  gap: 12px;
+  align-items: center;
+  padding: 9px 0;
+  border-top: 1px solid var(--ces-line);
+}
+.cesStatsEntry:first-child {
+  border-top: 0;
+}
+.cesStatsEntry > div {
+  overflow-wrap: anywhere;
+}
+.cesStatsWhen {
+  color: var(--ces-mut);
+  font-size: 13px;
+}
+.cesStats .cesStatsDel {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ces-mut);
+  font-size: 18px;
+  line-height: 1;
+}
+.cesStats .cesStatsDel:hover {
+  background: var(--ces-surf2);
+  color: var(--cesdown);
+}
+.cesStatsEmpty {
+  padding: 34px 20px;
+  text-align: center;
+}
+.cesStatsEmpty b {
+  font-size: 17px;
+}
+.cesStatsEmpty p {
+  max-width: 560px;
+  margin: 6px auto 14px;
+  color: var(--ces-tx2);
+}
+
+/* the A/B card: over the numbers while there is a test, else under them */
+body.ppsgen-ui .cesStats + .cesAb {
+  margin: 14px 0 0;
+}
+body.ppsgen-ui .cesStatsForm .cesAb {
+  margin: 0;
+}
+
+/* the form's own list is under its stats: the older numbers and chart of that screen are not shown twice */
+.cesStatsForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.cesStatsForm .ppsgenFormStatsActions,
+.cesStatsForm .ppsgenFormStatsWrapper,
+.cesStatsForm .ppsgenStatsTrendPanel {
+  display: none !important;
+}
+
+/* the form's submissions, page by page */
+.cesStatsForm.isBusy .cesSubList {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.cesSubNone {
+  margin: 0;
+  padding: 24px;
+  color: var(--ces-mut);
+  text-align: center;
+}
+.cesSubNone[hidden],
+.cesSubPager[hidden] {
+  display: none;
+}
+.cesSubPager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ces-mut);
+}
+.cesSubPager div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.cesSubPager i {
+  padding: 0 4px;
+  font-style: normal;
+}
+.cesSubPager button {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--ces-line);
+  border-radius: 10px;
+  background: var(--ces-surf);
+  color: var(--ces-tx2);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cesSubPager button:hover:not(:disabled) {
+  border-color: var(--ces-pri);
+}
+.cesSubPager button.isOn {
+  border-color: transparent;
+  background: var(--ces-ic);
+  color: var(--ces-ict, var(--ces-pri));
+}
+.cesSubPager button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+@media (max-width: 782px) {
+  .cesStatsKpis,
+  .cesStatsKpis.is3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .cesStatsKpis.is3 > :first-child {
+    grid-column: 1 / -1;
+  }
+  .cesStatsKpi {
+    padding: 14px;
+  }
+  .cesStatsValue {
+    font-size: 23px;
+  }
+  .cesStatsTwo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cesStatsCard {
+    padding: 16px;
+  }
+  .cesStatsRating {
+    display: block;
+    width: max-content;
+    max-width: 100%;
+    margin: 6px 0 2px;
+  }
+  .cesStatsPeriod {
+    width: 100%;
+  }
+  .cesStatsPeriod .cesSegment {
+    flex: 1 1 auto;
+    padding-left: 6px !important;
+    padding-right: 6px !important;
+  }
+  .cesStats .cesStatsAsk {
+    width: 100%;
+    min-height: 44px;
+  }
+  .cesStats .cesStatsBtn {
+    min-height: 40px;
+  }
+  /* a long translation stays in the card */
+  .cesStats .cesStatsKpi .cesStatsBtn {
+    width: 100%;
+    padding: 7px 4px;
+    border-radius: 20px;
+    text-align: center;
+    white-space: normal;
+  }
+  .cesStatsNext li {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+  .cesStatsNext li .cesStatsBtn {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .cesStatsRow {
+    grid-template-columns: minmax(0, 1fr) 76px 40px;
+  }
+  .cesMailRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+  }
+  .cesMailRow.isHead {
+    display: none;
+  }
+  .cesMailName,
+  .cesMailHook {
+    grid-column: 1 / -1;
+  }
+  .cesMailNum {
+    text-align: left;
+  }
+  .cesMailLabel {
+    display: inline-block;
+    margin-right: 6px;
+    color: var(--ces-mut);
+    font-size: 13px;
+  }
+  .cesMailShare .cesMailLabel {
+    grid-column: 1 / -1;
+    margin: 0 0 -8px;
+  }
+  .cesMailNum {
+    order: -1;
+  }
+  .cesMailName {
+    order: -2;
+  }
+  .cesStatsSeries {
+    flex-wrap: wrap;
+    gap: 0 12px;
+  }
+  .cesStatsSeries em {
+    margin-left: 0;
+  }
+  .cesStatsWhere .cesStatsBarCell {
+    display: none;
+  }
+  .cesStatsPath {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
+  }
+  .cesStatsFoot {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .cesStatsEntry {
+    grid-template-columns: minmax(0, 1fr) 40px;
+    gap: 2px 12px;
+  }
+  .cesStatsWhen {
+    grid-column: 1 / -1;
+  }
+}

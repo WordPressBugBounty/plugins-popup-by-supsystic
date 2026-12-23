@@ -88,6 +88,11 @@ class ContactViewPpsgen extends BaseViewPpsgen
     if ($ecaEntry > 0) {
       $filters['eca_entry'] = $ecaEntry;
     }
+    // CES 2.3.2: "New contacts" of a popup's or form's Stats
+    $cesSrc = (string) $request->getVar('ces_src');
+    if (CesStatsTabPpsgen::parseSource($cesSrc)) {
+      $filters['ces_src'] = $cesSrc;
+    }
     $dynamicFilters = [];
     foreach ($columns as $slug) {
       $key = 'filter_dynamic_' . $slug;

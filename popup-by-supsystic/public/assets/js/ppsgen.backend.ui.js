@@ -1184,61 +1184,75 @@
     if (note) note.hidden = !empty;
   }
 
-  // Popup entries / form submissions: who or what in the line, empty ids hidden, search, 20 at a time
+  // Who or what in the line of an entry, empty ids hidden
+  function entryWho(row, isForm) {
+    const pre = isForm ? '.ppsgenFormSubmits' : '.ppsgenPopupSubmits';
+    const title = row.querySelector(pre + 'RowTitle');
+    if (!title) return;
+    title.querySelectorAll(pre + 'RowTitleEl').forEach((el) => {
+      const v = el.querySelector('span, a');
+      if (v && v.textContent.trim() === '0' && el.children.length === 1) el.classList.add('cesZero');
+    });
+    const vals = Array.prototype.map.call(row.querySelectorAll(pre + 'RowDataField'), (f) => ({
+      key: ((f.querySelector(pre + 'RowDataFieldKey') || {}).textContent || '').trim(),
+      val: ((f.querySelector(pre + 'RowDataFieldValue') || {}).textContent || '').trim(),
+    }));
+    const who = document.createElement('span');
+    who.className = 'cesSubWho';
+    if (isForm) {
+      const shown = vals.filter((x) => x.val && !/^unverified_submit|^g-recaptcha|^_/i.test(x.key)).slice(0, 2);
+      if (!shown.length) return;
+      const b = document.createElement('span');
+      b.textContent = shown[0].val;
+      who.appendChild(b);
+      if (shown[1]) {
+        const sm = document.createElement('small');
+        sm.textContent = shown[1].val;
+        who.appendChild(sm);
+      }
+    } else {
+      const act = (vals[0] && vals[0].val) || '';
+      const url = (vals.find((x) => /^https?:\/\//i.test(x.val)) || {}).val || '';
+      if (act) {
+        const chip = document.createElement('b');
+        chip.className = 'cesActChip';
+        chip.setAttribute('data-act', act.toLowerCase());
+        chip.textContent = act;
+        who.appendChild(chip);
+      }
+      // CES 2.3.2: what was clicked (the text of the link or button)
+      if (act === 'action' && vals[1] && vals[1].val) {
+        const what = document.createElement('span');
+        what.textContent = vals[1].val;
+        who.appendChild(what);
+      }
+      if (url) {
+        const sm = document.createElement('small');
+        try {
+          sm.textContent = new URL(url).pathname || url;
+        } catch (e) {
+          sm.textContent = url;
+        }
+        who.appendChild(sm);
+      }
+    }
+    title.insertBefore(who, title.firstChild);
+  }
+
+  // Popup entries / form submissions: search, 20 at a time. A form's own Submissions come page by page: pagedSubmissions
   function enhanceEntries(list) {
     if (list.dataset.cesEntries) return;
     list.dataset.cesEntries = '1';
+    if (list.closest('.cesStatsForm')) {
+      pagedSubmissions(list);
+      return;
+    }
     const isForm = list.classList.contains('ppsgenFormSubmitsWrapper');
     const pre = isForm ? '.ppsgenFormSubmits' : '.ppsgenPopupSubmits';
     const rows = Array.prototype.slice.call(list.children).filter((r) => r.matches(pre + 'Row'));
     if (!rows.length) return;
     const PAGE = 20;
-    rows.forEach((row) => {
-      const title = row.querySelector(pre + 'RowTitle');
-      if (!title) return;
-      title.querySelectorAll(pre + 'RowTitleEl').forEach((el) => {
-        const v = el.querySelector('span, a');
-        if (v && v.textContent.trim() === '0' && el.children.length === 1) el.classList.add('cesZero');
-      });
-      const vals = Array.prototype.map.call(row.querySelectorAll(pre + 'RowDataField'), (f) => ({
-        key: ((f.querySelector(pre + 'RowDataFieldKey') || {}).textContent || '').trim(),
-        val: ((f.querySelector(pre + 'RowDataFieldValue') || {}).textContent || '').trim(),
-      }));
-      const who = document.createElement('span');
-      who.className = 'cesSubWho';
-      if (isForm) {
-        const shown = vals.filter((x) => x.val && !/^unverified_submit|^g-recaptcha|^_/i.test(x.key)).slice(0, 2);
-        if (!shown.length) return;
-        const b = document.createElement('span');
-        b.textContent = shown[0].val;
-        who.appendChild(b);
-        if (shown[1]) {
-          const sm = document.createElement('small');
-          sm.textContent = shown[1].val;
-          who.appendChild(sm);
-        }
-      } else {
-        const act = (vals[0] && vals[0].val) || '';
-        const url = (vals.find((x) => /^https?:\/\//i.test(x.val)) || {}).val || '';
-        if (act) {
-          const chip = document.createElement('b');
-          chip.className = 'cesActChip';
-          chip.setAttribute('data-act', act.toLowerCase());
-          chip.textContent = act;
-          who.appendChild(chip);
-        }
-        if (url) {
-          const sm = document.createElement('small');
-          try {
-            sm.textContent = new URL(url).pathname || url;
-          } catch (e) {
-            sm.textContent = url;
-          }
-          who.appendChild(sm);
-        }
-      }
-      title.insertBefore(who, title.firstChild);
-    });
+    rows.forEach((row) => entryWho(row, isForm));
     // header: count + search
     const bar = document.createElement('div');
     bar.className = 'cesEntriesBar';
@@ -1285,133 +1299,73 @@
       paint();
     });
     q.addEventListener('input', paint);
-    if (isForm && list.closest('.ppsgenObjEditTab')) formSubmissions(list, rows, bar, paint);
     paint();
   }
 
-  // Form submissions (review 12-09): statuses as chips with words, filters by status and date, a side panel with every
-  // field and the contact, Export CSV of what the filters show. The rows, their buttons and requests stay the same.
-  function formSubmissions(list, rows, bar, repaint) {
-    // the fields open in the side panel, not under the row
-    list.classList.add('cesSubList');
-    const esc = (s) => {
-      const d = document.createElement('div');
-      d.textContent = s == null ? '' : String(s);
-      return d.innerHTML;
-    };
-    const info = rows.map((row) => {
-      const title = row.querySelector('.ppsgenFormSubmitsRowTitle');
-      const btns = row.querySelector('.ppsgenFormSubmitsRowTitleBtns');
-      const els = title ? Array.prototype.slice.call(title.querySelectorAll('.ppsgenFormSubmitsRowTitleEl')) : [];
-      const meta = {};
-      els.forEach((el) => {
-        const head = el.firstChild && el.firstChild.nodeType === 3 ? el.firstChild.nodeValue : '';
-        const k = head.replace(':', '').trim().toLowerCase();
-        // which detail it is: data-k from the template (the captions are translated); the English caption on older PRO
-        const dk = el.getAttribute('data-k') || (/submit id/.test(k) ? 'id' : /user id/.test(k) ? 'user' : /contact id/.test(k) ? 'contact' : /^ip/.test(k) ? 'ip' : '');
-        const v = el.querySelector('a, span');
-        if (dk === 'id') meta.id = v ? v.textContent.trim() : '';
-        else if (dk === 'user') meta.user = v ? v.textContent.trim() : '';
-        else if (dk === 'contact') {
-          meta.contact = v ? v.textContent.trim() : '';
-          meta.contactUrl = v && v.tagName === 'A' ? v.getAttribute('href') : '';
-        } else if (dk === 'ip') meta.ip = el.textContent.slice(head.length).trim();
-        else if (!k && v && /^\d{4}-\d{2}-\d{2}/.test(v.textContent.trim())) meta.date = v.textContent.trim();
-      });
-      const fields = Array.prototype.map.call(row.querySelectorAll('.ppsgenFormSubmitsRowDataField'), (f) => ({
-        key: ((f.querySelector('.ppsgenFormSubmitsRowDataFieldKey') || {}).textContent || '').replace(/:\s*$/, '').trim(),
-        val: ((f.querySelector('.ppsgenFormSubmitsRowDataFieldValue') || {}).textContent || '').trim(),
-      })).filter((x) => x.key && !/^unverified_submit$|^g-recaptcha|^_/i.test(x.key));
-      // statuses: the same facts the icons showed, in words
-      const subIcon = btns && btns.querySelector('.ppsgenFormSubmitsRowVerifySubmitIcon');
-      const conIcon = btns && btns.querySelector('.ppsgenFormSubmitsRowVerifyContactIcon');
-      const confirmed = !(subIcon && subIcon.querySelector('.dashicons-dismiss'));
-      const hasContact = !!conIcon;
-      const conOk = !!(conIcon && !conIcon.querySelector('.dashicons-dismiss'));
-      if (btns) {
-        const chips = document.createElement('span');
-        chips.className = 'cesSubChips';
-        chips.innerHTML =
-          `<span class="cesSubChip ${confirmed ? 'cesOk' : 'cesWait'}" title="${esc(subIcon ? subIcon.getAttribute('title') : '')}">${esc(confirmed ? t('subConfirmed', 'Confirmed') : t('subUnconfirmed', 'Not confirmed'))}</span>` +
-          (hasContact
-            ? `<span class="cesSubChip ${conOk ? 'cesOk' : 'cesWait'}" title="${esc(conIcon.getAttribute('title') || '')}">${esc(conOk ? t('subContactOk', 'Contact verified') : t('subContactNo', 'Contact not verified'))}</span>`
-            : `<span class="cesSubChip cesMute">${esc(t('subNoContact', 'No contact'))}</span>`);
-        btns.insertBefore(chips, btns.firstChild);
-        btns.querySelectorAll('.ppsgenVerifiedIcon').forEach((i) => i.classList.add('cesSubOldIcon'));
-        // the verify buttons get their words
-        btns.querySelectorAll('.ppsgenFormSubmitsRowTitleVerifySubmitBtn, .ppsgenFormSubmitsRowTitleVerifySubmitContactBtn').forEach((b) => {
-          b.classList.add('cesSubAct');
-          b.innerHTML = `<span class="dashicons dashicons-yes"></span>${esc(t('subConfirm', 'Confirm'))}`;
-        });
-        btns.querySelectorAll('.ppsgenFormSubmitsRowTitleVerifyContactBtn').forEach((b) => {
-          b.classList.add('cesSubAct');
-          b.innerHTML = `<span class="dashicons dashicons-admin-users"></span>${esc(t('subVerifyContact', 'Verify contact'))}`;
-        });
-      }
-      const time = meta.date ? Date.parse(meta.date.replace(' ', 'T')) : NaN;
-      return { row, meta, fields, confirmed, hasContact, conOk, time };
-    });
+  const escHtml = (s) => {
+    const d = document.createElement('div');
+    d.textContent = s == null ? '' : String(s);
+    return d.innerHTML;
+  };
 
-    // filters: status and date
-    const f = { s: 'all', d: 'all' };
-    const tools = document.createElement('div');
-    tools.className = 'cesSubTools';
-    tools.innerHTML =
-      `<div class="cesSegments cesSubSeg" data-k="s" role="radiogroup">` +
-      [['all', t('subAll', 'All')], ['ok', t('subConfirmed', 'Confirmed')], ['wait', t('subUnconfirmed', 'Not confirmed')], ['contact', t('subWithContact', 'With a contact')]].map(([v, l]) => `<button type="button" class="cesSegment" role="radio" data-v="${v}">${esc(l)}</button>`).join('') +
-      `</div><div class="cesSegments cesSubSeg" data-k="d" role="radiogroup">` +
-      [['7', t('sub7', '7 days')], ['30', t('sub30', '30 days')], ['all', t('subAllTime', 'All time')]].map(([v, l]) => `<button type="button" class="cesSegment" role="radio" data-v="${v}">${esc(l)}</button>`).join('') +
-      `</div><button type="button" class="ppsgenBtnSecondary cesSubExport"><span class="dashicons dashicons-download"></span>${esc(t('subExport', 'Export CSV'))}</button>`;
-    bar.parentNode.insertBefore(tools, bar.nextSibling);
-    const apply = () => {
-      const now = Date.now();
-      info.forEach((x) => {
-        let ok = f.s === 'all' || (f.s === 'ok' && x.confirmed) || (f.s === 'wait' && !x.confirmed) || (f.s === 'contact' && x.hasContact);
-        if (ok && f.d !== 'all') ok = !isNaN(x.time) && now - x.time <= parseInt(f.d, 10) * 86400000;
-        x.row.classList.toggle('cesSubOut', !ok);
+  // One submission: its details, its statuses as chips with words; the row, its buttons and requests stay the same
+  function dressSubmission(row) {
+    const esc = escHtml;
+    entryWho(row, true);
+    const title = row.querySelector('.ppsgenFormSubmitsRowTitle');
+    const btns = row.querySelector('.ppsgenFormSubmitsRowTitleBtns');
+    const els = title ? Array.prototype.slice.call(title.querySelectorAll('.ppsgenFormSubmitsRowTitleEl')) : [];
+    const meta = {};
+    els.forEach((el) => {
+      const head = el.firstChild && el.firstChild.nodeType === 3 ? el.firstChild.nodeValue : '';
+      const k = head.replace(':', '').trim().toLowerCase();
+      // which detail it is: data-k from the template (the captions are translated); the English caption on older PRO
+      const dk = el.getAttribute('data-k') || (/submit id/.test(k) ? 'id' : /user id/.test(k) ? 'user' : /contact id/.test(k) ? 'contact' : /^ip/.test(k) ? 'ip' : '');
+      const v = el.querySelector('a, span');
+      if (dk === 'id') meta.id = v ? v.textContent.trim() : '';
+      else if (dk === 'user') meta.user = v ? v.textContent.trim() : '';
+      else if (dk === 'contact') {
+        meta.contact = v ? v.textContent.trim() : '';
+        meta.contactUrl = v && v.tagName === 'A' ? v.getAttribute('href') : '';
+      } else if (dk === 'ip') meta.ip = el.textContent.slice(head.length).trim();
+      else if (!k && v && /^\d{4}-\d{2}-\d{2}/.test(v.textContent.trim())) meta.date = v.textContent.trim();
+    });
+    const fields = Array.prototype.map.call(row.querySelectorAll('.ppsgenFormSubmitsRowDataField'), (f) => ({
+      key: ((f.querySelector('.ppsgenFormSubmitsRowDataFieldKey') || {}).textContent || '').replace(/:\s*$/, '').trim(),
+      val: ((f.querySelector('.ppsgenFormSubmitsRowDataFieldValue') || {}).textContent || '').trim(),
+    })).filter((x) => x.key && !/^unverified_submit$|^g-recaptcha|^_/i.test(x.key));
+    // statuses: the same facts the icons showed, in words
+    const subIcon = btns && btns.querySelector('.ppsgenFormSubmitsRowVerifySubmitIcon');
+    const conIcon = btns && btns.querySelector('.ppsgenFormSubmitsRowVerifyContactIcon');
+    const confirmed = !(subIcon && subIcon.querySelector('.dashicons-dismiss'));
+    const hasContact = !!conIcon;
+    const conOk = !!(conIcon && !conIcon.querySelector('.dashicons-dismiss'));
+    if (btns) {
+      const chips = document.createElement('span');
+      chips.className = 'cesSubChips';
+      chips.innerHTML =
+        `<span class="cesSubChip ${confirmed ? 'cesOk' : 'cesWait'}" title="${esc(subIcon ? subIcon.getAttribute('title') : '')}">${esc(confirmed ? t('subConfirmed', 'Confirmed') : t('subUnconfirmed', 'Not confirmed'))}</span>` +
+        (hasContact
+          ? `<span class="cesSubChip ${conOk ? 'cesOk' : 'cesWait'}" title="${esc(conIcon.getAttribute('title') || '')}">${esc(conOk ? t('subContactOk', 'Contact verified') : t('subContactNo', 'Contact not verified'))}</span>`
+          : `<span class="cesSubChip cesMute">${esc(t('subNoContact', 'No contact'))}</span>`);
+      btns.insertBefore(chips, btns.firstChild);
+      btns.querySelectorAll('.ppsgenVerifiedIcon').forEach((i) => i.classList.add('cesSubOldIcon'));
+      // the verify buttons get their words
+      btns.querySelectorAll('.ppsgenFormSubmitsRowTitleVerifySubmitBtn, .ppsgenFormSubmitsRowTitleVerifySubmitContactBtn').forEach((b) => {
+        b.classList.add('cesSubAct');
+        b.innerHTML = `<span class="dashicons dashicons-yes"></span>${esc(t('subConfirm', 'Confirm'))}`;
       });
-      tools.querySelectorAll('.cesSubSeg').forEach((seg) =>
-        seg.querySelectorAll('.cesSegment').forEach((b) => {
-          const on = b.getAttribute('data-v') === f[seg.getAttribute('data-k')];
-          b.classList.toggle('cesOn', on);
-          b.setAttribute('aria-checked', on ? 'true' : 'false');
-        })
-      );
-      repaint();
-    };
-    tools.addEventListener('click', (e) => {
-      const b = e.target.closest('.cesSubSeg .cesSegment');
-      if (b) {
-        f[b.parentNode.getAttribute('data-k')] = b.getAttribute('data-v');
-        apply();
-      }
-    });
-    // Export CSV: what the filters and the search show
-    tools.querySelector('.cesSubExport').addEventListener('click', () => {
-      const shown = info.filter((x) => !x.row.classList.contains('cesSubOut') && (!bar.querySelector('.cesEntriesSearch').value.trim() || x.row.textContent.toLowerCase().indexOf(bar.querySelector('.cesEntriesSearch').value.trim().toLowerCase()) !== -1));
-      const keys = [];
-      shown.forEach((x) => x.fields.forEach((fl) => keys.indexOf(fl.key) === -1 && keys.push(fl.key)));
-      const head = ['submit_id', 'date', 'ip', 'contact_id', 'wp_user_id', 'confirmed'].concat(keys);
-      const cell = (v) => {
-        let s = String(v == null ? '' : v);
-        if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // a spreadsheet must not run a value as a formula
-        return '"' + s.replace(/"/g, '""') + '"';
-      };
-      const lines = [head.map(cell).join(';')].concat(
-        shown.map((x) => [x.meta.id, x.meta.date, x.meta.ip, x.meta.contact, x.meta.user, x.confirmed ? '1' : '0'].concat(keys.map((k) => (x.fields.find((fl) => fl.key === k) || {}).val || '')).map(cell).join(';'))
-      );
-      const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'form-submissions.csv';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => {
-        URL.revokeObjectURL(a.href);
-        a.remove();
-      }, 0);
-    });
+      btns.querySelectorAll('.ppsgenFormSubmitsRowTitleVerifyContactBtn').forEach((b) => {
+        b.classList.add('cesSubAct');
+        b.innerHTML = `<span class="dashicons dashicons-admin-users"></span>${esc(t('subVerifyContact', 'Verify contact'))}`;
+      });
+    }
+    return { row, meta, fields };
+  }
 
+  // The side panel of a submission: every field, the details, the contact. info() = the submissions on the screen
+  function submissionPanel(info) {
+    const esc = escHtml;
     // the side panel: every field, the details, the contact
     const panel = document.createElement('aside');
     panel.className = 'cesSubPanel';
@@ -1420,10 +1374,10 @@
     document.body.appendChild(panel);
     const close = () => {
       panel.hidden = true;
-      info.forEach((x) => x.row.classList.remove('cesSubOpen'));
+      info().forEach((x) => x.row.classList.remove('cesSubOpen'));
     };
     const open = (x) => {
-      info.forEach((y) => y.row.classList.toggle('cesSubOpen', y === x));
+      info().forEach((y) => y.row.classList.toggle('cesSubOpen', y === x));
       const who = x.fields[0] ? x.fields[0].val : '#' + (x.meta.id || '');
       panel.innerHTML =
         `<header><b>${esc(who)}</b><button type="button" class="cesSubClose" aria-label="${esc(t('close', 'Close'))}"><span class="dashicons dashicons-no-alt"></span></button></header>` +
@@ -1440,16 +1394,146 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !panel.hidden) close();
     });
-    info.forEach((x) => {
-      const title = x.row.querySelector('.ppsgenFormSubmitsRowTitle');
-      if (!title) return;
-      title.classList.add('cesSubClickable');
-      title.addEventListener('click', (e) => {
-        if (e.target.closest('a, button, .ppsgenTableListBtn')) return;
-        open(x);
+    return { open, close };
+  }
+
+  // "1–20 of 1,003   ‹ 1 … 4 [5] 6 … 51 ›" in nav; at = { page, pages, total }. Its buttons have data-page
+  window.cesPager = (nav, at, size) => {
+    const num = (n) => Number(n).toLocaleString(document.documentElement.lang || undefined);
+    nav.className = 'cesSubPager';
+    nav.hidden = at.pages < 2;
+    nav.setAttribute('aria-label', t('subPages', 'Pages'));
+    const first = (at.page - 1) * size + 1;
+    const range = t('subRange', '%1$s–%2$s of %3$s').replace('%1$s', num(first)).replace('%2$s', num(Math.min(at.total, first + size - 1))).replace('%3$s', num(at.total));
+    const button = (n, label, title, off) => `<button type="button" data-page="${n}"${n === at.page && !title ? ' class="isOn" aria-current="page"' : ''}${title ? ` title="${escHtml(title)}" aria-label="${escHtml(title)}"` : ''}${off ? ' disabled' : ''}>${label}</button>`;
+    let last = 0;
+    let html = button(at.page - 1, '‹', t('subPrev', 'Previous page'), at.page <= 1);
+    for (let n = 1; n <= at.pages; n++) {
+      if (n !== 1 && n !== at.pages && Math.abs(n - at.page) > 1) continue;
+      if (n - last > 1) html += '<i>…</i>';
+      html += button(n, num(n));
+      last = n;
+    }
+    nav.innerHTML = `<span>${escHtml(range)}</span><div>${html}${button(at.page + 1, '›', t('subNext', 'Next page'), at.page >= at.pages)}</div>`;
+  };
+
+  // A form's Submissions (CES 2.3.2): one page at a time from the server, which also searches, filters by status and date
+  // and makes the CSV file, so a form with thousands of entries opens at once
+  function pagedSubmissions(list) {
+    const box = list.closest('.cesStatsForm');
+    const PAGE = 20;
+    const at = { page: 1, pages: parseInt(box.dataset.pages, 10) || 1, total: parseInt(box.dataset.total, 10) || 0, s: 'all', d: 'all', q: '' };
+    const all = at.total;
+    let shown = [];
+    let turn = 0;
+    const panel = submissionPanel(() => shown);
+    list.classList.add('cesSubList');
+    const segment = (key, choices) => `<div class="cesSegments cesSubSeg" data-k="${key}" role="radiogroup">` + choices.map(([v, l]) => `<button type="button" class="cesSegment" role="radio" data-v="${v}">${escHtml(l)}</button>`).join('') + '</div>';
+    const bar = document.createElement('div');
+    bar.className = 'cesEntriesBar';
+    bar.innerHTML = `<h4>${escHtml(t('submissions', 'Submissions'))}<small>${all}</small></h4><input type="search" class="cesEntriesSearch" placeholder="${escHtml(t('searchEntries', 'Search entries'))}" aria-label="${escHtml(t('searchEntries', 'Search entries'))}">`;
+    const tools = document.createElement('div');
+    tools.className = 'cesSubTools';
+    tools.innerHTML =
+      segment('s', [['all', t('subAll', 'All')], ['ok', t('subConfirmed', 'Confirmed')], ['wait', t('subUnconfirmed', 'Not confirmed')], ['contact', t('subWithContact', 'With a contact')]]) +
+      segment('d', [['7', t('sub7', '7 days')], ['30', t('sub30', '30 days')], ['all', t('subAllTime', 'All time')]]) +
+      `<button type="button" class="ppsgenBtnSecondary cesSubExport"><span class="dashicons dashicons-download"></span>${escHtml(t('subExport', 'Export CSV'))}</button>`;
+    const pager = document.createElement('nav');
+    const none = document.createElement('p');
+    none.className = 'cesSubNone';
+    none.textContent = t('mpNothing', 'Nothing matches');
+    list.before(bar, tools);
+    list.after(none, pager);
+    const post = (action, extra) => jQuery.post(window.ajaxurl, Object.assign({ plugin: 'ppsgen', mod: 'form', action, nonce_code: window.ppsgenAjax.nonce, obj: box.dataset.id, s: at.s, d: at.d, q: at.q }, extra));
+    const failed = () => window.alert(t('subError', 'Something went wrong. Reload the page and try again.'));
+    const num = (n) => Number(n).toLocaleString(document.documentElement.lang || undefined);
+
+    const paint = () => {
+      tools.querySelectorAll('.cesSubSeg .cesSegment').forEach((b) => {
+        const on = b.dataset.v === at[b.parentNode.dataset.k];
+        b.classList.toggle('cesOn', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
       });
+      none.hidden = at.total > 0;
+      window.cesPager(pager, at, PAGE);
+    };
+
+    const put = (rows) => {
+      panel.close();
+      list.replaceChildren(...rows);
+      shown = rows.map((row) => {
+        const x = dressSubmission(row);
+        const title = row.querySelector('.ppsgenFormSubmitsRowTitle');
+        if (title) {
+          title.classList.add('cesSubClickable');
+          title.addEventListener('click', (e) => {
+            if (!e.target.closest('a, button, .ppsgenTableListBtn')) panel.open(x);
+          });
+        }
+        return x;
+      });
+    };
+
+    const load = (page) => {
+      const mine = ++turn;
+      box.classList.add('isBusy');
+      return post('formSubmitsPage', { page_no: page })
+        .done((r) => {
+          if (mine !== turn) return; // a later choice is on its way
+          if (!r || !r.success) return failed();
+          at.page = r.data.page;
+          at.pages = r.data.pages;
+          at.total = r.data.total;
+          put(Array.from(new DOMParser().parseFromString(r.data.html, 'text/html').querySelectorAll('.ppsgenFormSubmitsRow')));
+          paint();
+        })
+        .fail(() => mine === turn && failed())
+        .always(() => mine === turn && box.classList.remove('isBusy'));
+    };
+
+    tools.addEventListener('click', (e) => {
+      const b = e.target.closest('.cesSubSeg .cesSegment');
+      if (b) {
+        at[b.parentNode.dataset.k] = b.dataset.v;
+        paint();
+        load(1);
+        return;
+      }
+      const csv = e.target.closest('.cesSubExport');
+      if (!csv) return;
+      csv.disabled = true;
+      post('formSubmitsCsv')
+        .done((r) => {
+          if (!r || !r.success) return failed();
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([r.data.csv], { type: 'text/csv;charset=utf-8' }));
+          a.download = r.data.name;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        })
+        .fail(failed)
+        .always(() => (csv.disabled = false));
     });
-    apply();
+    let typing = 0;
+    bar.querySelector('.cesEntriesSearch').addEventListener('input', (e) => {
+      clearTimeout(typing);
+      typing = setTimeout(() => {
+        at.q = e.target.value.trim();
+        load(1);
+      }, 300);
+    });
+    // Enter in the search must not save the form being edited
+    bar.querySelector('.cesEntriesSearch').addEventListener('keydown', (e) => e.key === 'Enter' && e.preventDefault());
+    pager.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-page]');
+      if (b && !b.disabled) load(parseInt(b.dataset.page, 10)).done(() => bar.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+    });
+    put(Array.from(list.children).filter((r) => r.matches('.ppsgenFormSubmitsRow')));
+    paint();
+    // a deleted entry: the page is filled up again
+    new MutationObserver(() => {
+      if (shown.length && list.children.length < shown.length && !box.classList.contains('isBusy')) load(at.page).done(() => (bar.querySelector('small').textContent = num(at.s === 'all' && at.d === 'all' && !at.q ? at.total : Math.max(0, parseInt(bar.querySelector('small').textContent.replace(/\D/g, ''), 10) - 1))));
+    }).observe(list, { childList: true });
   }
 
   // Stats charts (popup, form, automation, email step): a flat chart says it is empty; date labels thin out to fit

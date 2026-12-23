@@ -7266,6 +7266,12 @@ body.ppsgen-ui .cesStepPeople {
   min-width: 0;
   max-width: 100%;
 }
+body.ppsgen-ui .cesStepPeople.isLetter {
+  margin-bottom: 18px;
+}
+body.ppsgen-ui .cesStepPeople.isLetter .cesPeopleFoot {
+  display: none;
+}
 body.ppsgen-ui .cesPeople {
   display: flex;
   flex-direction: column;
@@ -7306,6 +7312,9 @@ body.ppsgen-ui .cesPeopleChip {
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
+}
+body.ppsgen-ui .cesPeopleChip[hidden] {
+  display: none;
 }
 body.ppsgen-ui .cesPeopleChip i.dashicons {
   width: 14px;
@@ -12067,7 +12076,8 @@ body.ppsgen-ui .ppsgenChainStatsActions.cesQuietActs {
   margin: 12px 0 0;
 }
 
-body.ppsgen-ui .cesQuietActs .ppsgenChainStatsResetBtn {
+body.ppsgen-ui .cesQuietActs .ppsgenChainStatsResetBtn,
+body.ppsgen-ui .cesQuietActs .ppsgenChainStepStatsResetBtn {
   height: 30px;
   min-height: 30px;
   padding: 0 10px;
@@ -12079,12 +12089,14 @@ body.ppsgen-ui .cesQuietActs .ppsgenChainStatsResetBtn {
   font-weight: 600;
 }
 
-body.ppsgen-ui .cesQuietActs .ppsgenChainStatsResetBtn:hover {
+body.ppsgen-ui .cesQuietActs .ppsgenChainStatsResetBtn:hover,
+body.ppsgen-ui .cesQuietActs .ppsgenChainStepStatsResetBtn:hover {
   background: color-mix(in srgb, #dc2626 10%, transparent) !important;
   color: #dc2626 !important;
 }
 
-body.ppsgen-ui .cesQuietActs .ppsgenChainStatsResetBtn .dashicons {
+body.ppsgen-ui .cesQuietActs .ppsgenChainStatsResetBtn .dashicons,
+body.ppsgen-ui .cesQuietActs .ppsgenChainStepStatsResetBtn .dashicons {
   color: inherit;
 }
 
@@ -16642,6 +16654,7 @@ body.ppsgen-ui .cesMailPickHelp {
 
 /* Settings › Popups › Analytics events: its own card, the switch apart from its label */
 body.ppsgen-ui .ppsgenComponentsList.cesAnalytics,
+body.ppsgen-ui .ppsgenComponentsList.cesCountSales,
 body.ppsgen-ui .ppsgenComponentsList.cesTabTitle {
   margin-top: 16px;
 }
@@ -16652,6 +16665,7 @@ body.ppsgen-ui .cesTabTitle input[type='text'] {
 }
 
 body.ppsgen-ui .cesTabTitle .ppsgenSwitchWrapper,
+body.ppsgen-ui .cesCountSales .ppsgenSwitchWrapper,
 body.ppsgen-ui .cesAnalytics .ppsgenSwitchWrapper {
   display: inline-flex;
   align-items: center;
@@ -18102,4 +18116,140 @@ body.ppsgen-ui a.cesWnItem b {
 body.ppsgen-ui a.cesWnItem:hover,
 body.ppsgen-ui a.cesWnItem:focus-visible {
   border-color: var(--ces-pri);
+}
+
+/* CES 2.3.2: a list opened from the Stats of a popup or form (contacts, orders): whose rows these are */
+.cesSrcNote {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  margin: 0 0 12px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--ces-ic);
+  color: var(--ces-tx);
+  font-weight: 600;
+}
+
+/* CES 2.3.2: the pencil next to the name in the editor header (dashboard/tpl/rename_button.php) */
+body.ppsgen-ui .cesNameLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: bottom;
+}
+body.ppsgen-ui .cesNameLine > .ppsgenModulePageTitleName {
+  min-width: 0;
+}
+body.ppsgen-ui .cesNameLine > .cesRename {
+  flex: none;
+}
+body.ppsgen-ui .ppsgenModulePageTitle .ppsgenModulePageTitleName:has(+ .cesRename) {
+  cursor: text;
+}
+body.ppsgen-ui .cesRename {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  vertical-align: middle;
+}
+body.ppsgen-ui .cesRename[hidden],
+body.ppsgen-ui .cesRename [hidden] {
+  display: none !important;
+}
+body.ppsgen-ui .cesRenameBtn,
+body.ppsgen-ui .cesRenameOk,
+body.ppsgen-ui .cesRenameNo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ces-mut);
+  cursor: pointer;
+}
+body.ppsgen-ui .cesRenameBtn .dashicons,
+body.ppsgen-ui .cesRenameOk .dashicons,
+body.ppsgen-ui .cesRenameNo .dashicons {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+body.ppsgen-ui .cesRenameBtn:hover,
+body.ppsgen-ui .cesRenameBtn:focus-visible {
+  border-color: var(--ces-cl);
+  background: var(--ces-pri-soft);
+  color: var(--ces-pri);
+}
+body.ppsgen-ui .cesRenameEdit {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+body.ppsgen-ui .cesRenameInput {
+  width: min(360px, 36vw);
+  min-height: 34px;
+  padding: 2px 10px;
+  border: 1px solid var(--ces-pri);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ces-tx);
+  background: var(--ces-surf);
+  box-shadow: 0 0 0 3px var(--ces-ring);
+}
+body.ppsgen-ui .cesRenameOk {
+  border-color: var(--ces-pri);
+  background: var(--ces-pri);
+  color: var(--ces-prit);
+}
+body.ppsgen-ui .ppsgenModulePageTitle .cesRenameOk .dashicons {
+  color: var(--ces-prit) !important;
+}
+body.ppsgen-ui .ppsgenModulePageTitle .cesRenameNo .dashicons,
+body.ppsgen-ui .ppsgenModulePageTitle .cesRenameBtn .dashicons {
+  color: inherit !important;
+}
+body.ppsgen-ui .cesRenameOk:hover {
+  background: var(--ces-pri-h);
+  border-color: var(--ces-pri-h);
+}
+body.ppsgen-ui .cesRenameNo:hover {
+  border-color: var(--ces-cl);
+  color: var(--ces-tx);
+}
+body.ppsgen-ui .cesRenameMsg {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 5;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--ces-surf);
+  box-shadow: var(--ces-shadow);
+  color: #dc2626;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+body.ppsgen-ui .cesRenameMsg:empty {
+  display: none;
+}
+@media (max-width: 782px) {
+  body.ppsgen-ui .cesRenameInput {
+    width: 62vw;
+    font-size: 16px;
+  }
 }

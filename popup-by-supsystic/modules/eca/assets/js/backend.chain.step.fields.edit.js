@@ -1131,7 +1131,7 @@ window.ppsgenEcaController = 'eca';
         const $el = $(el);
         const name = $el.attr('name');
         if (typeof tinymce !== 'undefined' && tinymce.get(name)) {
-          data[name] = tinymce.get(name).getContent();
+          data[name] = window.ppsgenEditorText.get(name);
         } else if ($el.is(':checkbox')) {
           data[name] = $el.is(':checked') ? '1' : '0';
         } else {
@@ -1190,8 +1190,7 @@ window.ppsgenEcaController = 'eca';
         const name = $el.attr('name');
         if (typeof data[name] !== 'undefined') {
           if (typeof tinymce !== 'undefined' && tinymce.get(name)) {
-            tinymce.get(name).setContent('');
-            setTimeout(() => tinymce.get(name).setContent(data[name]), 10);
+            window.ppsgenEditorText.load(name, data[name]);
           } else if ($el.is(':checkbox')) {
             $el.prop('checked', data[name] === '1' || data[name] === 1);
           } else {
@@ -1205,7 +1204,7 @@ window.ppsgenEcaController = 'eca';
           }
         } else {
           if (typeof tinymce !== 'undefined' && tinymce.get(name)) {
-            tinymce.get(name).setContent('');
+            window.ppsgenEditorText.set(name, '');
           } else if ($el.is(':checkbox')) {
             $el.prop('checked', false);
           } else {

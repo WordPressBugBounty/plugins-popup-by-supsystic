@@ -4,7 +4,7 @@
 Plugin Name: Customer Engagement System – Popups, Forms, CRM & Automation
 Plugin URI: https://supsystic.com/plugins/popup-plugin/
 Description: Popups, forms, a WordPress CRM and email marketing automation in one plugin. Capture leads, tag every contact and follow up automatically.
-Version: 2.3.1
+Version: 2.3.2
 Requires at least: 5.9
 Requires PHP: 7.3
 Author: supsystic.com
@@ -114,6 +114,21 @@ add_action('init', ['ClassicLayoutMigratePpsgen', 'boot'], 7);
 // Statistics of the moved popups: Classic's day-by-day history copied after the move, daily counts since, CSV export
 require_once __DIR__ . '/modules/popup/submodules/classic_layout/stats.php';
 ClassicLayoutStatsPpsgen::register();
+// CES 2.3.2: popup and form statistics by day, with pages, devices, sources, countries and people of a period
+require_once __DIR__ . '/modules/popup/stats_daily.php';
+CesStatsPpsgen::register();
+require_once __DIR__ . '/modules/popup/stats_tab.php';
+// "Count sales": orders after a click in a popup, orders with its promo codes
+require_once __DIR__ . '/modules/eca/sales.php';
+CesSalesPpsgen::register();
+// What a popup is for: the main number of its Stats and the winner of its A/B test
+require_once __DIR__ . '/modules/popup/goal.php';
+CesGoalPpsgen::register();
+// Opens and clicks of emails: a person, a mail app or a scanner; what they start waits for the answer
+require_once __DIR__ . '/modules/eca/opens.php';
+CesEmailEventsPpsgen::register();
+require_once __DIR__ . '/modules/eca/emailstats.php';
+require_once __DIR__ . '/modules/eca/stats_tab.php';
 // "Migrate to CES Design" of a moved popup: its Classic links / shortcodes, its form's newsletter service, undo
 require_once __DIR__ . '/modules/popup/submodules/classic_layout/native.php';
 add_action('init', ['ClassicLayoutNativePpsgen', 'register'], 6);

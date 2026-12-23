@@ -477,6 +477,12 @@ jQuery(function ($) {
       }
     };
     $float.on('click', '.cesAiFab', () => toggle($panel.prop('hidden')));
+    // "Ask AI what to improve" on a Stats tab: a new chat with the question written, the person sends it
+    window.cesAiAsk = (text) => {
+      toggle(true);
+      $panel.find('.cesAiNew').first().trigger('click');
+      $panel.find('textarea').val(text).trigger('input').trigger('focus');
+    };
     $float.on('click', '.cesAiClose', () => toggle(false));
     $(document).on('keydown', (e) => {
       if (e.key === 'Escape' && !$panel.prop('hidden') && !$('.media-modal:visible').length && $('.cesAiConfirm:not([hidden])').length === 0) toggle(false);

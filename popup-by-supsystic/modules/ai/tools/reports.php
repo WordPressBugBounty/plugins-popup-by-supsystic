@@ -24,6 +24,12 @@ final class CesAiReportsPpsgen
     return [gmdate('Y-m-d H:i:s', (int) $from), gmdate('Y-m-d H:i:s', (int) $to)];
   }
 
+  // Phones, tablets and computers of one popup or form in the last 30 days
+  public static function devices(string $kind, int $id): array
+  {
+    return CesStatsPpsgen::report($kind, $id, 'device', current_datetime()->modify('-29 day')->format('Y-m-d'), current_time('Y-m-d'), 3);
+  }
+
   // The numbers of one period
   public static function period(string $from, string $to): array
   {
@@ -37,22 +43,31 @@ final class CesAiReportsPpsgen
     if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $p . 'ppsgen_popup_daily')) === $p . 'ppsgen_popup_daily') {
       $views = (int) $wpdb->get_var($wpdb->prepare("SELECT COALESCE(SUM(total), 0) FROM {$p}ppsgen_popup_daily WHERE event_code = 'ces_show' AND stat_date >= DATE(%s) AND stat_date <= DATE(%s)", $from, $to));
     }
+    // everything since CES 2.3.2 is in the day counters, the log keeps what came before
+    $now = (array) $wpdb->get_row($wpdb->prepare('SELECT SUM(views) AS views, SUM(acts) + SUM(sends) AS acts, SUM(conv) AS conv FROM ' . CesStatsPpsgen::table() . " WHERE kind = 'p' AND dim = 'all' AND stat_date >= DATE(%s) AND stat_date <= DATE(%s)", $from, $to), ARRAY_A);
+    $views += (int) ($now['views'] ?? 0);
+    $before = $q("SELECT COUNT(*) FROM {$p}ppsgen_popup_submits WHERE created_at >= %s AND created_at <= %s" . str_replace('%', '%%', CesStatsPpsgen::oldLogSql()));
+    $mail = CesEmailStatsPpsgen::total($from, $to);
     $out = [
       'contacts_new' => $q("SELECT COUNT(*) FROM {$p}ppsgen_contacts WHERE created_at >= %s AND created_at <= %s"),
       'form_entries' => $q("SELECT COUNT(*) FROM {$p}ppsgen_form_submits WHERE created_date >= %s AND created_date <= %s AND fields_values NOT LIKE '%%\"partial_submit\":\"1\"%%'"),
-      'popup_actions' => $q("SELECT COUNT(*) FROM {$p}ppsgen_popup_submits WHERE created_at >= %s AND created_at <= %s"),
+      'popup_actions' => $before + (int) ($now['acts'] ?? 0),
       'popup_views' => $views,
-      'emails_sent' => $q("SELECT COUNT(*) FROM {$p}ppsgen_eca_flow_logs WHERE status IN ('success', 'success_finished') AND run_at >= %s AND run_at <= %s"),
-      'email_opens' => $q("SELECT COUNT(DISTINCT contact_id, step_id) FROM {$p}ppsgen_eca_step_events WHERE event_type = 'open' AND is_suspicious = 0 AND created_at >= %s AND created_at <= %s"),
-      'email_clicks' => $q("SELECT COUNT(DISTINCT contact_id, step_id) FROM {$p}ppsgen_eca_step_events WHERE event_type = 'click' AND is_suspicious = 0 AND created_at >= %s AND created_at <= %s"),
+      // emails sent in this period, and of them opened and clicked by people
+      'emails_sent' => $mail['sent'],
+      'emails_bounced' => $mail['bounced'],
+      'email_opens' => $mail['opened'],
+      'email_opens_by_mail_apps_only' => $mail['app'],
+      'email_clicks' => $mail['clicked'],
       'unsubscribes' => $q("SELECT COUNT(*) FROM {$p}ppsgen_eca_flow_logs WHERE status = 'unsubscribed' AND run_at >= %s AND run_at <= %s"),
     ];
     $conv = $wpdb->get_row($wpdb->prepare("SELECT COUNT(*) AS n, COALESCE(SUM(value), 0) AS v FROM {$p}ppsgen_eca_conversions WHERE converted_at >= %s AND converted_at <= %s", $from, $to), ARRAY_A);
     $out['sales'] = (int) ($conv['n'] ?? 0);
     $out['revenue'] = round((float) ($conv['v'] ?? 0), 2);
-    $out['open_rate'] = $out['emails_sent'] ? round($out['email_opens'] / $out['emails_sent'] * 100, 1) : null;
-    $out['click_rate'] = $out['emails_sent'] ? round($out['email_clicks'] / $out['emails_sent'] * 100, 1) : null;
-    $out['popup_conversion'] = $views ? round($out['popup_actions'] / $views * 100, 2) : null;
+    $out['open_rate'] = $mail['delivered'] ? round($mail['opened'] / $mail['delivered'] * 100, 1) : null;
+    $out['click_rate'] = $mail['delivered'] ? round($mail['clicked'] / $mail['delivered'] * 100, 1) : null;
+    // showings with an action (a click and a send in one showing are one)
+    $out['popup_conversion'] = $views ? min(100, round(($before + (int) ($now['conv'] ?? 0)) / $views * 100, 2)) : null;
     return $out;
   }
 
@@ -114,13 +129,14 @@ CesAiPpsgen::add('reports-overview', [
 CesAiPpsgen::add('reports-popups', [
   'module' => 'reports',
   'label' => 'Popups report',
-  'description' => 'Every popup with views, actions and conversion for the last 7, 30 and 90 days (as Reports › Popups), so the best and the weakest stand out.',
-  'run' => function () use ($C) {
+  'description' => 'Every popup with views, actions and conversion for the last 7, 30 and 90 days (as Reports › Popups) and, for the live ones, views and rate on phones, tablets and computers in the last 30 days, so the best and the weakest stand out.',
+  'run' => function () use ($C, $R) {
     $d = $C::dashboard();
     $rows = (array) $d->getReportRows('popup');
     $periods = $rows ? (array) $d->getReportPeriods('popup', array_column($rows, 'id')) : [];
     foreach ($rows as &$r) {
       $r['periods'] = $periods[(int) $r['id']] ?? null;
+      $r['devices_30_days'] = !empty($r['active']) ? $R::devices('p', (int) $r['id']) : null;
     }
     return ['popups' => $rows];
   },
@@ -129,13 +145,14 @@ CesAiPpsgen::add('reports-popups', [
 CesAiPpsgen::add('reports-forms', [
   'module' => 'reports',
   'label' => 'Forms report',
-  'description' => 'Every form with views, entries and conversion for the last 7, 30 and 90 days (as Reports › Forms).',
-  'run' => function () use ($C) {
+  'description' => 'Every form with views, entries and conversion for the last 7, 30 and 90 days (as Reports › Forms) and, for the live ones, views and rate on phones, tablets and computers in the last 30 days.',
+  'run' => function () use ($C, $R) {
     $d = $C::dashboard();
     $rows = (array) $d->getReportRows('form');
     $periods = $rows ? (array) $d->getReportPeriods('form', array_column($rows, 'id')) : [];
     foreach ($rows as &$r) {
       $r['periods'] = $periods[(int) $r['id']] ?? null;
+      $r['devices_30_days'] = !empty($r['active']) ? $R::devices('f', (int) $r['id']) : null;
     }
     return ['forms' => $rows];
   },
@@ -150,8 +167,9 @@ CesAiPpsgen::add('reports-emails', [
     $out = [];
     foreach (['newsletter', 'automation'] as $type) {
       $res = $m->getChains(['type' => $type, 'per_page' => 200, 'order_by' => 'id', 'order_dir' => 'DESC']);
+      $stats = $m->getChainsStats(array_column((array) $res['rows'], 'id'));
       foreach ((array) $res['rows'] as $r) {
-        $s = (array) $m->getChainStats((int) $r['id']);
+        $s = $stats[(int) $r['id']];
         $reached = (int) ($s['reached'] ?? 0);
         $out[] = ['id' => (int) $r['id'], 'type' => $type, 'name' => (string) $r['name'], 'running' => !empty($r['active']), 'reached' => $reached, 'opened' => (int) ($s['opened_live'] ?? 0), 'clicked' => (int) ($s['clicked_live'] ?? 0), 'open_rate' => $reached ? round(($s['opened_live'] ?? 0) / $reached * 100, 1) : null, 'click_rate' => $reached ? round(($s['clicked_live'] ?? 0) / $reached * 100, 1) : null, 'unsubscribed' => (int) ($s['unsubscribed'] ?? 0), 'revenue' => (string) ($s['conversion_paid_value_label'] ?? '0')];
       }

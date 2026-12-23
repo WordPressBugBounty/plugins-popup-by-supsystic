@@ -75,6 +75,12 @@ class PopupControllerPpsgen extends BaseControllerPpsgen
       // the analytics switch (a hidden 0 + the checkbox 1)
       // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- 0 / 1
       $popup['analytics_events'] = !empty($_POST['data']['popup']['analytics_events']) ? 1 : 0;
+      // "Count sales" (CES 2.3.2)
+      // phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked above
+      if (isset($_POST['data']['popup']['count_sales'])) {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked above
+        CesSalesPpsgen::set(!empty($_POST['data']['popup']['count_sales']));
+      }
       // the come-back tab title (CES 2.3.0)
       // phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked above
       $popup['tab_title_on'] = !empty($_POST['data']['popup']['tab_title_on']) ? 1 : 0;
@@ -165,6 +171,57 @@ class PopupControllerPpsgen extends BaseControllerPpsgen
     wp_die();
   }
 
+  /** CES 2.3.2: the Stats of a popup or form for another period (stats_tab.php) */
+  public function statsTab()
+  {
+    [$kind, $id, $period] = $this->statsRequest();
+    wp_send_json_success(CesStatsTabPpsgen::data($kind, $id, $period));
+  }
+
+  /** A page of a popup's actions */
+  public function statsLog()
+  {
+    [, $id] = $this->statsRequest();
+    wp_send_json_success(CesStatsTabPpsgen::log($id, max(1, absint($this->getFrame()->core('request')->getVar('page_no', 'post')))));
+  }
+
+  /** "Count sales" on or off (the Sales card) */
+  public function statsSales()
+  {
+    [$kind, $id, $period] = $this->statsRequest();
+    CesSalesPpsgen::set((string) $this->getFrame()->core('request')->getVar('on', 'post') === '1');
+    wp_send_json_success(CesStatsTabPpsgen::data($kind, $id, $period));
+  }
+
+  /** The goal of the popup, picked in the "Acted" card */
+  public function statsGoal()
+  {
+    [$kind, $id, $period] = $this->statsRequest();
+    if ($kind !== 'p') {
+      wp_send_json_error();
+    }
+    CesGoalPpsgen::set($id, sanitize_key((string) $this->getFrame()->core('request')->getVar('goal', 'post')));
+    wp_send_json_success(CesStatsTabPpsgen::data($kind, $id, $period));
+  }
+
+  public function statsCsv()
+  {
+    [$kind, $id, $period] = $this->statsRequest();
+    wp_send_json_success(['name' => 'ces-' . ($kind === 'f' ? 'form' : 'popup') . "-{$id}-" . ($period ? $period . 'd-' : 'all-') . current_time('Y-m-d') . '.csv', 'csv' => CesStatsTabPpsgen::csv($kind, $id, $period)]);
+  }
+
+  /** [kind, id, period] of a request of the Stats tab: administrators only */
+  protected function statsRequest(): array
+  {
+    check_ajax_referer('ppsgenAjaxNonce', 'nonce_code');
+    $request = $this->getFrame()->core('request');
+    $id = absint($request->getVar('obj', 'post'));
+    if (!current_user_can('manage_options') || !$id) {
+      wp_send_json_error();
+    }
+    return [$request->getVar('kind', 'post') === 'f' ? 'f' : 'p', $id, absint($request->getVar('period', 'post'))];
+  }
+
   public function deletePopupList()
   {
     check_ajax_referer('ppsgenAjaxNonce', 'nonce_code');
@@ -192,12 +249,14 @@ class PopupControllerPpsgen extends BaseControllerPpsgen
     if (!$popup_id || !wp_verify_nonce($nonce, 'ppsgenPopupSubmit' . $popup_id)) {
       wp_send_json_error(['message' => esc_html__('Access restricted', 'popup-by-supsystic')]);
     }
-    if (!$this->getModel()->popupIsEnabled((int) $popup_id)) {
+    // An A/B variant stays Off while its test runs: its views and actions were refused (CES 2.3.2, as a form's variant)
+    require_once __DIR__ . '/ab.php';
+    if (!$this->getModel()->popupIsEnabled((int) $popup_id) && !CesAbPpsgen::liveVariant((int) $popup_id, 'popup')) {
       wp_send_json_error(['message' => esc_html__('Access for Popup is restricted', 'popup-by-supsystic')]);
     }
     $action_type_raw = $request->getVar('action_type', 'post');
     $action_meta_raw = $request->getVar('action_meta', 'post');
-    $action_type = is_string($action_type_raw) ? substr(sanitize_text_field($action_type_raw), 0, 255) : '';
+    $action_type = is_string($action_type_raw) ? substr(sanitize_key($action_type_raw), 0, 30) : '';
     $action_meta = is_string($action_meta_raw) ? substr(sanitize_text_field($action_meta_raw), 0, 255) : '';
     if (empty($action_type)) {
       wp_send_json_error(['message' => esc_html__('Missing action type', 'popup-by-supsystic')]);
@@ -233,6 +292,16 @@ class PopupControllerPpsgen extends BaseControllerPpsgen
       'time_on_screen' => $time_on_screen,
       'user_agent' => $user_agent,
       'extra' => $extra,
+      // CES 2.3.2: not the first action of this showing; seconds since this browser's previous view / action (none =
+      // never), the forms in the popup with the same
+      'again' => absint($request->getVar('again', 'post')),
+      'ago' => CesStatsPpsgen::ago($request->getVar('ppsgen_ago', 'post')),
+      'forms' => (array) $request->getVar('ppsgen_forms', 'post'),
+      'kind' => sanitize_key((string) $request->getVar('ppsgen_kind', 'post')),
+      'kind_first' => absint($request->getVar('ppsgen_kind_first', 'post')),
+      // the first of this goal in this showing, and the seconds since the last one
+      'goal' => absint($request->getVar('ppsgen_goal', 'post')),
+      'goal_ago' => CesStatsPpsgen::ago($request->getVar('ppsgen_goal_ago', 'post')),
     ]);
     if ($result) {
       wp_send_json_success(['message' => esc_html__('Saved', 'popup-by-supsystic')]);

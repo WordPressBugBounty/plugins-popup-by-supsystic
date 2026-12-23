@@ -782,7 +782,7 @@ CesAiPpsgen::add('popups-restore', [
 CesAiPpsgen::add('popups-stats', [
   'module' => 'popups',
   'label' => 'Popup results',
-  'description' => 'Views, unique views, conversions, conversion rate, time on screen and the trend by day for one popup; with an A/B test, each variant and the winner.',
+  'description' => 'Views, unique views, conversions, conversion rate, time on screen and the trend by day for one popup; its goal (any action, form sent, click, code copied, sale) with the people who reached it and their share; with an A/B test, each variant and the winner.',
   'input' => ['id' => $S::int('Popup id.'), 'days' => $S::int('Trend period in days (default 30).', ['minimum' => 1, 'maximum' => 365])],
   'required' => ['id'],
   'run' => function ($a) use ($P) {
@@ -791,7 +791,12 @@ CesAiPpsgen::add('popups-stats', [
       return new WP_Error('not_found', __('No such popup.', 'popup-by-supsystic'));
     }
     $stats = (array) $P::m()->getPopupStatsSummaryByIds([$id]);
-    $ab = CesAiCesPpsgen::need('CesAbPpsgen', 'modules/popup/ab.php') ? CesAbPpsgen::stats($id, 'popup') : null;
-    return ['id' => $id, 'summary_stats' => (array) ($stats[$id] ?? []), 'trend' => $P::m()->getPopupTrend($id, 'day', (int) ($a['days'] ?? 30)), 'ab' => $ab, 'revenue' => CesAiCesPpsgen::need('CesRevenuePpsgen', 'modules/eca/revenue.php') ? CesRevenuePpsgen::forPopup($id) : null];
+    $ab = CesAiCesPpsgen::need('CesAbPpsgen', 'modules/popup/ab.php') ? CesAbPpsgen::stats($id, 'popup', CesAbPpsgen::goal($id)) : null;
+    $goal = CesGoalPpsgen::of($id);
+    $reached = CesGoalPpsgen::counts($id, $goal);
+    if ($goal === CesGoalPpsgen::ANY) {
+      $reached['done'] = CesStatsPpsgen::totals('p', [$id])[$id]['actors'];
+    }
+    return ['id' => $id, 'goal' => ['goal' => $goal, 'name' => CesGoalPpsgen::label($goal), 'people' => $reached['done'], 'of_people_who_saw_it' => $reached['seen'], 'rate' => $reached['seen'] > 0 ? round(min(1, $reached['done'] / $reached['seen']) * 100, 2) : null, 'since' => CesStatsPpsgen::since()], 'summary_stats' => (array) ($stats[$id] ?? []), 'trend' => $P::m()->getPopupTrend($id, 'day', (int) ($a['days'] ?? 30)), 'ab' => $ab, 'revenue' => CesAiCesPpsgen::need('CesRevenuePpsgen', 'modules/eca/revenue.php') ? CesRevenuePpsgen::forPopup($id) : null];
   },
 ]);

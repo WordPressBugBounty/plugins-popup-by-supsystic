@@ -188,7 +188,7 @@ window.ppsgenHandleFormSubmit = function (form) {
   const captcha = window.ppsgenCaptcha && window.ppsgenCaptcha.has(form) ? window.ppsgenCaptcha : null;
   const $capBox = $form.find('.ppsgen-cap').first();
 
-  const send = () => {
+  const send = (again) => {
     const formData = new FormData(form);
     formData.append('plugin', ppsgenFrontendAjax.prefix);
     formData.append('mod', window.ppsgenFormController);
@@ -207,6 +207,12 @@ window.ppsgenHandleFormSubmit = function (form) {
     if (window['ppsgenFormDataConditionaLogic' + formDataObj.form_id]) {
       formData.append('ppsgen_cl_url', window.location.href);
     }
+    // CES 2.3.2, the statistics by page and source, and whether this visitor sent the form before
+    if (window.ppsgenStats) {
+      formData.append('ppsgen_page', window.location.href);
+      formData.append('ppsgen_src', window.ppsgenStats.source());
+      formData.append('ppsgen_ago', window.ppsgenStats.ago(window.ppsgenStats.last('f' + formDataObj.form_id, 'a', 'ppsgen_form_' + formDataObj.form_id + '_sent')));
+    }
     const done = () => {
       delete form.dataset.ppsgenSending;
       submitBtn.prop('disabled', false);
@@ -222,12 +228,18 @@ window.ppsgenHandleFormSubmit = function (form) {
         contentType: false,
         processData: false,
         success: function (response) {
+          // B247: an old nonce (a page from a cache): a fresh one, and the same send once more
+          if (response && !response.success && response.data && response.data.stale_nonce && again !== true && window.ppsgenStats) {
+            (window.ppsgenStats.fresh(true) || Promise.resolve()).then(() => send(true));
+            return;
+          }
           done();
           if (response && response.success) {
             // remembered in this browser for the "sent form X" display condition (CES 2.3.0)
             try {
               localStorage.setItem('ppsgen_form_' + formDataObj.form_id + '_sent', String(Date.now()));
             } catch (e) {}
+            if (window.ppsgenStats) window.ppsgenStats.mark('f' + formDataObj.form_id, 'a');
             const popup = $form.closest('.ppsgenPopup');
             window.ppsgenTrack('ces_form_submit', { id: parseInt(formDataObj.form_id, 10) || formDataObj.form_id, name: String($form.attr('data-form-name') || ''), popup_id: popup.length ? popup.data('popup-id') || '' : '' });
             if (response.data && response.data.coupon) window.ppsgenCoupons.fill(popup.length ? popup : $form, response.data.coupon, response.data.coupon_until || '');
@@ -286,11 +298,16 @@ window.ppsgenHandleFormSubmit = function (form) {
 
   form.dataset.ppsgenSending = '1';
   submitBtn.prop('disabled', true);
+  const begin = () => {
+    const wait = window.ppsgenStats ? window.ppsgenStats.fresh() : null;
+    if (wait) wait.then(send);
+    else send();
+  };
   if (!captcha) {
-    send();
+    begin();
     return false;
   }
-  captcha.ensure(form).then(send, (e) => {
+  captcha.ensure(form).then(begin, (e) => {
     delete form.dataset.ppsgenSending;
     submitBtn.prop('disabled', false);
     captcha.reset(form);
@@ -390,4 +407,63 @@ window.ppsgenPartials = (function () {
     timers[id] = setTimeout(() => send(form), 1200);
   });
   return { token };
+})();
+
+// CES 2.3.2, the statistics of a form on a page: seen when the page opens, "started filling in" at the first touch of a
+// field (both once per page view). Only the form's number is sent, nothing typed. A form inside a CES popup is counted
+// with the popup (ppsgen.frontend.popups.js): seen when the popup is shown, started once per showing
+(function () {
+  const seen = {};
+  const started = new WeakSet();
+  const send = (form, action, extra) => {
+    const own = window[form.getAttribute('data-form-var')] || {};
+    if (!window.ppsgenStats || !own.form_id || !own.nonce_code) return;
+    window.ppsgenStats.send(Object.assign({ mod: 'form', action: action, form_id: own.form_id, nonce_code: own.nonce_code }, extra));
+  };
+  const onSeen = (form) => {
+    const id = (window[form.getAttribute('data-form-var')] || {}).form_id;
+    if (!id || seen[id] || !window.ppsgenStats) return;
+    seen[id] = true;
+    send(form, 'frontendFormView', { ppsgen_ago: window.ppsgenStats.ago(window.ppsgenStats.last('f' + id, 'v')) });
+    window.ppsgenStats.mark('f' + id, 'v');
+  };
+  jQuery(document).ready(() => {
+    document.querySelectorAll('form.ppsgenForm').forEach((form) => {
+      if (form.closest('.ppsgenPopup')) return;
+      // in the text of a popup that still runs its Classic layout: when that popup opens
+      if (form.closest('.ppsPopupShell') && 'IntersectionObserver' in window) {
+        new IntersectionObserver((entries, observer) => {
+          if (!entries.some((e) => e.isIntersecting)) return;
+          observer.disconnect();
+          onSeen(form);
+        }).observe(form);
+      } else {
+        onSeen(form);
+      }
+    });
+  });
+  // the last field touched in each form: its name goes with a form that is left without sending, nothing typed
+  const lastField = new Map();
+  const fieldName = (target) => {
+    const box = target.closest('.ppsgen-form-input-wrapper');
+    const el = target.closest('[name^="ppsgen_form["]') || (box && box.querySelector('[name^="ppsgen_form["]'));
+    return ((el && el.getAttribute('name').match(/^ppsgen_form\[([^\[\]]+)\]/)) || [])[1] || '';
+  };
+  window.addEventListener('pagehide', () => {
+    lastField.forEach((name, form) => {
+      const popup = form.closest('.ppsgenPopup[data-popup-id]');
+      if (!form.dataset.ppsgenSent && !form.dataset.ppsgenSending) send(form, 'frontendFormLeave', Object.assign({ ppsgen_field: name }, popup && { ppsgen_popup_id: popup.dataset.popupId }));
+    });
+    lastField.clear();
+  });
+  const onField = (e) => {
+    const form = window.ppsgenStats ? window.ppsgenStats.fieldOf(e) : null;
+    if (!form) return;
+    const name = e.type === 'submit' ? '' : fieldName(e.target);
+    if (name) lastField.set(form, name);
+    if (started.has(form) || form.closest('.ppsgenPopup')) return;
+    started.add(form);
+    send(form, 'frontendFormStart');
+  };
+  ['click', 'input', 'change', 'submit'].forEach((name) => document.addEventListener(name, onField, true));
 })();

@@ -537,7 +537,8 @@ CesAiPpsgen::add('newsletters-get', [
       'id' => $id,
       'name' => (string) $c['name'],
       'state' => $m->getNewsletterState($id),
-      'audience' => $K::audienceView($c['settings']),
+      // a newsletter keeps its list apart from the settings an automation has it in
+      'audience' => $K::audienceView(['entry_list_id' => $m->getNewsletterListId($id)] + (array) $c['settings']),
       'would_send_to' => (int) $m->countNewsletterAudience($id),
       'subject' => $step ? (string) ($step['settings']['email_subject'] ?? '') : '',
       'preview_text' => (string) $m->getOption('preview_text', 'newsletter', $id, 'eca'),
@@ -761,8 +762,9 @@ CesAiPpsgen::add('automations-list', [
     }
     $res = $K::m()->getChains(['type' => 'automation', 'filters' => $f, 'page' => (int) ($a['page'] ?? 1), 'per_page' => (int) ($a['per_page'] ?? 20), 'order_by' => 'id', 'order_dir' => 'DESC']);
     $out = [];
+    $all = $K::m()->getChainsStats(array_column((array) $res['rows'], 'id'));
     foreach ((array) $res['rows'] as $r) {
-      $stats = (array) $K::m()->getChainStats((int) $r['id']);
+      $stats = $all[(int) $r['id']];
       $out[] = ['id' => (int) $r['id'], 'name' => (string) $r['name'], 'running' => !empty($r['active']), 'steps' => count((array) $K::m()->getChainStep((int) $r['id'])), 'stats' => $stats, 'edit_url' => CesAiCesPpsgen::url('automation', (int) $r['id'])];
     }
     $limit = method_exists($K::m(), 'getAutomationLimitSummary') ? (array) $K::m()->getAutomationLimitSummary() : [];
@@ -1219,7 +1221,7 @@ foreach (['newsletters' => 'newsletter', 'automations' => 'automation'] as $plur
 CesAiPpsgen::add('campaigns-stats', [
   'module' => 'campaigns',
   'label' => 'Results of a newsletter or automation',
-  'description' => 'Reached, opens, clicks, unsubscribes, bounces and revenue of a newsletter or automation, per step, with the trend by day and the A/B subject test.',
+  'description' => 'Reached, opens, clicks, unsubscribes, bounces and revenue of a newsletter or automation, per step, with the trend by day of sending (emails sent that day, and how many of them were opened and clicked) and the A/B subject test.',
   'input' => ['id' => $S::int('Newsletter or automation id.'), 'days' => $S::int('Trend period in days (default 30).', ['minimum' => 1, 'maximum' => 365])],
   'required' => ['id'],
   'run' => function ($a) use ($K) {
@@ -1240,7 +1242,7 @@ CesAiPpsgen::add('campaigns-stats', [
       'engagement' => method_exists($m, 'getChainEngagement') ? (array) $m->getChainEngagement($id) : [],
       'state' => $K::isNewsletter($id) ? $m->getNewsletterState($id) : null,
       'steps' => $steps,
-      'trend' => method_exists($m, 'getChainTrend') ? $m->getChainTrend($id, 'day', $days) : [],
+      'trend' => CesEmailStatsPpsgen::days('chain_id', [$id], current_datetime()->modify('-' . ($days - 1) . ' day')->format('Y-m-d 00:00:00')),
       'subject_test' => method_exists($m, 'getSubjectTest') ? $m->getSubjectTest($id) : null,
     ];
   },

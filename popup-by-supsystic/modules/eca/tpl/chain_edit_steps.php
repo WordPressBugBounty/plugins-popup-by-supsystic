@@ -58,33 +58,7 @@ if ($cesEvent !== '' && class_exists('CesCommercePpsgen')) {
 }
 $cesEntryText = $cesEntry ? implode(' · ', $cesEntry) : __('Every contact', 'popup-by-supsystic');
 $cesChainStats = $cesChainId ? (array) $cesModel->getChainStats($cesChainId) : [];
-$cesUnits = ['minutes' => [__('%d min', 'popup-by-supsystic'), __('%d min', 'popup-by-supsystic')], 'hours' => [__('%d hour', 'popup-by-supsystic'), __('%d hours', 'popup-by-supsystic')], 'days' => [__('%d day', 'popup-by-supsystic'), __('%d days', 'popup-by-supsystic')]];
-$cesWhen = static function (array $st) use ($cesUnits) {
-  // same defaults as EcaModel::normalizeStepScheduleOptions (a step never saved waits 1 day)
-  $n = max(0, (int) ($st['delay_time'] ?? 1));
-  $u = (string) ($st['delay_unit'] ?? 'days');
-  if ($u === 'specific_day_of_month') {
-    return sprintf(__('on day %d of the month', 'popup-by-supsystic'), min(31, max(1, (int) ($st['delay_day_of_month'] ?? 1))));
-  }
-  if ($u === 'specific_date') {
-    $d = strtotime((string) ($st['delay_specific_date'] ?? ''));
-    return $d ? sprintf(__('on %s', 'popup-by-supsystic'), date_i18n(get_option('date_format'), $d)) : __('on a set date', 'popup-by-supsystic');
-  }
-  if ($u === 'date_field') {
-    // CES 2.3.0: "1 day before Preferred date", "on Birthday, every year"
-    $fu = isset($cesUnits[$st['delay_field_unit'] ?? '']) ? $st['delay_field_unit'] : 'days';
-    $amt = max(0, (int) ($st['delay_field_amount'] ?? 1));
-    $field = ucfirst(str_replace(['form_', '_'], ['', ' '], (string) ($st['delay_field'] ?? '')));
-    $text = $amt <= 0
-      ? sprintf(__('on %s', 'popup-by-supsystic'), $field)
-      : sprintf(($st['delay_field_dir'] ?? 'before') === 'after' ? __('%1$s after %2$s', 'popup-by-supsystic') : __('%1$s before %2$s', 'popup-by-supsystic'), sprintf($amt === 1 ? $cesUnits[$fu][0] : $cesUnits[$fu][1], $amt), $field);
-    return !empty($st['delay_field_yearly']) && (string) $st['delay_field_yearly'] === '1' ? sprintf(__('%s, every year', 'popup-by-supsystic'), $text) : $text;
-  }
-  if (!isset($cesUnits[$u])) {
-    $u = 'days';
-  }
-  return $n <= 0 ? __('right away', 'popup-by-supsystic') : sprintf(__('after %s', 'popup-by-supsystic'), sprintf($n === 1 ? $cesUnits[$u][0] : $cesUnits[$u][1], $n));
-};
+$cesUnits = CesEmailStatsTabPpsgen::units();
 ?>
 <div class="ppsgenChainStepsWrapper cesFlow">
   <div class="cesFlowEntry" role="button" tabindex="0" data-go-tab="options" title="<?php esc_attr_e('Change who enters in Options', 'popup-by-supsystic'); ?>">
@@ -111,17 +85,15 @@ $cesWhen = static function (array $st) use ($cesUnits) {
       $cesSubject = $cesSubjects ? $cesSubjects[0] . (count($cesSubjects) > 1 ? ' · +' . (count($cesSubjects) - 1) : '') : __('No subject yet', 'popup-by-supsystic');
       ?>
     <div class="ppsgenChainStep" data-step-active="<?php echo esc_attr($step['active']); ?>" data-step-order="<?php echo esc_attr($step['step_order']); ?>" data-step-id="<?php echo esc_attr($step['id']); ?>">
-      <span class="cesFlowLink" aria-hidden="true"><em><span class="dashicons dashicons-clock"></span><span class="cesFlowWhen"><?php echo esc_html($cesWhen($cesSt)); ?></span></em></span>
+      <span class="cesFlowLink" aria-hidden="true"><em><span class="dashicons dashicons-clock"></span><span class="cesFlowWhen"><?php echo esc_html(CesEmailStatsTabPpsgen::when($cesSt)); ?></span></em></span>
       <?php $cesIsHook = ($cesSt['step_action'] ?? 'email') === 'webhook'; ?>
       <i class="cesFlowIco dashicons <?php echo $cesIsHook ? 'dashicons-rest-api' : 'dashicons-email-alt'; ?>" aria-hidden="true"></i>
       <span class="cesFlowWhat"><span class="cesFlowName"><?php echo esc_html($step['name']); ?></span><small class="cesFlowSubject"><?php echo esc_html($cesIsHook ? sprintf(__('Webhook → %s', 'popup-by-supsystic'), (string) (wp_parse_url((string) ($cesSt['webhook_url'] ?? ''), PHP_URL_HOST) ?: __('no URL yet', 'popup-by-supsystic'))) : $cesSubject); ?></small></span>
       <span class="cesFlowNum"></span>
       <?php
-      // B220: waiting, sent, opened, clicked, unsubscribed of this email in one compact row
-      if (!$cesIsHook) {
-        require_once PPSGEN_PLUGIN_DIR . 'modules/eca/ministats.php';
-        echo CesMiniStatsPpsgen::forStep($cesStats); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside
-      }
+      // B220: waiting, sent, opened, clicked, unsubscribed of this email in one compact row; a webhook: done, errors
+      require_once PPSGEN_PLUGIN_DIR . 'modules/eca/ministats.php';
+      echo CesMiniStatsPpsgen::forStep($cesStats); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside
       ?>
     </div>
     <?php } ?>

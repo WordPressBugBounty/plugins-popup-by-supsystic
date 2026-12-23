@@ -152,6 +152,8 @@ class CesCommercePpsgen
       'currency' => (string) $order->get_currency(),
       'source' => 'woocommerce',
       'product_name' => mb_substr(implode(', ', $names), 0, 180),
+      // CES 2.3.2 "Count sales": the popup clicked in the 7 days before the order
+      'popup_id' => CesSalesPpsgen::popupOfOrder($order),
     ]);
   }
 

@@ -20,19 +20,19 @@ foreach ($rows as $row) {
   if ($isPopup) {
     $totals['views'] += (int) ($stats['total_views'] ?? 0);
     $totals['unique'] += (int) ($stats['unique_views'] ?? 0);
-    $totals['results'] += (int) ($stats['actions'] ?? 0) + (int) ($stats['form_submits'] ?? 0);
+    $totals['results'] += (int) ($stats['conversions'] ?? 0);
   } else {
     $totals['views'] += (int) ($stats['form_view'] ?? 0);
     $totals['results'] += (int) ($stats['submit_success'] ?? 0);
   }
 }
 $base = $isPopup ? $totals['unique'] : $totals['views'];
-$totalRate = $base > 0 ? number_format_i18n($totals['results'] / $base * 100, 1) . '%' : '—';
+$totalRate = $base > 0 ? number_format_i18n(min(100, $totals['results'] / $base * 100), 1) . '%' : '—';
 // the numbers of one row: all time and per period (null = not kept by date)
 $rowData = function (array $row) use ($isPopup, $periods) {
   $s = $row['stats'];
   $all = $isPopup
-    ? ['seen' => (int) ($s['total_views'] ?? 0), 'uniq' => (int) ($s['unique_views'] ?? 0), 'clicks' => (int) ($s['actions'] ?? 0), 'subs' => (int) ($s['form_submits'] ?? 0), 'bounce' => (float) ($s['bounce_rate'] ?? 0)]
+    ? ['seen' => (int) ($s['total_views'] ?? 0), 'uniq' => (int) ($s['unique_views'] ?? 0), 'clicks' => (int) ($s['actions'] ?? 0), 'subs' => (int) ($s['form_submits'] ?? 0), 'done' => (int) ($s['conversions'] ?? 0), 'bounce' => (float) ($s['bounce_rate'] ?? 0)]
     : ['views' => (int) ($s['form_view'] ?? 0), 'sent' => (int) ($s['submit_total'] ?? 0), 'success' => (int) ($s['submit_success'] ?? 0), 'errors' => (int) ($s['submit_error'] ?? 0)];
   $out = ['all' => $all];
   foreach ([7, 30, 90] as $d) {
@@ -131,7 +131,7 @@ $cols = $isPopup
       </table>
       <p class="cesRepNone" hidden><?php esc_html_e('Nothing matches.', 'popup-by-supsystic'); ?></p>
       <button type="button" class="cesRepMore" hidden data-tpl="<?php echo esc_attr($isPopup ? __('Show %d with no views', 'popup-by-supsystic') : __('Show %d with no activity', 'popup-by-supsystic')); ?>" data-less="<?php esc_attr_e('Hide the ones with no views', 'popup-by-supsystic'); ?>"></button>
-      <p class="cesRepNote" hidden><?php echo esc_html($isPopup ? __('Views by day are kept since CES 2.3.0; “Closed straight away” is counted for all time only.', 'popup-by-supsystic') : __('Form views and errors are counted for all time only: a period shows successful submissions.', 'popup-by-supsystic')); ?></p>
+      <p class="cesRepNote" hidden><?php echo esc_html($isPopup ? __('Views by day are kept since CES 2.3.0; “Closed straight away” is counted for all time only.', 'popup-by-supsystic') : __('Form views and errors by day are kept since CES 2.3.2.', 'popup-by-supsystic')); ?></p>
     <?php } ?>
   </section>
 </div>

@@ -138,6 +138,34 @@ class FormControllerPpsgen extends BaseControllerPpsgen
     wp_die();
   }
 
+  /** CES 2.3.2: another page of a form's entries, or the entries that match the filters and the search */
+  public function formSubmitsPage()
+  {
+    [$id, $filter] = $this->submitsRequest();
+    $found = $this->getModel()->findFormSubmits($id, $filter, max(1, absint($this->getFrame()->core('request')->getVar('page_no', 'post'))));
+    $html = $found['rows'] ? $this->getModule()->getView()->submitsHtml(['id' => $id], $found['rows']) : '';
+    wp_send_json_success(['html' => $this->getFrame()->core('helper')->wpKses($html), 'total' => $found['total'], 'page' => $found['page'], 'pages' => $found['pages']]);
+  }
+
+  /** All entries that match, as a CSV file */
+  public function formSubmitsCsv()
+  {
+    [$id, $filter] = $this->submitsRequest();
+    wp_send_json_success(['csv' => $this->getModel()->formSubmitsCsv($id, $filter), 'name' => 'form-' . $id . '-submissions-' . current_time('Y-m-d') . '.csv']);
+  }
+
+  /** [form id, filters] of a request of the Submissions: administrators only */
+  protected function submitsRequest(): array
+  {
+    check_ajax_referer('ppsgenAjaxNonce', 'nonce_code');
+    $request = $this->getFrame()->core('request');
+    $id = absint($request->getVar('obj', 'post'));
+    if (!current_user_can('manage_options') || !$id) {
+      wp_send_json_error();
+    }
+    return [$id, ['s' => sanitize_key((string) $request->getVar('s', 'post')), 'd' => sanitize_key((string) $request->getVar('d', 'post')), 'q' => mb_substr(wp_unslash((string) $request->getVar('q', 'post')), 0, 100)]];
+  }
+
   public function resetFormStats()
   {
     check_ajax_referer('ppsgenAjaxNonce', 'nonce_code');
@@ -197,6 +225,83 @@ class FormControllerPpsgen extends BaseControllerPpsgen
     $data = $this->getFrame()->core('request')->getVar('ppsgen_form', 'post');
     $model->savePartialSubmit($formId, is_array($data) ? (array) wp_unslash($data) : [], $token);
     wp_send_json_success();
+  }
+
+  /**
+   * B247: fresh nonces for the forms and popups of a page that a page cache, or a tab left open, kept longer than a nonce
+   * lives (12 to 24 hours). Only for the ones that are switched on, never cached; another site can not read the answer.
+   */
+  public function frontendNonces()
+  {
+    $request = $this->getFrame()->core('request');
+    require_once PPSGEN_PLUGIN_DIR . 'modules/popup/ab.php';
+    $popups = $this->getFrame()->getModule('popup');
+    $out = ['forms' => [], 'popups' => []];
+    foreach (['forms', 'popups'] as $kind) {
+      foreach (array_slice(array_unique(array_filter(array_map('absint', (array) $request->getVar($kind, 'post')))), 0, 30) as $id) {
+        $on = $kind === 'forms' ? $this->getModel()->formIsEnabled($id) : ($popups && $popups->getModel()->popupIsEnabled($id));
+        if ($on || CesAbPpsgen::liveVariant($id, $kind === 'forms' ? 'form' : 'popup')) {
+          $out[$kind][$id] = wp_create_nonce(($kind === 'forms' ? 'ppsgenFormSubmit' : 'ppsgenPopupSubmit') . $id);
+        }
+      }
+    }
+    nocache_headers();
+    wp_send_json_success($out);
+  }
+
+  /** B247: a send with an old nonce is told apart from any other refusal; the page takes a fresh one and sends again */
+  public function answerStaleNonce()
+  {
+    // phpcs:disable WordPress.Security.NonceVerification.Missing -- this is the check
+    $mine = isset($_POST['plugin'], $_POST['mod']) && $_POST['plugin'] === 'ppsgen' && in_array($_POST['mod'], ['form', 'formExt'], true);
+    $nonce = isset($_POST['nonce_code']) && is_string($_POST['nonce_code']) ? sanitize_text_field(wp_unslash($_POST['nonce_code'])) : '';
+    if ($mine && !wp_verify_nonce($nonce, 'ppsgenFormSubmit' . absint($_POST['form_id'] ?? 0))) {
+      wp_send_json_error(['message' => esc_html__('This page was open for too long. Reload it and send the form again.', 'popup-by-supsystic'), 'stale_nonce' => 1]);
+    }
+    // phpcs:enable WordPress.Security.NonceVerification.Missing
+  }
+
+  /** CES 2.3.2: a form on a page is seen (the form's own nonce) */
+  public function frontendFormView()
+  {
+    $formId = $this->statsFormId();
+    if ($formId) {
+      $this->getModel()->statsAddView($formId, CesStatsPpsgen::ago($this->getFrame()->core('request')->getVar('ppsgen_ago', 'post')));
+    }
+    wp_send_json_success();
+  }
+
+  /** CES 2.3.2 "Started filling in": the first touch of a field of a form on a page (no answers are sent) */
+  public function frontendFormStart()
+  {
+    $formId = $this->statsFormId();
+    if ($formId) {
+      $this->getModel()->statsAddStart($formId);
+    }
+    wp_send_json_success();
+  }
+
+  /** CES 2.3.2: a form was started and left without sending: the last field touched (its name only) */
+  public function frontendFormLeave()
+  {
+    $formId = $this->statsFormId();
+    $field = (string) $this->getFrame()->core('request')->getVar('ppsgen_field', 'post');
+    if ($formId && $field !== '') {
+      $this->getModel()->statsAddLeave($formId, $field, absint($this->getFrame()->core('request')->getVar('ppsgen_popup_id', 'post')));
+    }
+    wp_send_json_success();
+  }
+
+  /** The form of a statistics request: its own nonce, and the form takes sends now */
+  protected function statsFormId(): int
+  {
+    $formId = absint($this->getFrame()->core('request')->getVar('form_id', 'post'));
+    $nonce = (string) $this->getFrame()->core('request')->getVar('nonce_code', 'post');
+    if (!$formId || !wp_verify_nonce($nonce, 'ppsgenFormSubmit' . $formId)) {
+      wp_send_json_error();
+    }
+    require_once PPSGEN_PLUGIN_DIR . 'modules/popup/ab.php';
+    return $this->getModel()->formIsEnabled($formId) || CesAbPpsgen::liveVariant($formId, 'form') ? $formId : 0;
   }
 
   public function frontendFormSubmit()

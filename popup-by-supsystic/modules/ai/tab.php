@@ -535,7 +535,7 @@ final class CesAiTabPpsgen
 
   public static function renderInstructions(): string
   {
-    $mcp = rest_url('ces/v1/mcp');
+    $mcp = CesAiOauthPpsgen::mcpUrl();
     $on = CesAiSettingsPpsgen::on('mcp_enabled');
     $prompts = [
       __('Popups', 'popup-by-supsystic') => [

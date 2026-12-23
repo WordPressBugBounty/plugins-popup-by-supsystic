@@ -56,6 +56,15 @@ class CesAbPpsgen
     }
   }
 
+  /** Cards already on the page over the Stats: ["form12" => true]; the templates (CES PRO's too) do not print them again */
+  public static $shown = [];
+
+  /** Is there a test to look at: variants of this one, or it is a variant itself */
+  public static function active(int $id, string $kind = 'popup'): bool
+  {
+    return self::baseOf($id, $kind) > 0 || (bool) self::config($id, $kind)['variants'];
+  }
+
   public static function config(int $baseId, string $kind = 'popup'): array
   {
     $c = self::opt($baseId, 'config', $kind);
@@ -150,10 +159,24 @@ class CesAbPpsgen
     return $chosen;
   }
 
-  // views, actions, form sends and conversion of one popup or form (the same counts as its Stats / Submissions tab)
-  public static function stats(int $id, string $kind = 'popup'): array
+  /** What the winner is chosen by: the goal of the main popup ("any" = any action, as before CES 2.3.2); a form: its sends */
+  public static function goal(int $baseId, string $kind = 'popup'): string
+  {
+    return $kind === 'form' ? CesGoalPpsgen::ANY : CesGoalPpsgen::of($baseId);
+  }
+
+  /**
+   * Views, actions, form sends and conversion of one popup or form (the same counts as its Stats / Submissions tab). By a
+   * goal: the people who reached it and who saw the popup since goals are counted, the same days for both.
+   */
+  public static function stats(int $id, string $kind = 'popup', string $goal = 'any'): array
   {
     global $wpdb;
+    if ($kind !== 'form' && $goal !== CesGoalPpsgen::ANY) {
+      $all = CesStatsPpsgen::totals('p', [$id])[$id];
+      $n = CesGoalPpsgen::counts($id, $goal);
+      return ['views' => $all['views'], 'unique' => $n['seen'], 'submits' => $all['sends'], 'acted' => min($n['done'], $n['seen']), 'conv' => $n['seen'] > 0 ? min(1, $n['done'] / $n['seen']) : 0.0, 'base' => $n['seen']];
+    }
     $mod = self::kind($kind);
     $get = static function ($name) use ($wpdb, $id, $mod) {
       return (string) $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->prefix}ppsgen_options WHERE mod_slug = %s AND mod_obj_id = %d AND option_group = 'stats' AND option_name = %s LIMIT 1", $mod, $id, $name));
@@ -165,10 +188,13 @@ class CesAbPpsgen
     }
     $views = (int) trim($get('total_views'), '"');
     $unique = (int) trim($get('unique_views'), '"');
-    $row = (array) $wpdb->get_row($wpdb->prepare("SELECT SUM(CASE WHEN action_type = 'submit' THEN 1 ELSE 0 END) AS submits, SUM(CASE WHEN action_type != 'submit' AND is_bounce = 0 THEN 1 ELSE 0 END) AS actions FROM {$wpdb->prefix}ppsgen_popup_submits WHERE popup_id = %d", $id), ARRAY_A);
-    $acted = (int) ($row['submits'] ?? 0) + (int) ($row['actions'] ?? 0);
+    $row = (array) $wpdb->get_row($wpdb->prepare("SELECT SUM(CASE WHEN action_type = 'submit' THEN 1 ELSE 0 END) AS submits, SUM(CASE WHEN action_type = 'submit' OR is_bounce = 0 THEN 1 ELSE 0 END) AS acted FROM {$wpdb->prefix}ppsgen_popup_submits WHERE popup_id = %d", $id) . CesStatsPpsgen::oldLogSql(), ARRAY_A);
+    // since CES 2.3.2: people who acted, as unique = people who saw it
+    $now = CesStatsPpsgen::totals('p', [$id])[$id];
     $base = $unique ?: $views;
-    return ['views' => $views, 'unique' => $unique, 'submits' => (int) ($row['submits'] ?? 0), 'acted' => $acted, 'conv' => $base > 0 ? $acted / $base : 0.0, 'base' => $base];
+    // never more than the people it is measured against (a z-test needs a share)
+    $acted = min((int) ($row['acted'] ?? 0) + $now['actors'], $base);
+    return ['views' => $views, 'unique' => $unique, 'submits' => (int) ($row['submits'] ?? 0) + $now['sends'], 'acted' => $acted, 'conv' => $base > 0 ? $acted / $base : 0.0, 'base' => $base];
   }
 
   /**
@@ -182,8 +208,9 @@ class CesAbPpsgen
       return 0;
     }
     $s = [];
+    $goal = self::goal($baseId, $kind);
     foreach ($pool as $id) {
-      $s[$id] = self::stats($id, $kind);
+      $s[$id] = self::stats($id, $kind, $goal);
       if ($s[$id]['base'] < $c['min']) {
         return 0;
       }
@@ -218,6 +245,7 @@ class CesAbPpsgen
       $c['winner'] = $w;
       $c['decided'] = current_time('mysql');
       self::saveConfig($baseId, $c, $kind);
+      CesStatsPpsgen::mark($kind === 'form' ? 'f' : 'p', $baseId, 'abend');
     }
     return $w;
   }
@@ -285,14 +313,23 @@ class CesAbPpsgen
       $letter = chr(ord('B') + count($c['variants']));
       $wpdb->update($table, ['active' => 0, 'name' => sprintf(__('%1$s — variant %2$s', 'popup-by-supsystic'), (string) $row['name'], $letter)], ['id' => $new]);
       self::setBase($new, $id, $kind);
+      // a new test goes by the goal of the popup; one from before the goals stays as it is
+      if (!$c['variants']) {
+        $c['by_goal'] = 1;
+      }
       $c['variants'][] = $new;
       $c['on'] = 1;
       $c['winner'] = 0;
       self::saveConfig($id, $c, $kind);
+      CesStatsPpsgen::mark($kind === 'form' ? 'f' : 'p', $id, 'ab');
       wp_send_json_success(['variant' => $new, 'edit' => admin_url('admin.php?page=ppsgen&tab=' . ($kind === 'form' ? 'form_edit' : 'popup_edit') . '&id=' . $new)]);
     }
     if ($op === 'save') {
+      $wasOn = $c['on'];
       $c['on'] = isset($_POST['on']) && (string) wp_unslash($_POST['on']) === '1' ? 1 : 0;
+      if ($c['on'] !== $wasOn && $c['variants'] && !$c['winner']) {
+        CesStatsPpsgen::mark($kind === 'form' ? 'f' : 'p', $id, $c['on'] ? 'ab' : 'abend');
+      }
       $c['auto'] = isset($_POST['auto']) && (string) wp_unslash($_POST['auto']) === '1' ? 1 : 0;
       // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- ints only
       $weights = isset($_POST['weights']) && is_array($_POST['weights']) ? array_map('intval', wp_unslash($_POST['weights'])) : [];
@@ -308,8 +345,12 @@ class CesAbPpsgen
     }
     if ($op === 'winner') {
       $w = isset($_POST['winner']) ? absint(wp_unslash($_POST['winner'])) : 0;
+      $was = $c['winner'];
       $c['winner'] = in_array($w, self::pool($id, $c, $kind), true) ? $w : 0;
       self::saveConfig($id, $c, $kind);
+      if ($c['on'] && !$was !== !$c['winner']) {
+        CesStatsPpsgen::mark($kind === 'form' ? 'f' : 'p', $id, $c['winner'] ? 'abend' : 'ab');
+      }
       wp_send_json_success();
     }
     if ($op === 'remove') {
@@ -320,6 +361,9 @@ class CesAbPpsgen
         $c['winner'] = 0;
       }
       if (!$c['variants']) {
+        if ($c['on'] && !$c['winner']) {
+          CesStatsPpsgen::mark($kind === 'form' ? 'f' : 'p', $id, 'abend');
+        }
         $c['on'] = 0;
       }
       self::saveConfig($id, $c, $kind);

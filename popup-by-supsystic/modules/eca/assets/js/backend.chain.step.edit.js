@@ -22,8 +22,6 @@ window.ppsgenEcaController = 'eca';
     constructor() {
       this.form = $('#ppsgenEditObjFormChain');
       this.ppsgenChainStepFieldsBuilder = null;
-      this.stepTrendGroup = 'day';
-      this.stepTrendRange = 30;
       this.init();
     }
 
@@ -69,7 +67,7 @@ window.ppsgenEcaController = 'eca';
       $('body').on('click', '.ppsgenChainStepStatsResetBtn', (e) => this.resetStepStats(e));
       $('body').on('click', '.ppsgenChainStatsResetBtn', (e) => this.resetChainStats(e));
       $('body').on('click', '.ppsgenChainContactFlowAction', (e) => this.handleChainContactFlowAction(e));
-      $('body').on('click', '.ppsgenChainStepTrendBtn', (e) => this.changeStepTrend(e));
+      $('body').on('click', '.ppsgenChainStepBtn[data-tab="stepStats"]', () => window.cesStatsOpen && window.cesStatsOpen(document.querySelector('.ppsgenChainStepStatsDynamic .cesStats')));
       this.form.on('change', '[name="data[chain][options][mail_config_id]"]', (e) => this.updateMailConfigMeta(e));
     }
 
@@ -116,14 +114,10 @@ window.ppsgenEcaController = 'eca';
             mod: window.ppsgenEcaController,
             action: 'getChainStepData',
             step_id: stepId,
-            step_stats_group: this.stepTrendGroup,
-            step_stats_range: this.stepTrendRange,
             nonce_code: ppsgenAjax?.nonce || '',
           },
           (response) => {
             if (response?.success) {
-              this.stepTrendGroup = response.data.data.stepTrendGroup || this.stepTrendGroup;
-              this.stepTrendRange = parseInt(response.data.data.stepTrendRange || this.stepTrendRange, 10) || 30;
               jQuery('.ppsgenChainStepWrapper').show();
               jQuery('.ppsgenChainStepBtn[data-tab="stepFields"]').trigger('click');
               if (this.ppsgenChainStepFieldsBuilder instanceof window.ppsgenChainStepFieldsBuilder) {
@@ -131,7 +125,7 @@ window.ppsgenEcaController = 'eca';
               }
               this.ppsgenChainStepFieldsBuilder = new window.ppsgenChainStepFieldsBuilder(response.data.data.stepFields, response.data.data.stepFieldsContainerHtml);
               this.setupChainStepOptions(response.data.data.stepData.settings);
-              this.renderChainStepStats(response.data.data.stepStats || {}, response.data.data.stepTrend || []);
+              this.renderChainStepStats(response.data.data.stepStats || {});
               // B217: the step's Contacts tab starts over (and opens when a step card counter asked for it)
               jQuery(document).trigger('ppsgenChainStepLoaded', [stepId]);
             } else {
@@ -189,8 +183,7 @@ window.ppsgenEcaController = 'eca';
         if (typeof data[key] !== 'undefined') {
           // TinyMCE
           if (typeof tinymce !== 'undefined' && tinymce.get(fullName)) {
-            tinymce.get(fullName).setContent('');
-            setTimeout(() => tinymce.get(fullName).setContent(data[key]), 10);
+            window.ppsgenEditorText.load(fullName, data[key]);
             return;
           }
           // Checkbox
@@ -204,7 +197,7 @@ window.ppsgenEcaController = 'eca';
         } else {
           // No Data - clear
           if (typeof tinymce !== 'undefined' && tinymce.get(fullName)) {
-            tinymce.get(fullName).setContent('');
+            window.ppsgenEditorText.set(fullName, '');
           } else if ($el.is(':checkbox')) {
             $el.prop('checked', false);
           } else {
@@ -303,76 +296,6 @@ window.ppsgenEcaController = 'eca';
       return maxValue;
     }
 
-    buildStepTrendChart(trend) {
-      const safeTrend = Array.isArray(trend) ? trend : [];
-      const trendMax = this.getStepTrendMax(safeTrend);
-      let html = `
-        <div class="ppsgenStatsTrendPanel">
-          <div class="ppsgenStatsTrendToolbar">
-            <div class="ppsgenStatsTrendGroup">
-              <strong>${ppsgenT('Group:')}</strong>
-              ${this.buildStepTrendButton('day', ppsgenT('Day'), 'group')}
-              ${this.buildStepTrendButton('week', ppsgenT('Week'), 'group')}
-                ${this.buildStepTrendButton('month', ppsgenT('Month'), 'group')}
-                ${this.buildStepTrendButton('year', ppsgenT('Year'), 'group')}
-            </div>
-            <div class="ppsgenStatsTrendGroup">
-              <strong>${ppsgenT('Range:')}</strong>
-              ${this.buildStepTrendButton(7, '7', 'range')}
-              ${this.buildStepTrendButton(30, '30', 'range')}
-              ${this.buildStepTrendButton(365, '365', 'range')}
-            </div>
-          </div>
-          <div class="ppsgenStatsTrendLegend">
-            <span class="ppsgenStatsTrendLegendItem"><i class="ppsgenStatsTrendColor ppsgenStatsTrendColorPrimary"></i>${ppsgenT('Emails Sent')}</span>
-            <span class="ppsgenStatsTrendLegendItem"><i class="ppsgenStatsTrendColor ppsgenStatsTrendColorSecondary"></i>${ppsgenT('Opens')}</span>
-            <span class="ppsgenStatsTrendLegendItem"><i class="ppsgenStatsTrendColor ppsgenStatsTrendColorTertiary"></i>${ppsgenT('Clicks')}</span>
-            <span class="ppsgenStatsTrendLegendItem"><i class="ppsgenStatsTrendColor ppsgenStatsTrendColorDanger"></i>${ppsgenT('Unsubscribed')}</span>
-          </div>
-          <div class="ppsgenStatsTrendChart">
-      `;
-
-      if (safeTrend.length && trendMax > 0) {
-        safeTrend.forEach((point) => {
-          const sent = parseInt(point?.emails_sent || 0, 10);
-          const opens = parseInt(point?.opens || 0, 10);
-          const clicks = parseInt(point?.clicks || 0, 10);
-          const unsubscribed = parseInt(point?.unsubscribed || 0, 10);
-          html += `
-            <div class="ppsgenStatsTrendCol">
-              <div class="ppsgenStatsTrendBars">
-                ${this.buildStepTrendBar(sent, trendMax, 'ppsgenStatsTrendBarPrimary', ppsgenTf('Emails Sent: %d', sent))}
-                ${this.buildStepTrendBar(opens, trendMax, 'ppsgenStatsTrendBarSecondary', ppsgenTf('Opens: %d', opens))}
-                ${this.buildStepTrendBar(clicks, trendMax, 'ppsgenStatsTrendBarTertiary', ppsgenTf('Clicks: %d', clicks))}
-                ${this.buildStepTrendBar(unsubscribed, trendMax, 'ppsgenStatsTrendBarDanger', ppsgenTf('Unsubscribed: %d', unsubscribed))}
-              </div>
-              <div class="ppsgenStatsTrendLabel">${this.escapeHtml(point?.label || '')}</div>
-            </div>
-          `;
-        });
-      } else {
-        html += `<div class="ppsgenStatsTrendEmpty">${ppsgenT('Not enough step activity yet to build a trend chart.')}</div>`;
-      }
-
-      html += `
-          </div>
-        </div>
-      `;
-
-      return html;
-    }
-
-    buildStepTrendButton(value, label, type) {
-      const isActive = type === 'group' ? this.stepTrendGroup === value : parseInt(this.stepTrendRange, 10) === parseInt(value, 10);
-      const attrName = type === 'group' ? 'data-group' : 'data-range';
-      return `<button type="button" class="ppsgenStatsTrendBtn ppsgenChainStepTrendBtn${isActive ? ' ppsgenStatsTrendBtnActive' : ''}" ${attrName}="${this.escapeHtml(String(value))}">${this.escapeHtml(String(label))}</button>`;
-    }
-
-    buildStepTrendBar(value, maxValue, className, title) {
-      const height = maxValue > 0 ? Math.max(4, Math.round((value / maxValue) * 140)) : 4;
-      return `<span class="ppsgenStatsTrendBar ${className}" style="height: ${height}px;" title="${this.escapeHtml(title)}"></span>`;
-    }
-
     escapeHtml(str) {
       return jQuery('<div>').text(str ?? '').html();
     }
@@ -430,12 +353,13 @@ window.ppsgenEcaController = 'eca';
       $card.attr('data-step-active', o.active === '1' ? '1' : '0');
     }
 
-    renderChainStepStats(stats, trend) {
+    renderChainStepStats(stats) {
       const $container = jQuery('.ppsgenChainStepStatsDynamic');
       const i18n = Object.assign(
         {
           reset_step_logs: ppsgenT('Reset Step Logs'),
           reset_step_events: ppsgenT('Reset Step Events'),
+          all_numbers: ppsgenT('All numbers'),
           current_state: ppsgenT('Current State'),
           users_on_this_step: ppsgenT('Users on This Step'),
           waiting_right_now: ppsgenT('Waiting Right Now'),
@@ -580,16 +504,7 @@ window.ppsgenEcaController = 'eca';
 
       let html = '';
       const stepId = this.getSelectedStepId();
-      html += `
-        <div class="ppsgenChainStepStatsActions">
-          <button type="button" class="ppsgenTableListBtn ppsgenChainStepStatsResetBtn" data-action="resetChainStepLogs" data-step-id="${stepId}">
-            <span class="dashicons dashicons-update-alt"></span> ${this.escapeHtml(i18n.reset_step_logs)}
-          </button>
-          <button type="button" class="ppsgenTableListBtn ppsgenChainStepStatsResetBtn" data-action="resetChainStepEvents" data-step-id="${stepId}">
-            <span class="dashicons dashicons-update-alt"></span> ${this.escapeHtml(i18n.reset_step_events)}
-          </button>
-        </div>
-      `;
+      html += `<div class="cesStats" data-kind="s" data-id="${stepId}"></div><details class="cesAdv cesChainStatsMore"><summary>${this.escapeHtml(i18n.all_numbers)}</summary>`;
       html += `<div class="ppsgenChainStatsGrid">`;
       groups.forEach((group) => {
         html += `<div class="ppsgenChainStatsCard ${this.escapeHtml(group.className || '')}">`;
@@ -613,28 +528,18 @@ window.ppsgenEcaController = 'eca';
         html += `</div>`;
         html += `</div>`;
       });
-      html += `</div>`;
-
-      html += this.buildStepTrendChart(trend);
-
+      html += `</div></details>`;
+      html += `
+        <div class="ppsgenChainStatsActions cesQuietActs">
+          <button type="button" class="ppsgenTableListBtn ppsgenChainStepStatsResetBtn" data-action="resetChainStepLogs" data-step-id="${stepId}">
+            <span class="dashicons dashicons-update-alt"></span> ${this.escapeHtml(i18n.reset_step_logs)}
+          </button>
+          <button type="button" class="ppsgenTableListBtn ppsgenChainStepStatsResetBtn" data-action="resetChainStepEvents" data-step-id="${stepId}">
+            <span class="dashicons dashicons-update-alt"></span> ${this.escapeHtml(i18n.reset_step_events)}
+          </button>
+        </div>
+      `;
       $container.html(html);
-    }
-
-    changeStepTrend(e) {
-      e.preventDefault();
-      const $button = jQuery(e.currentTarget);
-      const group = $button.data('group');
-      const range = parseInt($button.data('range'), 10);
-      if (group) {
-        this.stepTrendGroup = ['day', 'week', 'month', 'year'].includes(group) ? group : 'day';
-      }
-      if (range) {
-        this.stepTrendRange = [7, 30, 365].includes(range) ? range : 30;
-      }
-      const stepId = this.getSelectedStepId();
-      if (stepId) {
-        this.loadChainStep(stepId);
-      }
     }
 
     resetStepStats(e) {

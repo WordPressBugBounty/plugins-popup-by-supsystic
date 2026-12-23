@@ -15,7 +15,8 @@ $component->setNamePrefix($prefix);
     <?php if ($objId) { ?>
     <span class="dashicons dashicons-testimonial"></span>
     <?php esc_html_e('Popups', 'popup-by-supsystic'); ?> /
-    <span class="ppsgenModulePageTitleName"><?php echo esc_html(!empty($options['name']) ? $options['name'] : __('Untitled', 'popup-by-supsystic')); ?></span>
+    <span class="cesNameLine"><span class="ppsgenModulePageTitleName"><?php echo esc_html(!empty($options['name']) ? $options['name'] : __('Untitled', 'popup-by-supsystic')); ?></span>
+    <?php $renameType = 'popup'; $renameId = (int) $objId; $renameField = 'data[popup][name]'; include PPSGEN_PLUGIN_DIR . 'modules/dashboard/tpl/rename_button.php'; ?></span>
     <?php $partOfPlay = $this->getFrame()->getModule('dashboard') ? $this->getFrame()->getModule('dashboard')->getPlays()->getPlayByPart('popup', (int) $objId) : []; ?>
     <?php if (!empty($partOfPlay)) { ?><a class="ppsgenPartOfChip" href="<?php echo esc_url(admin_url('admin.php?page=ppsgen&tab=' . (in_array($partOfPlay['status'] ?? '', ['live', 'paused'], true) ? 'play_summary' : 'play_review') . '&id=' . $partOfPlay['id'])); ?>"><?php echo esc_html(sprintf(__('Part of: %s', 'popup-by-supsystic'), $partOfPlay['name'])); ?></a><?php } ?>
     <?php } else { ?>

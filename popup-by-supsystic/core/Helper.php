@@ -271,15 +271,21 @@ class HelperPpsgen
     if ($code === '') {
       return $location;
     }
+    $location['country'] = $this->countryName($code);
+    $location['code'] = $code;
+    return $location;
+  }
+
+  /** "Germany" for DE, in the language of the site; a code that is not known stays */
+  public function countryName(string $code): string
+  {
     if ($this->countryNames === null) {
       $component = $this->getFrame()->core('component');
       $this->countryNames = $component && method_exists($component, 'getCountries') ? (array) $component->getCountries() : [];
     }
     $name = (string) ($this->countryNames[$code] ?? $code);
     // WooCommerce's list adds the code to a few names ("United States (US)")
-    $location['country'] = trim((string) preg_replace('/\s*\([A-Z]{2,3}\)$/', '', html_entity_decode(wp_strip_all_tags($name), ENT_QUOTES, 'UTF-8')));
-    $location['code'] = $code;
-    return $location;
+    return trim((string) preg_replace('/\s*\([A-Z]{2,3}\)$/', '', html_entity_decode(wp_strip_all_tags($name), ENT_QUOTES, 'UTF-8')));
   }
 
   public function getGeoLiteLocationLabelByIp(?string $ip): string
@@ -548,7 +554,7 @@ class HelperPpsgen
         $appendIndex = count($ref);
         if (
           $appendIndex > 0 &&
-          is_array($ref[$appendIndex - 1]) &&
+          is_array($ref[$appendIndex - 1] ?? null) &&
           $nextSegment !== '' &&
           !array_key_exists($nextSegment, $ref[$appendIndex - 1])
         ) {

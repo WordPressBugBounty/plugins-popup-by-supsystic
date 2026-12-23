@@ -824,7 +824,7 @@
         const $input = this.editor.optionsContainer ? this.editor.optionsContainer.find(`[name="${name}"]`) : $();
         $input.val(value);
         if (window.tinymce && window.tinymce.get(name)) {
-          window.tinymce.get(name).setContent(value);
+          window.ppsgenEditorText.set(name, value);
         }
       }
       if (window.ppsgenBuilderOutline) {

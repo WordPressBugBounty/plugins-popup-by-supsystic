@@ -8,10 +8,27 @@ if (!defined('ABSPATH')) {
  * variants with their split, views, conversion and the difference to the main popup, "use this one" and "pick the
  * winner"; on a variant: which popup it belongs to. Classic popups keep the Classic A/B block.
  */
+if (!function_exists('ppsgen_ab_panel_first')) {
+  /** The card for the place over the Stats: only while there is a test ('' = it stays under the numbers) */
+  function ppsgen_ab_panel_first(int $objId, string $kind = 'popup'): string
+  {
+    require_once __DIR__ . '/ab.php';
+    if (!CesAbPpsgen::active($objId, $kind)) {
+      return '';
+    }
+    $html = ppsgen_popup_ab_panel_html($objId, $kind);
+    CesAbPpsgen::$shown[$kind . $objId] = true;
+    return $html;
+  }
+}
+
 if (!function_exists('ppsgen_popup_ab_panel_html')) {
   function ppsgen_popup_ab_panel_html(int $objId, string $kind = 'popup'): string
   {
     require_once __DIR__ . '/ab.php';
+    if (!empty(CesAbPpsgen::$shown[$kind . $objId])) {
+      return '';
+    }
     global $wpdb;
     $isForm = $kind === 'form';
     $table = $wpdb->prefix . ($isForm ? 'ppsgen_forms' : 'ppsgen_popups');
@@ -47,9 +64,10 @@ if (!function_exists('ppsgen_popup_ab_panel_html')) {
       $c = CesAbPpsgen::config($objId, $kind);
     }
     $pool = $c['variants'] ? CesAbPpsgen::pool($objId, $c, $kind) : [$objId];
+    $goal = $c['variants'] ? CesAbPpsgen::goal($objId, $kind) : 'any';
     $rows = [];
     foreach ($pool as $i => $id) {
-      $rows[$id] = CesAbPpsgen::stats($id, $kind) + ['label' => $i === 0 ? ($isForm ? __('Main form', 'popup-by-supsystic') : __('Main popup', 'popup-by-supsystic')) : sprintf(__('Variant %s', 'popup-by-supsystic'), chr(ord('A') + $i)), 'name' => $name($id), 'weight' => (int) ($c['weights'][$id] ?? 100)];
+      $rows[$id] = CesAbPpsgen::stats($id, $kind, $goal) + ['label' => $i === 0 ? ($isForm ? __('Main form', 'popup-by-supsystic') : __('Main popup', 'popup-by-supsystic')) : sprintf(__('Variant %s', 'popup-by-supsystic'), chr(ord('A') + $i)), 'name' => $name($id), 'weight' => (int) ($c['weights'][$id] ?? 100)];
     }
     $totalW = array_sum(array_map(static function ($r) {
       return max(0, $r['weight']);
@@ -84,7 +102,7 @@ if (!function_exists('ppsgen_popup_ab_panel_html')) {
             <th><?php esc_html_e('Look', 'popup-by-supsystic'); ?></th>
             <th><?php esc_html_e('Traffic', 'popup-by-supsystic'); ?></th>
             <th><?php esc_html_e('Seen', 'popup-by-supsystic'); ?></th>
-            <th><?php echo $isForm ? esc_html__('Sent', 'popup-by-supsystic') : esc_html__('Clicked or sent', 'popup-by-supsystic'); ?></th>
+            <th><?php echo $isForm ? esc_html__('Sent', 'popup-by-supsystic') : ($goal === 'any' ? esc_html__('Clicked or sent', 'popup-by-supsystic') : esc_html(CesGoalPpsgen::label($goal))); ?></th>
             <th><?php esc_html_e('Conversion', 'popup-by-supsystic'); ?></th>
             <th></th>
           </tr></thead>
@@ -113,6 +131,11 @@ if (!function_exists('ppsgen_popup_ab_panel_html')) {
           <?php } ?>
           </tbody>
         </table>
+        <?php if ($goal !== 'any') { ?>
+          <p class="cesAbNote"><?php
+          /* translators: 1: the goal of the popup, "Form sent", 2: a date */
+          echo esc_html(sprintf(__('The winner is chosen by the goal of the popup: %1$s. People are counted since %2$s.', 'popup-by-supsystic'), CesGoalPpsgen::label($goal), mysql2date((string) get_option('date_format'), CesStatsPpsgen::since()))); ?></p>
+        <?php } ?>
         <div class="cesAbFoot">
           <label class="cesAbAuto"><input type="checkbox" class="cesAbAutoInput"<?php checked($c['auto']); ?>> <?php echo esc_html(sprintf(__('Pick the winner by itself: when each look has %s views and one converts clearly better (95%%), it gets all the traffic', 'popup-by-supsystic'), number_format_i18n($c['min']))); ?></label>
           <span class="cesAbBtns">

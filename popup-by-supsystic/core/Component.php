@@ -1186,6 +1186,10 @@ class ComponentPpsgen
       //'admin_url' => admin_url('admin.php'),
       'prefix' => 'ppsgen',
       'cookiePath' => defined('COOKIEPATH') && COOKIEPATH ? COOKIEPATH : '/',
+      // B247: when this page was made; a page cache may keep it longer than its nonces live (ppsgenStats.fresh)
+      'made' => time(),
+      // CES 2.3.2 "Count sales": a click in a popup is kept for 7 days
+      'countSales' => CesSalesPpsgen::on() ? 1 : 0,
       // CES 2.3.0 smart tags: the line of {{cart.left_for_free_shipping}} once free shipping is reached
       'fsReached' => __("You've got free shipping!", 'popup-by-supsystic'),
       // CES 2.3.0 unique coupon

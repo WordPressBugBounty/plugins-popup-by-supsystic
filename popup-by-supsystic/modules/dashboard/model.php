@@ -1340,12 +1340,11 @@ class DashboardModelPpsgen extends BaseModelPpsgen
     }
 
     if ($data['modules']['eca'] && $this->ppsgenTableExists('eca_step_events')) {
-      $opens = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$prefix}eca_step_events WHERE event_type = 'open' AND is_suspicious = 0 AND created_at >= %s", $weekAgo));
-      $clicks = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$prefix}eca_step_events WHERE event_type = 'click' AND is_suspicious = 0 AND created_at >= %s", $weekAgo));
+      ['opened' => $opens, 'clicked' => $clicks] = CesEmailStatsPpsgen::activity($weekAgo);
       $data['cards'][] = [
         'label' => __('Emails opened', 'popup-by-supsystic'),
         'value' => number_format_i18n($opens),
-        'sub' => sprintf(__('%s link clicks', 'popup-by-supsystic'), number_format_i18n($clicks)),
+        'sub' => sprintf(__('%s clicked', 'popup-by-supsystic'), number_format_i18n($clicks)),
         'url' => admin_url('admin.php?page=ppsgen&tab=eca_step_events'),
       ];
     }
@@ -1368,13 +1367,13 @@ class DashboardModelPpsgen extends BaseModelPpsgen
         foreach ($summaries as $summary) {
           $views += (int) ($summary['total_views'] ?? 0);
           $uniqueViews += (int) ($summary['unique_views'] ?? 0);
-          $conversions += (int) ($summary['actions'] ?? 0) + (int) ($summary['form_submits'] ?? 0);
+          $conversions += (int) ($summary['conversions'] ?? 0);
         }
       }
-      // Same formula as the popup Stats tab: interactions per unique view
+      // Same formula as the popup Stats tab: people who acted per person who saw it
       $data['cards'][] = [
         'label' => __('Popup conversion', 'popup-by-supsystic'),
-        'value' => $uniqueViews > 0 ? number_format_i18n($conversions / $uniqueViews * 100, 1) . '%' : '—',
+        'value' => $uniqueViews > 0 ? number_format_i18n(min(100, $conversions / $uniqueViews * 100), 1) . '%' : '—',
         'sub' => sprintf(__('Seen %s times · all time', 'popup-by-supsystic'), number_format_i18n($views)),
         'url' => admin_url('admin.php?page=ppsgen&tab=report_popups'),
       ];
@@ -1470,8 +1469,8 @@ class DashboardModelPpsgen extends BaseModelPpsgen
       ['contacts', __('New contacts', 'popup-by-supsystic'), 'contacts', 'created_at', 'deleted_at IS NULL'],
       ['form', __('Form submissions', 'popup-by-supsystic'), 'form_submits', 'created_date', '1 = 1'],
       ['popup', __('Popup sign-ups and clicks', 'popup-by-supsystic'), 'popup_submits', 'created_at', '1 = 1'],
-      ['eca', __('Emails sent by campaigns', 'popup-by-supsystic'), 'eca_flow_logs', 'run_at', "status IN ('success', 'success_finished')"],
-      ['eca', __('Emails opened', 'popup-by-supsystic'), 'eca_step_events', 'created_at', "event_type = 'open' AND is_suspicious = 0"],
+      ['eca', __('Emails sent by campaigns', 'popup-by-supsystic'), 'eca_flow_logs', 'run_at', ''],
+      ['eca', __('Emails opened', 'popup-by-supsystic'), 'eca_step_events', 'created_at', ''],
     ];
     $rows = [];
     foreach ($metrics as [$module, $label, $table, $dateColumn, $where]) {
@@ -1479,7 +1478,17 @@ class DashboardModelPpsgen extends BaseModelPpsgen
         continue;
       }
       $count = function (string $from, string $to) use ($wpdb, $p, $table, $dateColumn, $where): int {
-        return (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$p}{$table} WHERE {$where} AND {$dateColumn} >= %s AND {$dateColumn} < %s", $from, $to));
+        // emails: people per email, as in their Stats
+        if ($table === 'eca_flow_logs') {
+          return CesEmailStatsPpsgen::total($from, gmdate('Y-m-d H:i:s', strtotime($to) - 1))['sent'];
+        }
+        if ($table === 'eca_step_events') {
+          return CesEmailStatsPpsgen::activity($from, $to)['opened'];
+        }
+        $old = $table === 'popup_submits' ? CesStatsPpsgen::oldLogSql() : '';
+        $n = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$p}{$table} WHERE {$where} AND {$dateColumn} >= %s AND {$dateColumn} < %s", $from, $to) . $old);
+        // popup actions since CES 2.3.2 are counted by day
+        return $table === 'popup_submits' ? $n + CesStatsPpsgen::actionsBetween(substr($from, 0, 10), gmdate('Y-m-d', strtotime($to) - 1)) : $n;
       };
       $this_month = $count($thisFrom, $thisTo);
       $last_month = $count($lastFrom, $lastTo);
@@ -1653,7 +1662,7 @@ class DashboardModelPpsgen extends BaseModelPpsgen
    * split as the all-time columns). Forms: successful submissions only (views and errors are all-time counters).
    * A value that is not kept by date is null.
    */
-  public function getReportPeriods(string $type, array $ids): array
+  public function getReportPeriods(string $type, array $ids, array $only = [7, 30, 90]): array
   {
     global $wpdb;
     $ids = array_values(array_filter(array_map('intval', $ids)));
@@ -1662,19 +1671,21 @@ class DashboardModelPpsgen extends BaseModelPpsgen
       return $out;
     }
     $in = implode(',', $ids);
-    $today = current_time('timestamp');
-    foreach ([7, 30, 90] as $days) {
-      $since = wp_date('Y-m-d', strtotime('-' . ($days - 1) . ' day', $today));
+    $today = current_datetime();
+    foreach ($only as $days) {
+      $since = $today->modify('-' . ($days - 1) . ' day')->format('Y-m-d');
       $period = [];
       foreach ($ids as $id) {
         $period[$id] = $type === 'popup'
-          ? ['seen' => 0, 'uniq' => 0, 'clicks' => 0, 'subs' => 0, 'bounce' => null]
+          ? ['seen' => 0, 'uniq' => 0, 'clicks' => 0, 'subs' => 0, 'done' => 0, 'bounce' => null]
           : ['views' => null, 'sent' => null, 'success' => 0, 'errors' => null];
       }
       if ($type === 'popup') {
         $daily = $wpdb->prefix . 'ppsgen_popup_daily';
         if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $daily)) === $daily) {
-          $rows = (array) $wpdb->get_results($wpdb->prepare("SELECT popup_id, SUM(total) AS seen, SUM(uniq) AS uniq FROM {$daily} WHERE event_code IN ('show', 'ces_show') AND stat_date >= %s AND popup_id IN ({$in}) GROUP BY popup_id", $since), ARRAY_A);
+          // the history of a popup whose statistics were reset is not counted (as on its Stats tab)
+          $live = class_exists('ClassicLayoutStatsPpsgen') ? ClassicLayoutStatsPpsgen::withoutResetSql($ids) : '';
+          $rows = (array) $wpdb->get_results($wpdb->prepare("SELECT popup_id, SUM(total) AS seen, SUM(uniq) AS uniq FROM {$daily} WHERE event_code IN ('show', 'ces_show') AND stat_date >= %s AND popup_id IN ({$in}) {$live} GROUP BY popup_id", $since), ARRAY_A);
           foreach ($rows as $r) {
             if (isset($period[(int) $r['popup_id']])) {
               $period[(int) $r['popup_id']]['seen'] = (int) $r['seen'];
@@ -1683,19 +1694,35 @@ class DashboardModelPpsgen extends BaseModelPpsgen
           }
         }
         if ($this->ppsgenTableExists('popup_submits')) {
-          $rows = (array) $wpdb->get_results($wpdb->prepare("SELECT popup_id, SUM(CASE WHEN action_type = 'submit' THEN 1 ELSE 0 END) AS subs, SUM(CASE WHEN action_type <> 'submit' THEN 1 ELSE 0 END) AS clicks FROM {$wpdb->prefix}ppsgen_popup_submits WHERE created_at >= %s AND popup_id IN ({$in}) GROUP BY popup_id", $since . ' 00:00:00'), ARRAY_A);
+          $rows = (array) $wpdb->get_results($wpdb->prepare("SELECT popup_id, SUM(CASE WHEN action_type = 'submit' THEN 1 ELSE 0 END) AS subs, SUM(CASE WHEN action_type <> 'submit' THEN 1 ELSE 0 END) AS clicks, COUNT(*) AS done FROM {$wpdb->prefix}ppsgen_popup_submits WHERE created_at >= %s AND popup_id IN ({$in})", $since . ' 00:00:00') . CesStatsPpsgen::oldLogSql() . ' GROUP BY popup_id', ARRAY_A);
           foreach ($rows as $r) {
             if (isset($period[(int) $r['popup_id']])) {
               $period[(int) $r['popup_id']]['subs'] = (int) $r['subs'];
               $period[(int) $r['popup_id']]['clicks'] = (int) $r['clicks'];
+              $period[(int) $r['popup_id']]['done'] = (int) $r['done'];
             }
           }
+        }
+        // everything since CES 2.3.2; "uniq" and "done" are people of this very period
+        $people = CesStatsPpsgen::people('p', $ids, $since, $today->format('Y-m-d'));
+        foreach (CesStatsPpsgen::totals('p', $ids, $since) as $id => $n) {
+          $period[$id]['seen'] += $n['views'];
+          $period[$id]['uniq'] += $people[$id]['seen'];
+          $period[$id]['clicks'] += $n['acts'];
+          $period[$id]['subs'] += $n['sends'];
+          $period[$id]['done'] += $people[$id]['did'];
         }
       } elseif ($this->ppsgenTableExists('form_submits')) {
         $rows = (array) $wpdb->get_results($wpdb->prepare("SELECT form_id, COUNT(*) AS n FROM {$wpdb->prefix}ppsgen_form_submits WHERE created_date >= %s AND form_id IN ({$in}) GROUP BY form_id", $since . ' 00:00:00'), ARRAY_A);
         foreach ($rows as $r) {
           if (isset($period[(int) $r['form_id']])) {
             $period[(int) $r['form_id']]['success'] = (int) $r['n'];
+          }
+        }
+        // views, sends and errors by day are kept since CES 2.3.2; 'rate' is of the same days
+        foreach (CesStatsPpsgen::totals('f', $ids, $since) as $id => $n) {
+          if ($n['views'] + $n['tries'] + $n['sends'] > 0) {
+            $period[$id] = ['views' => $n['views'], 'sent' => $n['tries'], 'errors' => $n['fails'], 'rate' => $n['views'] > 0 ? min(100, round($n['sends'] / $n['views'] * 100, 2)) : null] + $period[$id];
           }
         }
       }

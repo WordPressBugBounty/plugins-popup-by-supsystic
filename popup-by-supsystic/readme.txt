@@ -4,7 +4,7 @@ Tags: lead generation, optin, crm, popup, email marketing
 Requires at least: 5.9
 Tested up to: 7.2
 Requires PHP: 7.3
-Stable tag: 2.3.1
+Stable tag: 2.3.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -457,10 +457,45 @@ Customer Engagement System connects to the services below only for the features 
 
 == Changelog ==
 
-= 2.3.1 =
+= 2.3.2 — December 23, 2026 =
+
+* New Stats of every popup and form, free: people who saw it, who acted, new contacts and sales for 7, 30, 90 days or all time next to the period before; views and actions by day with marks of your edits; what people clicked and copied; which pages, devices, sources and countries work; from the form to a sale; export to CSV.
+* Stats say what to do next: phones that act less than computers, a popup closed at once, a form that is started and not sent, the best and the weakest page. "Ask AI what to improve" opens the AI Assistant with the question.
+* Count sales (off by default): WooCommerce orders within 7 days after a click in a popup are added to its sales; paid orders that used its promo code are shown too. Switch it on in the Sales card of a popup or in Settings › Popups. It sets one cookie for 7 days after a click and asks the WP Consent API first.
+* Popup statistics: everything visitors do with a popup is counted by itself, no class needed: links and buttons (also when they open another page), copied promo codes, quiz answers, games and videos. The close button is not counted.
+* Popup and form statistics: "Started filling in" is counted when a visitor first touches a form field. Nothing typed is stored.
+* The goal of a popup: form sent, click, code copied, sale or any action. Its Stats show the share of people who reached it, and the winner of a new A/B test is chosen by it. Tests that are running now go on as they are until you pick a goal.
+* Stats say whether your last edit helped: the share of people who act after it next to the same number of days before it. If it got worse, the saved versions are one click away.
+* Stats show where people leave a form: the fields they stopped at, and what to do with the one that stops most of them. Only the name of the field is kept, nothing typed.
+* Popup and form statistics: conversion is people who acted of people who saw it, the same in every report and in A/B tests. Several actions in one visit are one conversion.
+* Popup and form statistics: visits of administrators, editors and known bots are not counted. The action log keeps no IP addresses.
+* Form submissions open page by page, the newest first; the search, the filters and the CSV export work over all of them, so a form with thousands of submissions opens at once. The CSV file has the country of each submission.
+* Reports › Forms: views and errors for the last 7, 30 and 90 days.
+* New Stats of newsletters, automations and every email of them, free: delivered, opened, clicked, sales after a click; a newsletter by the hour for the first 48 hours next to your last newsletters; an automation email by email with the people between them who wait, were not sent it or left; links by their text, replies, who did not get the email and why; every number opens the list of these people; export to CSV.
+* "Send to them": one click makes a draft copy of a newsletter for those who have not opened it, without the unsubscribed and bounced. You change the subject and send it.
+* Emails: an open or a click starts its tags and automations only after a check that it was not a security scanner. A click is confirmed by the page it opens within two seconds, an open within a minute.
+* Emails: a person who opens or clicks after a security scanner is counted now. Opens and clicks are counted for 180 days after sending (it was 7), and a click sets its tags for 30 days.
+* Emails: links to the site with and without www are both the site's own. An email that could not be sent says why in the automation's log.
+* Emails: the numbers are the same everywhere (Stats, lists, step cards, newsletter panel, Reports, AI): people, not events. Sent is what the mail server took, without webhooks and refused emails; the shares are of the emails delivered; a click counts as an open; sales are paid orders after a click.
+* Emails: the Contacts of a step show who has not opened it, who replied, who was not sent it and why, and whose email was opened by a mail app or a security scanner only.
+* Faster lists of newsletters and automations: their numbers are read together, not one by one.
+* Rename a popup, form, newsletter, automation or email template right in its editor: the pencil next to the name, then Enter or the tick.
+* Fixed: "A limited number of times" and "Only on the first visit" counted a page view, not a showing: a popup that opens on scroll, on exit or after a delay was used up before anyone saw it. Now it is counted when it is on the screen.
+* Fixed: settings under a switched off option were switched off too when the editor was opened or saved: a coupon of a form lost "One use" and "Only for this email", a popup its delay rules. They are kept now.
+* Fixed: on pages kept by a page cache for more than 12 hours forms answered "Access restricted" and popups were not counted. Such a page now takes fresh security keys by itself.
+* Fixed: a form in a popup is counted as seen when the popup is shown, not on every page where the popup could open.
+* Fixed: views and clicks of a popup's A/B test variants were not counted.
+* Fixed: with CES PRO, the view event of a popup was not sent to Google Analytics, Tag Manager and Meta, and sends did not keep the popup they came from.
+* Fixed: closing a popup counted one more view.
+* Fixed: the first text of an email template, or the first text or picture of a popup or form, could be lost when its editor was opened and saved. It stays now.
+* Fixed: the AI did not see which list a newsletter goes to.
+
+= 2.3.1 — December 19, 2026 =
 
 * Fixed: after the update to 2.3.0, Classic popups that never showed on any page (drafts never saved with their page settings) appeared empty on every page. They stay hidden again; every other moved popup shows on the same pages as before.
 * Fixed: Classic popups that open on a click on an element are in the page code only where they are called (a link in the page text, a menu or the [supsystic-show-popup] shortcode), as in Classic, not on every page. Pages load lighter.
+* Security: the MCP server has a secret address made for each site (/wp-json/ces/v1/mcp/...), so it cannot be found by guessing; the old /wp-json/ces/v1/mcp no longer answers. If AI apps were connected, connect them again with the new address (a notice shows it once). Make a new address or set your own in Settings › AI & MCP.
+* Fixed: deleting the plugin stopped with an error on sites that once had Classic Popup. Your data stays in the database.
 
 = 2.3.0 — December 18, 2026 =
 

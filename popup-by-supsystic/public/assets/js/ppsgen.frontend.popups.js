@@ -22,6 +22,9 @@ window.ppsgenTrack = window.ppsgenTrack || function (event, data) {
   window.PpsgenPopupExtend = window.PpsgenPopupExtend || {};
   window.PpsgenPopupController = 'popup';
 
+  // What the popup shows to this visitor alone: the smart tags filled in for them, their own coupon code
+  const PERSONAL = '.ces-smart, .ces-smart-done, .ces-coupon-code';
+
   class PpsgenPopup {
     constructor(element) {
       this.$el = jQuery(element);
@@ -101,6 +104,8 @@ window.ppsgenTrack = window.ppsgenTrack || function (event, data) {
         const keyTime = keyBase + '_action';
         const keyMetaList = keyBase + '_actions_meta';
         let actionMeta = null;
+        const clicked = this.interactive(e.target);
+        const clickedEl = clicked && $target[0].contains(clicked) ? clicked : $target[0];
         const classes = $target.attr('class').split(/\s+/);
         for (let cls of classes) {
           if (cls.startsWith('ppsgenPopupActionTrigger_')) {
@@ -127,14 +132,10 @@ window.ppsgenTrack = window.ppsgenTrack || function (event, data) {
         if (!localStorage.getItem(keyTime)) {
           localStorage.setItem(keyTime, Date.now());
         }
-        const duration = Date.now() - self.openedAt;
-        const isUnique = !!localStorage.getItem(self.uniqueKey);
-        self.logEvent('action', {
-          time_on_screen: duration,
-          action_meta: actionMeta,
-          is_unique: isUnique ? 1 : 0,
-        });
+        self.countOnce(clickedEl, 'action', actionMeta, self.kindOf(clickedEl));
       });
+
+      this.bindStats();
 
       this.$el.on('ppsgenFormSuccess', (e, form_id) => {
         if (form_id) {
@@ -145,8 +146,7 @@ window.ppsgenTrack = window.ppsgenTrack || function (event, data) {
           if (self.settings.classic_native) {
             localStorage.setItem(key + '_action', Date.now());
           }
-          const duration = Date.now() - self.openedAt;
-          self.logEvent('submit', { time_on_screen: duration, action_meta: form_id || '' });
+          self.sendStats('submit', { action_meta: form_id || '' });
         }
       });
 
@@ -167,7 +167,7 @@ window.ppsgenTrack = window.ppsgenTrack || function (event, data) {
 
       // CES.open(id) / CES.close(id) from the site's own code
       jQuery(document).on('ppsgenCesOpen', (e, id) => {
-        if (String(id) === String(this.id)) this.show();
+        if (String(id) === String(this.id)) this.open();
       });
       jQuery(document).on('ppsgenCesClose', (e, id) => {
         if (String(id) === String(this.id)) this.hide();
@@ -186,7 +186,7 @@ window.ppsgenTrack = window.ppsgenTrack || function (event, data) {
       if (showOn === 'click_on_element') {
         return;
       }
-      jQuery(document).on('supsysticCesShowPopup_' + this.id, () => setTimeout(() => this.show(), showOn === 'link_follow' ? this.getDelay('link_follow') : 0));
+      jQuery(document).on('supsysticCesShowPopup_' + this.id, () => setTimeout(() => this.open(), showOn === 'link_follow' ? this.getDelay('link_follow') : 0));
       if (showOn === 'link_follow') {
         return;
       }
@@ -195,10 +195,10 @@ window.ppsgenTrack = window.ppsgenTrack || function (event, data) {
           return;
         }
         e.preventDefault();
-        this.show();
+        this.open();
       });
       if (cesLinksToPopup(window.location.hash, this.id)) {
-        setTimeout(() => this.show(), 0);
+        setTimeout(() => this.open(), 0);
       }
     }
 
@@ -286,11 +286,11 @@ window.ppsgenTrack = window.ppsgenTrack || function (event, data) {
               return;
             }
             e.preventDefault();
-            setTimeout(() => this.show(), delay);
+            setTimeout(() => this.open(), delay);
           });
-          jQuery(document).on('supsysticCesShowPopup_' + this.id, () => setTimeout(() => this.show(), delay));
+          jQuery(document).on('supsysticCesShowPopup_' + this.id, () => setTimeout(() => this.open(), delay));
           if (cesLinksToPopup(window.location.hash, this.id)) {
-            setTimeout(() => this.show(), delay);
+            setTimeout(() => this.open(), delay);
           }
           break;
         case 'scroll_window':
@@ -364,7 +364,7 @@ window.ppsgenTrack = window.ppsgenTrack || function (event, data) {
           const handler = (e) => {
             const want = e && e.detail && typeof e.detail === 'object' ? e.detail.id || e.detail.popup : e && e.detail;
             if (want && String(want) !== String(this.id)) return;
-            setTimeout(() => this.show(), delay);
+            setTimeout(() => this.open(), delay);
           };
           document.addEventListener(name, handler);
           if (name !== 'ces:open') window.addEventListener(name, handler);
@@ -418,10 +418,10 @@ window.ppsgenTrack = window.ppsgenTrack || function (event, data) {
               return;
             }
             e.preventDefault();
-            setTimeout(() => this.show(), delay);
+            setTimeout(() => this.open(), delay);
           });
           if (cesLinksToPopup(window.location.hash, this.id)) {
-            setTimeout(() => this.show(), delay);
+            setTimeout(() => this.open(), delay);
           }
           break;
         case 'adblock_detected':
@@ -561,81 +561,106 @@ window.ppsgenTrack = window.ppsgenTrack || function (event, data) {
       return shouldShow;
     }
 
+    /** "Show to" when the page opens: is the trigger set at all. Nothing is written here: the visitor has not seen it yet */
     checkShowTo() {
       const extResult = this.extend('checkShowTo');
       if (extResult !== null) return extResult;
 
+      if (this.settings.show_to !== 'until_make_action') return this.withinLimit();
+      // Free since 2.3.0 (Classic Popup had it for free): until the visitor acts in the popup, then for N days
       const key = 'ppsgen_popup_' + this.id;
-      const now = Date.now();
-      switch (this.settings.show_to) {
-        case 'first_time_visit':
-          var visitedDataRaw = localStorage.getItem(key + '_visited');
-          var expireDays = parseInt(this.settings.show_to_first_time_visit_days || 0);
-          var expireMs = expireDays > 0 ? expireDays * 86400000 : 0;
-          if (visitedDataRaw) {
-            const visitedTime = parseInt(visitedDataRaw, 10);
-            if (!isNaN(visitedTime)) {
-              if (expireMs === 0 || now - visitedTime < expireMs) {
-                return false;
-              }
-            }
-          }
-          localStorage.setItem(key + '_visited', now);
-          return true;
-        case 'count_times': {
-          const period = this.settings.count_times_mes || 'day';
-          const maxCount = parseInt(this.settings.count_times_num || 0);
-          const periodMs =
-            {
-              hour: 3600000,
-              day: 86400000,
-              week: 604800000,
-              month: 2592000000,
-            }[period] || 86400000;
-          let data;
-          try {
-            data = JSON.parse(localStorage.getItem(key + '_count') || '{}');
-          } catch (e) {
-            data = {};
-          }
-          const last = parseInt(data.last || 0);
-          const count = parseInt(data.count || 0);
-          if (now - last >= periodMs) {
-            data = { count: 1, last: now };
-          } else {
-            if (count >= maxCount) return false;
-            data.count = count + 1;
-            data.last = last || now;
-          }
-          localStorage.setItem(key + '_count', JSON.stringify(data));
-          return true;
+      const actionTime = parseInt(localStorage.getItem(key + '_action'), 10);
+      const expireDays = parseInt(this.settings.show_to_until_make_action_days || 0, 10);
+      if (!actionTime || isNaN(actionTime)) return true;
+      if (expireDays > 0 && Date.now() - actionTime >= expireDays * 86400000) {
+        localStorage.removeItem(key + '_action');
+        return true;
+      }
+      return false;
+    }
+
+    /** "A limited number of times": how often and since when this browser saw it; over = that period is gone */
+    shownTimes() {
+      const periods = { hour: 3600000, day: 86400000, week: 604800000, month: 2592000000 };
+      let data;
+      try {
+        data = JSON.parse(localStorage.getItem('ppsgen_popup_' + this.id + '_count') || '{}') || {};
+      } catch (e) {
+        data = {};
+      }
+      const last = parseInt(data.last || 0, 10) || 0;
+      return { count: parseInt(data.count || 0, 10) || 0, last: last, over: Date.now() - last >= (periods[this.settings.count_times_mes || 'day'] || periods.day) };
+    }
+
+    /** "Only on the first visit" and "A limited number of times": may this browser see the popup (again) now? Only reads */
+    withinLimit() {
+      if (this.settings.show_to === 'first_time_visit') {
+        const seen = parseInt(localStorage.getItem('ppsgen_popup_' + this.id + '_visited'), 10);
+        const days = parseInt(this.settings.show_to_first_time_visit_days || 0, 10);
+        return isNaN(seen) || (days > 0 && Date.now() - seen >= days * 86400000);
+      }
+      if (this.settings.show_to === 'count_times') {
+        const shown = this.shownTimes();
+        return shown.over || shown.count < (parseInt(this.settings.count_times_num || 0, 10) || 0);
+      }
+      return true;
+    }
+
+    /** The popup is on the screen: one showing more (CES 2.3.2; it was counted when the page opened, seen or not) */
+    countShowing() {
+      if (this.$el.hasClass('ppsgenPopupForceshow')) return;
+      const key = 'ppsgen_popup_' + this.id;
+      try {
+        if (this.settings.show_to === 'first_time_visit') {
+          // opened by a link again: the days still go from the first time
+          if (this.withinLimit()) localStorage.setItem(key + '_visited', Date.now());
+        } else if (this.settings.show_to === 'count_times') {
+          const shown = this.shownTimes();
+          localStorage.setItem(key + '_count', JSON.stringify(shown.over ? { count: 1, last: Date.now() } : { count: shown.count + 1, last: shown.last }));
         }
-        case 'until_make_action': {
-          // Free since 2.3.0 (Classic Popup had it for free): until the visitor acts in the popup, then for N days
-          const actionTime = parseInt(localStorage.getItem(key + '_action'), 10);
-          const expireDays = parseInt(this.settings.show_to_until_make_action_days || 0, 10);
-          if (!actionTime || isNaN(actionTime)) return true;
-          if (expireDays > 0 && now - actionTime >= expireDays * 86400000) {
-            localStorage.removeItem(key + '_action');
-            return true;
-          }
-          return false;
-        }
-        default:
-          return true;
+      } catch (e) {}
+    }
+
+    /** The visitor or the site asks for it (a click on its link, CES.open): the limits do not stop it, as they never did */
+    open() {
+      this.asked = true;
+      try {
+        this.show();
+      } finally {
+        this.asked = false;
       }
     }
 
     show(fromQueue) {
-      // "Popups per visit" (Settings › Popups): when the cap is on, popups wanting to show at the same moment go by
-      // their priority, and a popup the visitor has not seen in this visit waits for a free place
-      if (!fromQueue && !this.isVisible && !this.$el.hasClass('ppsgenPopupForceshow') && CesVisit.capped(this)) return;
+      if (!fromQueue && !this.isVisible && !this.$el.hasClass('ppsgenPopupForceshow')) {
+        // seen since the page opened: in another tab, or here by a click
+        if (!this.asked && !this.withinLimit()) return;
+        // "Popups per visit" (Settings › Popups): when the cap is on, popups wanting to show at the same moment go by
+        // their priority, and a popup the visitor has not seen in this visit waits for a free place
+        if (CesVisit.capped(this)) return;
+      }
       jQuery(document).trigger('ppsgenPopupShowAction');
+      // when this browser saw the popup and acted in it before this showing (the statistics)
+      const opens = !this.isVisible;
+      if (opens && window.ppsgenStats) {
+        this.before = {
+          seen: window.ppsgenStats.last(this.id, 'v', this.uniqueKey),
+          acted: window.ppsgenStats.last(this.id, 'a', 'ppsgen_popup_' + this.id + '_action'),
+        };
+      }
       const extResult = this.extend('show');
-      if (extResult !== null) return;
+      if (extResult !== null) {
+        // shown by CES PRO's own show(): the analytics event is sent here for both (CES 2.3.2: with PRO there was none)
+        if (opens && this.isVisible) {
+          this.countShowing();
+          window.ppsgenTrack('ces_popup_view', this.trackData());
+        }
+        return;
+      }
 
       if (this.isVisible) return;
       this.isVisible = true;
+      this.countShowing();
       window.ppsgenTrack('ces_popup_view', this.trackData());
       this.openedAt = Date.now();
       const anim = this.settings.popup_anim_show || '';
@@ -763,7 +788,8 @@ window.ppsgenTrack = window.ppsgenTrack || function (event, data) {
 
       const duration = this.closedAt - this.openedAt;
       this.logEvent('close', {
-        is_bounce: duration < 4000 ? 1 : 0,
+        // closed straight away, nothing done
+        is_bounce: duration < 4000 && !this.showing().acted ? 1 : 0,
         time_on_screen: duration,
       });
     }
@@ -824,10 +850,293 @@ window.ppsgenTrack = window.ppsgenTrack || function (event, data) {
       if (extResult !== null) return extResult;
     }
 
-    logEvent(actionType, extraData = {}) {
-      const extResult = this.extend('logEvent', [actionType, extraData]);
-      if (extResult !== null) return;
+    /**
+     * CES 2.3.2, for the statistics only: whatever the visitor does with the popup is counted by itself, no class and no
+     * setting needed. "Until the visitor acts" and "Close after action" still follow ppsgenPopupActionTrigger. Listeners
+     * are in the capture phase: before a link leaves the page and before a script of the element stops the event.
+     */
+    bindStats() {
+      const root = this.$el[0];
+      const on = (names, fn) => names.forEach((name) => root.addEventListener(name, fn, true));
+      on(['click', 'auxclick'], (e) => this.onClickStats(e));
+      // text copied by hand (a promo code): not what the visitor typed into a field
+      root.addEventListener('copy', (e) => {
+        if (e.target && e.target.closest && e.target.closest('input, textarea')) return;
+        const sel = window.getSelection();
+        if (!sel || !sel.rangeCount || String(sel).trim() === '') return;
+        const range = sel.getRangeAt(0);
+        const within = range.commonAncestorContainer;
+        const own = (within.nodeType === 1 ? within : within.parentElement).closest(PERSONAL);
+        this.countCopy(own ? '' : this.plainText(range.cloneContents()));
+      });
+      // the first touch of a form field in this showing: for the popup and for the form
+      on(['click', 'input', 'change', 'submit'], (e) => {
+        const form = window.ppsgenStats ? window.ppsgenStats.fieldOf(e) : null;
+        if (form && root.contains(form)) this.countStart(form);
+      });
+      // a video: its own player, or a player in a frame (a click inside a frame is only seen as the page losing focus)
+      root.addEventListener(
+        'play',
+        (e) => {
+          const v = e.target;
+          if (v && v.tagName === 'VIDEO' && !v.autoplay) this.countOnce(v, 'video', this.clickLabel(v));
+        },
+        true
+      );
+      let over = null;
+      root.addEventListener('mouseover', (e) => {
+        over = e.target && e.target.tagName === 'IFRAME' ? e.target : null;
+      });
+      window.addEventListener('blur', () => {
+        setTimeout(() => {
+          const f = document.activeElement;
+          const touch = window.matchMedia && window.matchMedia('(hover: none)').matches;
+          if (!this.isVisible || !f || f.tagName !== 'IFRAME' || !root.contains(f) || (f !== over && !touch)) return;
+          let host = '';
+          try {
+            host = new URL(f.src).hostname.replace(/^www\./, '');
+          } catch (err) {}
+          this.countOnce(f, /youtu|vimeo|wistia|dailymotion|loom|vidyard|video|player/i.test(f.src) ? 'video' : 'action', f.title || host);
+        }, 0);
+      });
+    }
 
+    onClickStats(e) {
+      const root = this.$el[0];
+      const el = this.interactive(e.target);
+      if (e.type === 'auxclick') {
+        // the middle button opens a link in a new tab
+        if (e.button !== 1 || !el || el.tagName !== 'A') return;
+      }
+      const t = e.target && e.target.closest ? e.target : root;
+      if (t.closest('.ppsgenPopupClose') || (el && this.closesPopup(el))) return;
+      const inForm = t.closest('.ppsgenFormWrapper') && !t.closest('.ppsgenFormSubmitWrapper');
+      const counts = el && !inForm && !el.closest('.ppsgenPopupActionTrigger');
+      // a link to another page: at once, the page is about to go
+      if (counts && el.tagName === 'A' && /^(?!#|javascript:)./i.test(el.getAttribute('href') || '')) {
+        this.countOnce(el, 'action', this.clickLabel(el), this.kindOf(el));
+        return;
+      }
+      // did the click copy something (a Copy button, a click on a code)? Seen while the click's own scripts run
+      const copied = this.watchCopy();
+      setTimeout(() => {
+        const text = copied();
+        if (text !== null) {
+          // only what is written in the popup itself: never a personal code or link
+          const shown = this.plainText(root).indexOf(text) !== -1;
+          this.countCopy(shown ? text : '');
+        } else if (counts) {
+          this.countOnce(el, 'action', this.clickLabel(el), this.kindOf(el));
+        }
+      }, 0);
+    }
+
+    /** Starts watching for a copy made by a script; the returned function ends it: the copied text, or null */
+    watchCopy() {
+      let text = null;
+      const note = (s) => {
+        text = String(s || '').replace(/\s+/g, ' ').trim();
+      };
+      const onCopy = (e) => {
+        const f = e.target;
+        note(f && typeof f.value === 'string' ? f.value.substring(f.selectionStart || 0, f.selectionEnd || f.value.length) : String(window.getSelection()));
+      };
+      document.addEventListener('copy', onCopy, true);
+      const clip = navigator.clipboard;
+      let own = false;
+      try {
+        if (clip && typeof clip.writeText === 'function' && !Object.prototype.hasOwnProperty.call(clip, 'writeText')) {
+          const real = clip.writeText;
+          clip.writeText = function (s) {
+            note(s);
+            return real.apply(clip, arguments);
+          };
+          own = true;
+        }
+      } catch (err) {}
+      return () => {
+        document.removeEventListener('copy', onCopy, true);
+        if (own) delete clip.writeText;
+        return text;
+      };
+    }
+
+    /**
+     * What a click landed on: a link, a button, anything else that answers a click (its cursor is a hand: cards, doors,
+     * answers, a wheel), a canvas (scratch card); null = an empty place. A CES button is <a><button>: the link.
+     */
+    interactive(target) {
+      const root = this.$el[0];
+      const start = target && target.nodeType === 1 ? target : target && target.parentElement;
+      if (!start || !start.closest || !root.contains(start)) return null;
+      let el = start.closest('a, area, button, summary, label, select, canvas, input, [role="button"], [role="tab"], [role="option"]');
+      if (el && root.contains(el)) {
+        if (el.tagName === 'INPUT' && el.labels && el.labels[0]) el = el.labels[0];
+        return el.closest('a') || el;
+      }
+      const hand = (n) => window.getComputedStyle(n).cursor === 'pointer';
+      if (start === root || !hand(start)) return null;
+      el = start;
+      while (el.parentElement && el.parentElement !== root && hand(el.parentElement)) el = el.parentElement;
+      // the hand comes from the popup itself (its whole surface), not from an element
+      return el.parentElement === root && hand(root) ? null : el;
+    }
+
+    /** "Close the popup" is not an action: the CES button, or a link that calls CES.close() */
+    closesPopup(el) {
+      const close = 'button[data-type="close_popup"]';
+      return el.matches(close) || !!el.querySelector(close) || /CES\.close\s*\(/.test((el.getAttribute('onclick') || '') + (el.getAttribute('href') || ''));
+    }
+
+    /** What kind of an action a click is (the goal of a popup may be one of them) */
+    kindOf(el) {
+      const a = el.closest('a[href]') || el.querySelector('a[href]');
+      const href = a ? a.getAttribute('href') : '';
+      if (/^(tel|sms|callto):/i.test(href)) return 'phone';
+      if (/^mailto:/i.test(href)) return 'email';
+      if (el.closest('[data-quiz], [data-type="quiz_result"]') || el.querySelector('[data-quiz], [data-type="quiz_result"]')) return 'quiz';
+      if (el.tagName === 'CANVAS' || el.closest('[class*="wheel"], [class*="scratch"], [class*="spin"]')) return 'game';
+      let host = '';
+      try {
+        host = new URL(href, window.location.href).hostname;
+      } catch (e) {}
+      return /(^|\.)(facebook|fb|instagram|twitter|x|linkedin|tiktok|youtube|youtu|pinterest|telegram|t|whatsapp|wa|vk|discord|reddit|threads|snapchat|messenger|m)\.(com|net|org|me|be|gg)$/i.test(host) ? 'social' : 'click';
+    }
+
+    /** The text of a part of the popup without what is personal: the visitor's smart tags, their own coupon code */
+    plainText(node) {
+      const copy = node.cloneNode(true);
+      if (copy.querySelectorAll) copy.querySelectorAll(PERSONAL + ', script, style').forEach((n) => n.remove());
+      return String(copy.textContent || '').replace(/\s+/g, ' ').trim();
+    }
+
+    short(text) {
+      const chars = Array.from(text);
+      return chars.length > 60 ? chars.slice(0, 59).join('') + '…' : text;
+    }
+
+    /** What was clicked, for the entry: the text of the link or button, else its label, else where it leads */
+    clickLabel(el) {
+      const img = el.querySelector('img[alt]');
+      const button = el.tagName === 'INPUT' && /^(button|submit)$/.test(el.type) ? el.value : '';
+      const texts = [this.plainText(el), button, el.getAttribute('aria-label'), el.getAttribute('title'), img && img.getAttribute('alt'), (el.getAttribute('href') || '').split(/[?#]/)[0]];
+      return this.short(texts.map((s) => String(s || '').replace(/\s+/g, ' ').trim()).find((s) => s !== '') || '');
+    }
+
+    /** What was already counted while the popup is shown this time */
+    showing() {
+      if (!this.counted || this.counted.at !== this.openedAt) {
+        this.counted = { at: this.openedAt, seen: new Set(), kinds: new Set(), acted: false, started: false };
+      }
+      return this.counted;
+    }
+
+    /** One entry per element and showing */
+    countOnce(key, type, meta, kind) {
+      const now = this.showing();
+      if (now.seen.has(key)) return;
+      now.seen.add(key);
+      this.sendStats(type, { action_meta: meta || '' }, kind);
+    }
+
+    countCopy(text) {
+      this.countOnce('copy:' + text, 'copy', this.short(text));
+    }
+
+    /** "Started filling in" (not an action): once per showing for the popup, and for the form */
+    countStart(form) {
+      const now = this.showing();
+      const own = window[form.getAttribute('data-form-var')] || {};
+      if (!own.form_id || now.seen.has('start:' + own.form_id)) return;
+      now.seen.add('start:' + own.form_id);
+      if (now.started) {
+        // another form of the same showing
+        window.ppsgenStats.send({ mod: 'form', action: 'frontendFormStart', form_id: own.form_id, nonce_code: own.nonce_code });
+        return;
+      }
+      now.started = true;
+      this.sendStats('start', { action_meta: own.form_id });
+    }
+
+    /**
+     * One event of the statistics: view, close, start (a form), action, copy, video, submit. Delivered also when the
+     * click leaves the page. Not through PpsgenPopupExtend.logEvent: CES PRO replaces it with an ordinary request
+     * without what is sent since 2.3.2. A showing with several actions is one conversion: the next ones have "again".
+     */
+    sendStats(type, extraData, kind) {
+      const stats = window.ppsgenStats;
+      if (!stats) return;
+      const now = this.showing();
+      const before = this.before || {};
+      let seen = null;
+      try {
+        seen = localStorage.getItem(this.uniqueKey);
+      } catch (e) {}
+      const data = this.statsData(type, Object.assign({ time_on_screen: this.openedAt ? Date.now() - this.openedAt : 0, is_unique: seen ? 1 : 0 }, extraData));
+      data.mod = 'popup';
+      if (type === 'view') {
+        data.ppsgen_ago = stats.ago(before.seen);
+        stats.mark(this.id, 'v');
+        // the forms the visitor sees with the popup (an A/B variant has its own number)
+        data.ppsgen_forms = {};
+        this.$el[0].querySelectorAll('form.ppsgenForm').forEach((form) => {
+          const id = (window[form.getAttribute('data-form-var')] || {}).form_id;
+          if (!id || id in data.ppsgen_forms) return;
+          data.ppsgen_forms[id] = stats.ago(stats.last('f' + id, 'v'));
+          stats.mark('f' + id, 'v');
+        });
+      } else if (type !== 'start' && type !== 'close') {
+        data.ppsgen_kind = kind || type;
+        if (!now.kinds.has(data.ppsgen_kind)) data.ppsgen_kind_first = 1;
+        now.kinds.add(data.ppsgen_kind);
+        // the goal it reaches (modules/popup/goal.php), once per showing, with the time since the last one
+        const goal = /^(click|phone|email|social)$/.test(data.ppsgen_kind) ? 'click' : /^(copy|submit)$/.test(data.ppsgen_kind) ? data.ppsgen_kind : '';
+        if (goal && !now.seen.has('goal:' + goal)) {
+          now.seen.add('goal:' + goal);
+          data.ppsgen_goal = 1;
+          data.ppsgen_goal_ago = stats.ago(stats.last(this.id, 'g:' + goal));
+          stats.mark(this.id, 'g:' + goal);
+        }
+        if (now.acted) {
+          data.again = 1;
+        } else {
+          data.ppsgen_ago = stats.ago(before.acted);
+          stats.mark(this.id, 'a');
+        }
+        now.acted = true;
+        if (type === 'action' || type === 'copy') this.keepClick();
+      }
+      if (!this.ownLog(type, Object.assign({ is_unique: data.is_unique, time_on_screen: data.time_on_screen }, extraData))) stats.send(data);
+    }
+
+    /**
+     * A PpsgenPopupExtend.logEvent of the site's own code works as before 2.3.2: it is called, and its answer (anything but
+     * null) takes the place of this request. CES PRO's one is known by the request it makes: the same as this, without
+     * what is sent since 2.3.2.
+     */
+    ownLog(type, extraData) {
+      const own = window.PpsgenPopupExtend.logEvent;
+      if (typeof own !== 'function' || /frontendPopupStatsSubmit/.test(Function.prototype.toString.call(own))) return false;
+      return this.extend('logEvent', [type, extraData]) !== null;
+    }
+
+    logEvent(actionType, extraData = {}) {
+      this.sendStats(actionType, extraData);
+    }
+
+    /**
+     * "Count sales" (off by default): an order within 7 days after a click here belongs to this popup. The cookie has the
+     * popup's number and the time, nothing else; a consent plugin (WP Consent API) is asked first.
+     */
+    keepClick() {
+      const cfg = window.ppsgenFrontendAjax || {};
+      // wp_localize_script prints 0 as "0"
+      if (String(cfg.countSales) !== '1' || (typeof window.wp_has_consent === 'function' && !window.wp_has_consent('statistics'))) return;
+      const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = 'ppsgen_popup_click=' + this.id + '.' + Math.floor(Date.now() / 1000) + '; path=' + (cfg.cookiePath || '/') + '; max-age=' + 7 * 86400 + '; SameSite=Lax' + secure;
+    }
+
+    statsData(actionType, extraData = {}) {
       const urlParams = new URLSearchParams(window.location.search);
       const utm = {
         utm_source: urlParams.get('utm_source') || '',
@@ -836,7 +1145,7 @@ window.ppsgenTrack = window.ppsgenTrack || function (event, data) {
         utm_term: urlParams.get('utm_term') || '',
         utm_content: urlParams.get('utm_content') || '',
       };
-      jQuery.post(ppsgenFrontendAjax.url, {
+      return {
         plugin: ppsgenFrontendAjax.prefix,
         mod: window.PpsgenPopupController,
         action: 'frontendPopupStatsSubmit',
@@ -853,7 +1162,7 @@ window.ppsgenTrack = window.ppsgenTrack || function (event, data) {
           url: window.location.href,
           referer: document.referrer,
         },
-      });
+      };
     }
   }
 
@@ -879,7 +1188,7 @@ window.ppsgenTrack = window.ppsgenTrack || function (event, data) {
     }
 
     static showAll() {
-      this.instances.forEach((p) => p.show());
+      this.instances.forEach((p) => p.open());
     }
 
     static hideAllExcept(exceptId) {

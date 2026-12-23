@@ -144,9 +144,12 @@ class EcaViewPpsgen extends BaseViewPpsgen
       'type' => $listType,
     ]);
     if (!empty($data['rows'])) {
+      $chainIds = array_map('intval', array_column($data['rows'], 'id'));
+      CesEmailStatsPpsgen::prime($chainIds);
+      $chainsStats = $model->getChainsStats($chainIds);
       foreach ($data['rows'] as $key => $row) {
         $chainId = (int) ($row['id'] ?? 0);
-        $data['rows'][$key]['stats'] = $model->getChainStats($chainId);
+        $data['rows'][$key]['stats'] = $chainsStats[$chainId] ?? [];
         if ($listType === 'newsletter') {
           $data['rows'][$key]['newsletter'] = [
             'state' => $model->getNewsletterState($chainId),
@@ -415,6 +418,14 @@ class EcaViewPpsgen extends BaseViewPpsgen
     // CES 2.3.0 (B207): sales brought by CES (default), "Email Recent Send" or all orders
     $view = $this->getListRequestText($request, 'conv_view', 'ces');
     $filters['view'] = in_array($view, ['ces', 'recent', 'all'], true) ? $view : 'ces';
+    // CES 2.3.2: the orders of the Stats of a popup, form or email
+    $source = CesStatsTabPpsgen::parseSource((string) $this->getListRequestValue($request, 'ces_src', ''), 'pfas');
+    if ($source && in_array($source[0], ['a', 's'], true)) {
+      $filters['ids'] = CesEmailStatsPpsgen::orderIds(...$source);
+    } elseif ($source) {
+      require_once PPSGEN_PLUGIN_DIR . 'modules/eca/revenue.php';
+      $filters['ids'] = array_map('intval', array_column(CesRevenuePpsgen::ordersOf(...$source), 'conv_id'));
+    }
     $model = $this->getModel();
     $data = $model->getConversions([
       'page' => $page,
@@ -461,6 +472,7 @@ class EcaViewPpsgen extends BaseViewPpsgen
           'i18n' => [
             'reset_step_logs' => __('Reset Step Logs', 'popup-by-supsystic'),
             'reset_step_events' => __('Reset Step Events', 'popup-by-supsystic'),
+            'all_numbers' => __('All numbers', 'popup-by-supsystic'),
             'current_state' => __('Current State', 'popup-by-supsystic'),
             'users_on_this_step' => __('Users on This Step', 'popup-by-supsystic'),
             'waiting_right_now' => __('Waiting Right Now', 'popup-by-supsystic'),
@@ -1138,7 +1150,8 @@ class EcaViewPpsgen extends BaseViewPpsgen
     if (!hash_equals($expectedSignature, $signature)) {
       return false;
     }
-    if ($timestamp < time() - DAY_IN_SECONDS * 7) {
+    // counted as long as a sale may be credited to the email (CES 2.3.2; it was 7 days)
+    if ($timestamp < time() - DAY_IN_SECONDS * CesEmailEventsPpsgen::COUNT_DAYS) {
       return false;
     }
     if ($action == 'open') {
@@ -1210,7 +1223,7 @@ class EcaViewPpsgen extends BaseViewPpsgen
         return;
       }
       if ($data['action'] === 'open') {
-        $this->getModel()->addStepEvents(['contact_id' => $data['contactId'], 'flow_id' => $data['flowId'], 'chain_id' => $data['chainId'], 'step_id' => $data['stepId'], 'event_type' => 'open']);
+        $this->getModel()->addStepEvents(['contact_id' => $data['contactId'], 'flow_id' => $data['flowId'], 'chain_id' => $data['chainId'], 'step_id' => $data['stepId'], 'event_type' => 'open', 'sent_at' => $data['timestamp']]);
         $this->sendPixel();
       }
       if ($data['action'] === 'click') {
@@ -1224,9 +1237,12 @@ class EcaViewPpsgen extends BaseViewPpsgen
           'ip_address' => $data['ip_address'],
           'clicked_url' => $data['clicked_url'],
           'event_type' => 'click',
+          'sent_at' => $data['timestamp'],
         ]);
-        // Whoever clicks a link in our email is that contact on the website too
-        if (!empty($eventId) && function_exists('ppsgen_remember_visitor')) {
+        CesEmailEventsPpsgen::askPage((int) $eventId);
+        // Whoever clicks a link in our email is that contact on the website too: within 7 days after it was sent, as the
+        // email may be passed on
+        if (!empty($eventId) && $data['timestamp'] > time() - DAY_IN_SECONDS * CesEmailEventsPpsgen::KNOWN_DAYS && function_exists('ppsgen_remember_visitor')) {
           ppsgen_remember_visitor((int) $data['contactId']);
         }
         if (!empty($eventId)) {
@@ -1279,18 +1295,9 @@ class EcaViewPpsgen extends BaseViewPpsgen
   }
   public function renderEcaEditChainStats($params)
   {
-    $request = $this->getFrame()->core('request');
     $chainId = !empty($params['obj_id']) ? (int) $params['obj_id'] : 0;
-    $groupBy = $this->getListRequestText($request, 'chain_stats_group', 'day');
-    $range = $this->getListRequestInt($request, 'chain_stats_range', 30, 1);
-    $groupBy = in_array($groupBy, ['day', 'week', 'month', 'year'], true) ? $groupBy : 'day';
-    $range = in_array($range, [7, 30, 365], true) ? $range : 30;
     $this->assign('chainStats', $this->getModel()->getChainStats($chainId));
-    $this->assign('chainEngagement', $this->getModel()->getChainEngagement($chainId));
     $this->assign('subjectTest', $this->getModel()->getSubjectTest($chainId));
-    $this->assign('chainTrend', $this->getModel()->getChainTrend($chainId, $groupBy, $range));
-    $this->assign('chainTrendGroup', $groupBy);
-    $this->assign('chainTrendRange', $range);
     $html = $this->renderTpl('chain_edit_stats', 'eca');
     return $html;
   }

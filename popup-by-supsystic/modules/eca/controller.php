@@ -552,12 +552,8 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
       if (empty($step_id)) {
         wp_send_json_error();
       }
-      $trendGroup = $request->getVar('step_stats_group', 'post');
-      $trendRange = (int) $request->getVar('step_stats_range', 'post');
-      $trendGroup = in_array($trendGroup, ['day', 'week', 'month', 'year'], true) ? $trendGroup : 'day';
-      $trendRange = in_array($trendRange, [7, 30, 365], true) ? $trendRange : 30;
       $model = $this->getModel();
-      $res = $model->getChainStepData($step_id, $trendGroup, $trendRange);
+      $res = $model->getChainStepData($step_id);
       $resModel = $model->getStatus();
       $resModelMsg = $model->getMessage();
     if ($resModel == 'error') {
@@ -588,6 +584,49 @@ class EcaControllerPpsgen extends BaseControllerPpsgen
       wp_send_json_error();
     }
     wp_send_json_success($res);
+  }
+
+  /** [kind, id, period] of a request of the Stats tab: administrators only */
+  protected function statsRequest(): array
+  {
+    check_ajax_referer('ppsgenAjaxNonce', 'nonce_code');
+    $request = $this->getFrame()->core('request');
+    $id = absint($request->getVar('obj', 'post'));
+    if (!current_user_can('manage_options') || !$id) {
+      wp_send_json_error();
+    }
+    return [$request->getVar('kind', 'post') === 's' ? 's' : 'a', $id, absint($request->getVar('period', 'post'))];
+  }
+
+  /** The Stats of a newsletter, an automation or a step (CES 2.3.2) */
+  public function statsTab()
+  {
+    wp_send_json_success(CesEmailStatsTabPpsgen::data(...$this->statsRequest()));
+  }
+
+  public function statsCsv()
+  {
+    [$kind, $id, $period] = $this->statsRequest();
+    wp_send_json_success(['name' => 'ces-' . ($kind === 's' ? 'email' : 'campaign') . "-{$id}-" . ($period ? $period . 'd-' : 'all-') . current_time('Y-m-d') . '.csv', 'csv' => CesEmailStatsTabPpsgen::csv($kind, $id, $period)]);
+  }
+
+  /** "Count sales" in the card of sales */
+  public function statsSales()
+  {
+    $request = $this->statsRequest();
+    CesSalesPpsgen::set((string) $this->getFrame()->core('request')->getVar('on', 'post') === '1');
+    wp_send_json_success(CesEmailStatsTabPpsgen::data(...$request));
+  }
+
+  /** "Send to them": a draft copy of the newsletter for those who did not open it */
+  public function statsQuiet()
+  {
+    [, $id] = $this->statsRequest();
+    $copy = CesEmailStatsTabPpsgen::copyForQuiet($id);
+    if (!$copy) {
+      wp_send_json_error();
+    }
+    wp_send_json_success(['url' => admin_url('admin.php?page=ppsgen&tab=eca_chain_edit&id=' . $copy)]);
   }
 
   public function resetChainStepLogs()

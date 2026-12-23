@@ -554,128 +554,89 @@ class EcaModelPpsgen extends BaseModelPpsgen
     ];
   }
 
-  /**
-   * CES 2.3.0 Stats cards: how many people an automation or newsletter reached and how many of them opened / clicked
-   * (distinct contacts; opens and clicks flagged as suspicious, e.g. by mail scanners, are left out).
-   */
+  /** People an automation or newsletter reached, and of them opened / clicked (CesEmailStatsPpsgen) */
   public function getChainEngagement(int $chainId): array
   {
-    global $wpdb;
-    $out = ['reached' => 0, 'opened' => 0, 'clicked' => 0];
-    if ($chainId <= 0) {
-      return $out;
-    }
-    $out['reached'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(DISTINCT contact_id) FROM {$wpdb->prefix}ppsgen_eca_flow_logs WHERE chain_id = %d AND status = 'success'", $chainId));
-    $row = $wpdb->get_row($wpdb->prepare(
-      "SELECT COUNT(DISTINCT CASE WHEN event_type = 'open' AND is_suspicious = 0 THEN contact_id END) AS opened,
-              COUNT(DISTINCT CASE WHEN event_type = 'click' AND is_suspicious = 0 THEN contact_id END) AS clicked
-      FROM {$wpdb->prefix}ppsgen_eca_step_events WHERE chain_id = %d",
-      $chainId
-    ), ARRAY_A);
-    $out['opened'] = (int) ($row['opened'] ?? 0);
-    $out['clicked'] = (int) ($row['clicked'] ?? 0);
-    return $out;
+    $n = $chainId > 0 ? CesEmailStatsPpsgen::chains([$chainId])[$chainId] : CesEmailStatsPpsgen::NONE;
+    return ['reached' => $n['delivered'], 'opened' => $n['opened'], 'clicked' => $n['clicked'], 'opened_by_mail_app' => $n['app']];
   }
 
   public function getChainStats($chainId): array
   {
-    global $wpdb;
-
     $chainId = (int) $chainId;
-    if (empty($chainId)) {
-      return [];
-    }
-
-    $eventStats = $wpdb->get_row($wpdb->prepare(
-      "SELECT
-        COUNT(*) AS total_events,
-        SUM(CASE WHEN event_type = 'open' THEN 1 ELSE 0 END) AS event_open,
-        SUM(CASE WHEN event_type = 'click' THEN 1 ELSE 0 END) AS event_click,
-        COUNT(DISTINCT CASE WHEN event_type = 'open' THEN contact_id END) AS unique_event_open,
-        COUNT(DISTINCT CASE WHEN event_type = 'open' AND is_suspicious = 1 THEN contact_id END) AS suspicious_unique_event_open,
-        SUM(CASE WHEN event_type = 'open' AND is_suspicious = 1 THEN 1 ELSE 0 END) AS suspicious_event_open,
-        SUM(CASE WHEN event_type = 'open' AND is_suspicious = 0 THEN 1 ELSE 0 END) AS live_event_open,
-        SUM(CASE WHEN event_type = 'click' AND is_suspicious = 1 THEN 1 ELSE 0 END) AS suspicious_event_click,
-        SUM(CASE WHEN event_type = 'click' AND is_suspicious = 0 THEN 1 ELSE 0 END) AS live_event_click
-      FROM {$wpdb->prefix}ppsgen_eca_step_events
-      WHERE chain_id = %d",
-      $chainId
-    ), ARRAY_A);
-    $eventStats = is_array($eventStats) ? $eventStats : [];
-
-    $stats = [
-      'total' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_eca_flow WHERE chain_id = %d", $chainId)),
-      'processing' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_eca_flow WHERE chain_id = %d AND status = 'active'", $chainId)),
-      'finished' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_eca_flow WHERE chain_id = %d AND status = 'finished'", $chainId)),
-      'exited' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_eca_flow WHERE chain_id = %d AND status = 'exited'", $chainId)),
-      'unsubscribed' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_eca_flow WHERE chain_id = %d AND status = 'unsubscribed'", $chainId)),
-      'total_letters' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_eca_flow_logs WHERE chain_id = %d AND status = 'success'", $chainId)),
-      'total_events' => (int) ($eventStats['total_events'] ?? 0),
-      'event_open' => (int) ($eventStats['event_open'] ?? 0),
-      'event_click' => (int) ($eventStats['event_click'] ?? 0),
-      'unique_event_open' => (int) ($eventStats['unique_event_open'] ?? 0),
-      'suspicious_unique_event_open' => (int) ($eventStats['suspicious_unique_event_open'] ?? 0),
-      'suspicious_event_open' => (int) ($eventStats['suspicious_event_open'] ?? 0),
-      'live_event_open' => (int) ($eventStats['live_event_open'] ?? 0),
-      'suspicious_event_click' => (int) ($eventStats['suspicious_event_click'] ?? 0),
-      'live_event_click' => (int) ($eventStats['live_event_click'] ?? 0),
-    ];
-    // B220 list counters: people who got an email, and of them who opened / clicked (suspicious left out)
-    $eng = $this->getChainEngagement($chainId);
-    $stats['reached'] = (int) $eng['reached'];
-    $stats['opened_live'] = (int) $eng['opened'];
-    $stats['clicked_live'] = (int) $eng['clicked'];
-
-    return array_merge($stats, $this->getPaidConversionStats('chain_id', $chainId));
+    return $chainId ? $this->getChainsStats([$chainId])[$chainId] : [];
   }
 
-  // Money taken: paid and completed (a WooCommerce order moves from paid to completed and stays revenue); refunded,
-  // cancelled, failed and pending do not count (CES 2.3.0: completed rows saved before count too)
-  protected function getPaidConversionStats(string $scopeColumn, int $scopeId): array
+  /** The numbers of several newsletters and automations: as many queries for a whole list as for one of them */
+  public function getChainsStats(array $chainIds): array
   {
     global $wpdb;
-
-    $emptyStats = [
-      'conversion_paid_total' => 0,
-      'conversion_paid_contacts' => 0,
-      'conversion_paid_emails' => 0,
-      'conversion_paid_value_label' => '0',
-    ];
-    if (!in_array($scopeColumn, ['chain_id', 'step_id'], true) || empty($scopeId)) {
-      return $emptyStats;
+    $chainIds = array_values(array_unique(array_filter(array_map('intval', $chainIds))));
+    if (!$chainIds) {
+      return [];
     }
-    if (!$this->getFrame()->core('installer')->exist('ppsgen_eca_conversions')) {
-      return $emptyStats;
+    $in = implode(',', $chainIds);
+    $flows = [];
+    $events = [];
+    // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- integers
+    foreach ((array) $wpdb->get_results("SELECT chain_id, status, COUNT(*) AS n FROM {$wpdb->prefix}ppsgen_eca_flow WHERE chain_id IN ({$in}) GROUP BY chain_id, status", ARRAY_A) as $r) {
+      $flows[(int) $r['chain_id']][(string) $r['status']] = (int) $r['n'];
     }
-
-    $totalRow = $wpdb->get_row($wpdb->prepare(
-      "SELECT
-        COUNT(*) AS total,
-        COUNT(DISTINCT CASE WHEN contact_id > 0 THEN contact_id ELSE NULL END) AS contacts,
-        COUNT(DISTINCT NULLIF(conversion_email, '')) AS emails
-      FROM {$wpdb->prefix}ppsgen_eca_conversions
-      WHERE {$scopeColumn} = %d AND status IN ('paid', 'completed')",
-      $scopeId,
-    ), ARRAY_A);
-    if (empty($totalRow) || empty($totalRow['total'])) {
-      return $emptyStats;
+    foreach ((array) $wpdb->get_results("SELECT chain_id,
+        COUNT(*) AS total_events,
+        SUM(event_type = 'open') AS event_open,
+        SUM(event_type = 'click') AS event_click,
+        COUNT(DISTINCT CASE WHEN event_type = 'open' THEN contact_id END) AS unique_event_open,
+        COUNT(DISTINCT CASE WHEN event_type = 'open' AND is_suspicious = 1 THEN contact_id END) AS suspicious_unique_event_open,
+        SUM(event_type = 'open' AND is_suspicious = 1) AS suspicious_event_open,
+        SUM(event_type = 'open' AND is_suspicious = 0) AS live_event_open,
+        SUM(event_type = 'click' AND is_suspicious = 1) AS suspicious_event_click,
+        SUM(event_type = 'click' AND is_suspicious = 0) AS live_event_click
+      FROM {$wpdb->prefix}ppsgen_eca_step_events WHERE chain_id IN ({$in}) GROUP BY chain_id", ARRAY_A) as $r) {
+      $events[(int) $r['chain_id']] = array_map('intval', $r);
     }
+    // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+    $people = CesEmailStatsPpsgen::chains($chainIds);
+    $sales = $this->paidConversionStats('chain_id', $chainIds);
+    $out = [];
+    foreach ($chainIds as $id) {
+      $f = $flows[$id] ?? [];
+      $e = $events[$id] ?? [];
+      $n = $people[$id];
+      $out[$id] = [
+        'total' => array_sum($f),
+        'processing' => $f['active'] ?? 0,
+        'finished' => $f['finished'] ?? 0,
+        'exited' => $f['exited'] ?? 0,
+        'unsubscribed' => $f['unsubscribed'] ?? 0,
+        // emails the mail server took; people who got at least one, opened, clicked
+        'total_letters' => $n['letters'],
+        'reached' => $n['delivered'],
+        'bounced' => $n['bounced'],
+        'opened_live' => $n['opened'],
+        'opened_by_mail_app' => $n['app'],
+        'clicked_live' => $n['clicked'],
+      ];
+      foreach (['total_events', 'event_open', 'event_click', 'unique_event_open', 'suspicious_unique_event_open', 'suspicious_event_open', 'live_event_open', 'suspicious_event_click', 'live_event_click'] as $key) {
+        $out[$id][$key] = $e[$key] ?? 0;
+      }
+      $out[$id] += $sales[$id];
+    }
+    return $out;
+  }
 
-    $valueRows = $wpdb->get_results($wpdb->prepare(
-      "SELECT currency, COALESCE(SUM(value), 0) AS total_value
-      FROM {$wpdb->prefix}ppsgen_eca_conversions
-      WHERE {$scopeColumn} = %d AND status IN ('paid', 'completed')
-      GROUP BY currency
-      ORDER BY currency ASC",
-      $scopeId,
-    ), ARRAY_A);
-
-    return [
-      'conversion_paid_total' => (int) ($totalRow['total'] ?? 0),
-      'conversion_paid_contacts' => (int) ($totalRow['contacts'] ?? 0),
-      'conversion_paid_emails' => (int) ($totalRow['emails'] ?? 0),
-      'conversion_paid_value_label' => $this->formatConversionValueSummary(is_array($valueRows) ? $valueRows : []),
-    ];
+  /** Paid orders after a click in the email; conversion_helped = those without a click, not part of the others */
+  protected function paidConversionStats(string $by, array $ids): array
+  {
+    $out = [];
+    foreach (CesEmailStatsPpsgen::sales($by, $ids) as $id => $s) {
+      $values = [];
+      foreach ($s['values'] as $currency => $value) {
+        $values[] = ['currency' => $currency, 'total_value' => $value];
+      }
+      $out[$id] = ['conversion_paid_total' => $s['orders'], 'conversion_paid_contacts' => $s['buyers'], 'conversion_paid_emails' => $s['emails'], 'conversion_paid_value_label' => $this->formatConversionValueSummary($values), 'conversion_helped' => $s['helped']];
+    }
+    return $out;
   }
 
   protected function formatConversionValueSummary(array $valueRows): string
@@ -691,220 +652,6 @@ class EcaModelPpsgen extends BaseModelPpsgen
     }
     return !empty($parts) ? implode(' | ', $parts) : '0';
   }
-
-  protected function getTrendBuckets(string $groupBy, int $range, array $metricKeys): array
-  {
-    $buckets = [];
-    $today = current_time('timestamp');
-
-      if ($groupBy === 'year') {
-        for ($i = $range - 1; $i >= 0; $i--) {
-          $ts = strtotime("-{$i} year", $today);
-          $key = wp_date('Y-01-01', $ts);
-          $buckets[$key] = array_merge(['label' => wp_date('Y', $ts)], array_fill_keys($metricKeys, 0));
-        }
-        return $buckets;
-      }
-
-      if ($groupBy === 'month') {
-        for ($i = $range - 1; $i >= 0; $i--) {
-          $ts = strtotime("-{$i} month", $today);
-          $key = wp_date('Y-m-01', $ts);
-          $buckets[$key] = array_merge(['label' => wp_date('M Y', $ts)], array_fill_keys($metricKeys, 0));
-        }
-        return $buckets;
-      }
-
-      if ($groupBy === 'week') {
-        $monday = strtotime('monday this week', $today);
-        for ($i = $range - 1; $i >= 0; $i--) {
-          $ts = strtotime('-' . $i . ' week', $monday);
-          $key = wp_date('Y-m-d', $ts);
-          $buckets[$key] = array_merge(['label' => wp_date('d M', $ts)], array_fill_keys($metricKeys, 0));
-        }
-        return $buckets;
-      }
-
-      for ($i = $range - 1; $i >= 0; $i--) {
-        $ts = strtotime("-{$i} day", $today);
-        $key = wp_date('Y-m-d', $ts);
-        $buckets[$key] = array_merge(['label' => wp_date('d M', $ts)], array_fill_keys($metricKeys, 0));
-      }
-
-      return $buckets;
-    }
-
-    protected function getTrendBucketSql(string $columnName, string $groupBy): string
-    {
-      if ($groupBy === 'year') {
-        return "DATE_FORMAT({$columnName}, '%Y-01-01')";
-      }
-      if ($groupBy === 'month') {
-        return "DATE_FORMAT({$columnName}, '%Y-%m-01')";
-      }
-      if ($groupBy === 'week') {
-        return "DATE_SUB(DATE({$columnName}), INTERVAL WEEKDAY({$columnName}) DAY)";
-      }
-      return "DATE({$columnName})";
-    }
-
-    protected function getTrendBucketCount(string $groupBy, int $range): int
-    {
-      if ($groupBy === 'year') {
-        return min(5, max(2, (int) ceil($range / 365)));
-      }
-      if ($groupBy === 'month') {
-        return min(12, max(3, (int) ceil($range / 30)));
-      }
-      if ($groupBy === 'week') {
-        return min(16, max(4, (int) ceil($range / 7)));
-      }
-      return $range;
-    }
-
-    public function getChainTrend(int $chainId, string $groupBy = 'day', int $range = 30): array
-    {
-      global $wpdb;
-
-      $chainId = (int) $chainId;
-      if (empty($chainId)) {
-        return [];
-      }
-
-      $groupBy = in_array($groupBy, ['day', 'week', 'month', 'year'], true) ? $groupBy : 'day';
-      $range = in_array($range, [7, 30, 365], true) ? $range : 30;
-      $metricKeys = ['entries', 'emails_sent', 'opens', 'clicks'];
-      $buckets = $this->getTrendBuckets($groupBy, $this->getTrendBucketCount($groupBy, $range), $metricKeys);
-      $keys = array_keys($buckets);
-      $dateFrom = reset($keys);
-
-      $flowLogsBucketSql = $this->getTrendBucketSql('run_at', $groupBy);
-      $eventBucketSql = $this->getTrendBucketSql('created_at', $groupBy);
-
-      $logRows = $wpdb->get_results(
-        $wpdb->prepare(
-          "SELECT
-            {$flowLogsBucketSql} AS bucket_key,
-            SUM(CASE WHEN status = 'entry' THEN 1 ELSE 0 END) AS entries,
-            SUM(CASE WHEN status IN ('success', 'success_finished') THEN 1 ELSE 0 END) AS emails_sent
-          FROM {$wpdb->prefix}ppsgen_eca_flow_logs
-          WHERE chain_id = %d AND run_at >= %s
-          GROUP BY bucket_key
-          ORDER BY bucket_key ASC",
-          $chainId,
-          $dateFrom . ' 00:00:00',
-        ),
-        ARRAY_A,
-      );
-
-      foreach ($logRows as $row) {
-        $bucketKey = (string) ($row['bucket_key'] ?? '');
-        if (!isset($buckets[$bucketKey])) {
-          continue;
-        }
-        $buckets[$bucketKey]['entries'] = (int) ($row['entries'] ?? 0);
-        $buckets[$bucketKey]['emails_sent'] = (int) ($row['emails_sent'] ?? 0);
-      }
-
-      $eventRows = $wpdb->get_results(
-        $wpdb->prepare(
-          "SELECT
-            {$eventBucketSql} AS bucket_key,
-            SUM(CASE WHEN event_type = 'open' THEN 1 ELSE 0 END) AS opens,
-            SUM(CASE WHEN event_type = 'click' THEN 1 ELSE 0 END) AS clicks
-          FROM {$wpdb->prefix}ppsgen_eca_step_events
-          WHERE chain_id = %d AND created_at >= %s
-          GROUP BY bucket_key
-          ORDER BY bucket_key ASC",
-          $chainId,
-          $dateFrom . ' 00:00:00',
-        ),
-        ARRAY_A,
-      );
-
-      foreach ($eventRows as $row) {
-        $bucketKey = (string) ($row['bucket_key'] ?? '');
-        if (!isset($buckets[$bucketKey])) {
-          continue;
-        }
-        $buckets[$bucketKey]['opens'] = (int) ($row['opens'] ?? 0);
-        $buckets[$bucketKey]['clicks'] = (int) ($row['clicks'] ?? 0);
-      }
-
-      return array_values($buckets);
-    }
-
-    public function getChainStepTrend(int $stepId, string $groupBy = 'day', int $range = 30): array
-    {
-      global $wpdb;
-
-      $stepId = (int) $stepId;
-      if (empty($stepId)) {
-        return [];
-      }
-
-      $groupBy = in_array($groupBy, ['day', 'week', 'month', 'year'], true) ? $groupBy : 'day';
-      $range = in_array($range, [7, 30, 365], true) ? $range : 30;
-      $metricKeys = ['emails_sent', 'opens', 'clicks', 'unsubscribed'];
-      $buckets = $this->getTrendBuckets($groupBy, $this->getTrendBucketCount($groupBy, $range), $metricKeys);
-      $keys = array_keys($buckets);
-      $dateFrom = reset($keys);
-
-      $flowLogsBucketSql = $this->getTrendBucketSql('run_at', $groupBy);
-      $eventBucketSql = $this->getTrendBucketSql('created_at', $groupBy);
-
-      $logRows = $wpdb->get_results(
-        $wpdb->prepare(
-          "SELECT
-            {$flowLogsBucketSql} AS bucket_key,
-            SUM(CASE WHEN status IN ('success', 'success_finished') THEN 1 ELSE 0 END) AS emails_sent,
-            SUM(CASE WHEN status = 'unsubscribed' THEN 1 ELSE 0 END) AS unsubscribed
-          FROM {$wpdb->prefix}ppsgen_eca_flow_logs
-          WHERE step_id = %d AND run_at >= %s
-          GROUP BY bucket_key
-          ORDER BY bucket_key ASC",
-          $stepId,
-          $dateFrom . ' 00:00:00',
-        ),
-        ARRAY_A,
-      );
-
-      foreach ($logRows as $row) {
-        $bucketKey = (string) ($row['bucket_key'] ?? '');
-        if (!isset($buckets[$bucketKey])) {
-          continue;
-        }
-        $buckets[$bucketKey]['emails_sent'] = (int) ($row['emails_sent'] ?? 0);
-        $buckets[$bucketKey]['unsubscribed'] = (int) ($row['unsubscribed'] ?? 0);
-      }
-
-      $eventRows = $wpdb->get_results(
-        $wpdb->prepare(
-          "SELECT
-            {$eventBucketSql} AS bucket_key,
-            SUM(CASE WHEN event_type = 'open' THEN 1 ELSE 0 END) AS opens,
-            SUM(CASE WHEN event_type = 'click' THEN 1 ELSE 0 END) AS clicks
-          FROM {$wpdb->prefix}ppsgen_eca_step_events
-          WHERE step_id = %d AND created_at >= %s
-          GROUP BY bucket_key
-          ORDER BY bucket_key ASC",
-          $stepId,
-          $dateFrom . ' 00:00:00',
-        ),
-        ARRAY_A,
-      );
-
-      foreach ($eventRows as $row) {
-        $bucketKey = (string) ($row['bucket_key'] ?? '');
-        if (!isset($buckets[$bucketKey])) {
-          continue;
-        }
-        $buckets[$bucketKey]['opens'] = (int) ($row['opens'] ?? 0);
-        $buckets[$bucketKey]['clicks'] = (int) ($row['clicks'] ?? 0);
-      }
-
-      return array_values($buckets);
-    }
 
   public function getFlows(array $args): array
   {
@@ -1374,7 +1121,8 @@ class EcaModelPpsgen extends BaseModelPpsgen
       $days = class_exists('CesRevenuePpsgen') ? (int) CesRevenuePpsgen::WINDOW_DAYS : 30;
       $byForm = "({$t}.contact_id > 0 AND EXISTS (SELECT 1 FROM {$subs} s WHERE s.contact_id = {$t}.contact_id AND s.created_date <= {$t}.converted_at AND s.created_date >= DATE_SUB({$t}.converted_at, INTERVAL {$days} DAY)))";
     }
-    return "({$byEmail} OR {$byForm})";
+    $byClick = CesSalesPpsgen::columnReady(false) ? "{$t}.popup_id > 0" : '0';
+    return "({$byEmail} OR {$byForm} OR {$byClick})";
   }
 
   protected function buildConversionsWhereSql(array $filters): array
@@ -1385,6 +1133,9 @@ class EcaModelPpsgen extends BaseModelPpsgen
     if (!empty($filters['id'])) {
       $whereParts[] = 'id = %d';
       $params[] = (int) $filters['id'];
+    }
+    if (isset($filters['ids']) && is_array($filters['ids'])) {
+      $whereParts[] = $filters['ids'] ? 'id IN (' . implode(',', array_map('intval', $filters['ids'])) . ')' : '1=0';
     }
     if (!empty($filters['contact_id'])) {
       $whereParts[] = 'contact_id = %d';
@@ -1796,7 +1547,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
     return false;
   }
 
-    public function getChainStepData($step_id, string $trendGroup = 'day', int $trendRange = 30)
+    public function getChainStepData($step_id)
     {
       if (!empty($step_id)) {
         global $wpdb;
@@ -1831,9 +1582,6 @@ class EcaModelPpsgen extends BaseModelPpsgen
           'stepFields' => !empty($fieldsByKey) ? $fieldsByKey : [],
           'stepFieldsContainerHtml' => !empty($fieldsContainerHtml) ? $fieldsContainerHtml : '',
           'stepStats' => $this->getChainStepStats($step_id),
-          'stepTrend' => $this->getChainStepTrend((int) $step_id, $trendGroup, $trendRange),
-          'stepTrendGroup' => $trendGroup,
-          'stepTrendRange' => $trendRange,
         ];
         return $res;
       }
@@ -1842,66 +1590,84 @@ class EcaModelPpsgen extends BaseModelPpsgen
 
   public function getChainStepStats($step_id): array
   {
-    global $wpdb;
-
     $step_id = (int) $step_id;
-    if (empty($step_id)) {
+    if (!$step_id) {
       return [];
     }
+    // a page asks for the steps of an automation one after another: they are read together, each is given once
+    static $read = [];
+    static $at = 0;
+    if (!isset($read[$step_id]) || time() - $at > 2) {
+      global $wpdb;
+      $ids = array_map('intval', (array) $wpdb->get_col($wpdb->prepare("SELECT s.id FROM {$wpdb->prefix}ppsgen_eca_chain_step s INNER JOIN {$wpdb->prefix}ppsgen_eca_chain_step own ON own.chain_id = s.chain_id WHERE own.id = %d", $step_id)));
+      $read = $this->getStepsStats($ids ?: [$step_id]);
+      $at = time();
+    }
+    $stats = $read[$step_id] ?? [];
+    unset($read[$step_id]);
+    return $stats;
+  }
 
-    $stats = [
-      'current_total' => 0,
-      'current_waiting' => 0,
-      'current_processing' => 0,
-      'completed_contacts' => 0,
-      'sent_total' => 0,
-      'finished_on_step' => 0,
-      'skipped_contacts' => 0,
-      'condition_false_contacts' => 0,
-      'condition_false_total' => 0,
-      'exited_on_step' => 0,
-      'unsubscribed_on_step' => 0,
-      'errors_total' => 0,
-      'events_total' => 0,
-      'open_total' => 0,
-      'open_suspicious_total' => 0,
-      'open_live_total' => 0,
-      'open_unique' => 0,
-      'click_total' => 0,
-      'click_suspicious_total' => 0,
-      'click_live_total' => 0,
-      'click_unique' => 0,
-      'engaged_contacts' => 0,
-    ];
-
-    $stats['current_total'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_eca_flow WHERE current_step_id = %d AND status = 'active'", $step_id));
-    $stats['current_waiting'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_eca_flow WHERE current_step_id = %d AND status = 'active' AND cron_status = 'waiting'", $step_id));
-    $stats['current_processing'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_eca_flow WHERE current_step_id = %d AND status = 'active' AND cron_status = 'processing'", $step_id));
-    $stats['completed_contacts'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(DISTINCT flow_id) FROM {$wpdb->prefix}ppsgen_eca_flow_logs WHERE step_id = %d AND status IN ('success', 'success_finished')", $step_id));
-    $stats['sent_total'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_eca_flow_logs WHERE step_id = %d AND status = 'success'", $step_id));
-    $stats['finished_on_step'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(DISTINCT flow_id) FROM {$wpdb->prefix}ppsgen_eca_flow_logs WHERE step_id = %d AND status = 'success_finished'", $step_id));
-    $stats['skipped_contacts'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(DISTINCT flow_id) FROM {$wpdb->prefix}ppsgen_eca_flow_logs WHERE step_id = %d AND status = 'skipped'", $step_id));
-    $stats['condition_false_contacts'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(DISTINCT flow_id) FROM {$wpdb->prefix}ppsgen_eca_flow_logs WHERE step_id = %d AND status = 'condition_false'", $step_id));
-    $stats['condition_false_total'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_eca_flow_logs WHERE step_id = %d AND status = 'condition_false'", $step_id));
-    $stats['exited_on_step'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(DISTINCT flow_id) FROM {$wpdb->prefix}ppsgen_eca_flow_logs WHERE step_id = %d AND status = 'exit'", $step_id));
-    $stats['unsubscribed_on_step'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(DISTINCT flow_id) FROM {$wpdb->prefix}ppsgen_eca_flow_logs WHERE step_id = %d AND status = 'unsubscribed'", $step_id));
-    $stats['errors_total'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_eca_flow_logs WHERE step_id = %d AND status = 'error'", $step_id));
-    $stats['events_total'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_eca_step_events WHERE step_id = %d", $step_id));
-    $stats['open_total'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_eca_step_events WHERE step_id = %d AND event_type = 'open'", $step_id));
-    $stats['open_suspicious_total'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_eca_step_events WHERE step_id = %d AND event_type = 'open' AND is_suspicious = 1", $step_id));
-    $stats['open_live_total'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_eca_step_events WHERE step_id = %d AND event_type = 'open' AND is_suspicious = 0", $step_id));
-    $stats['open_unique'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(DISTINCT contact_id) FROM {$wpdb->prefix}ppsgen_eca_step_events WHERE step_id = %d AND event_type = 'open'", $step_id));
-    $stats['click_total'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_eca_step_events WHERE step_id = %d AND event_type = 'click'", $step_id));
-    $stats['click_suspicious_total'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_eca_step_events WHERE step_id = %d AND event_type = 'click' AND is_suspicious = 1", $step_id));
-    $stats['click_live_total'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ppsgen_eca_step_events WHERE step_id = %d AND event_type = 'click' AND is_suspicious = 0", $step_id));
-    $stats['click_unique'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(DISTINCT contact_id) FROM {$wpdb->prefix}ppsgen_eca_step_events WHERE step_id = %d AND event_type = 'click'", $step_id));
-    $stats['engaged_contacts'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(DISTINCT contact_id) FROM {$wpdb->prefix}ppsgen_eca_step_events WHERE step_id = %d", $step_id));
-    // B220 step card: distinct people who opened / clicked, suspicious opens and clicks (mail scanners) left out
-    $live = $wpdb->get_row($wpdb->prepare("SELECT COUNT(DISTINCT CASE WHEN event_type = 'open' AND is_suspicious = 0 THEN contact_id END) AS o, COUNT(DISTINCT CASE WHEN event_type = 'click' AND is_suspicious = 0 THEN contact_id END) AS c FROM {$wpdb->prefix}ppsgen_eca_step_events WHERE step_id = %d", $step_id), ARRAY_A);
-    $stats['open_unique_live'] = (int) ($live['o'] ?? 0);
-    $stats['click_unique_live'] = (int) ($live['c'] ?? 0);
-
-    return array_merge($stats, $this->getPaidConversionStats('step_id', $step_id));
+  /** [step id => its numbers]: five queries for any number of steps */
+  public function getStepsStats(array $stepIds): array
+  {
+    global $wpdb;
+    $stepIds = array_values(array_unique(array_filter(array_map('intval', $stepIds))));
+    if (!$stepIds) {
+      return [];
+    }
+    $in = implode(',', $stepIds);
+    $p = $wpdb->prefix;
+    $rows = static function (string $sql) use ($wpdb): array {
+      $out = [];
+      foreach ((array) $wpdb->get_results($sql, ARRAY_A) as $r) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- integers only
+        $id = (int) $r['id'];
+        unset($r['id']);
+        $out[$id] = array_map('intval', $r);
+      }
+      return $out;
+    };
+    $flows = $rows("SELECT current_step_id AS id, COUNT(*) AS current_total, SUM(cron_status = 'waiting') AS current_waiting, SUM(cron_status = 'processing') AS current_processing FROM {$p}ppsgen_eca_flow WHERE current_step_id IN ({$in}) AND status = 'active' GROUP BY current_step_id");
+    $logs = $rows("SELECT step_id AS id,
+        COUNT(DISTINCT CASE WHEN status IN ('success', 'success_finished') THEN flow_id END) AS completed_contacts,
+        COUNT(DISTINCT CASE WHEN status = 'success_finished' THEN flow_id END) AS finished_on_step,
+        COUNT(DISTINCT CASE WHEN status = 'skipped' THEN flow_id END) AS skipped_contacts,
+        COUNT(DISTINCT CASE WHEN status = 'condition_false' THEN flow_id END) AS condition_false_contacts,
+        SUM(status = 'condition_false') AS condition_false_total,
+        COUNT(DISTINCT CASE WHEN status = 'exit' THEN flow_id END) AS exited_on_step,
+        COUNT(DISTINCT CASE WHEN status = 'unsubscribed' THEN flow_id END) AS unsubscribed_on_step,
+        SUM(status = 'error') AS errors_total,
+        SUM(status = 'success' AND COALESCE(message, '') LIKE 'Webhook%') AS webhook_done,
+        SUM(status = 'error' AND COALESCE(message, '') LIKE 'Webhook%') AS webhook_errors
+      FROM {$p}ppsgen_eca_flow_logs WHERE step_id IN ({$in}) GROUP BY step_id");
+    $events = $rows("SELECT step_id AS id,
+        COUNT(*) AS events_total,
+        SUM(event_type = 'open') AS open_total,
+        SUM(event_type = 'open' AND is_suspicious = 1) AS open_suspicious_total,
+        SUM(event_type = 'open' AND is_suspicious = 0) AS open_live_total,
+        COUNT(DISTINCT CASE WHEN event_type = 'open' THEN contact_id END) AS open_unique,
+        SUM(event_type = 'click') AS click_total,
+        SUM(event_type = 'click' AND is_suspicious = 1) AS click_suspicious_total,
+        SUM(event_type = 'click' AND is_suspicious = 0) AS click_live_total,
+        COUNT(DISTINCT CASE WHEN event_type = 'click' THEN contact_id END) AS click_unique,
+        COUNT(DISTINCT contact_id) AS engaged_contacts
+      FROM {$p}ppsgen_eca_step_events WHERE step_id IN ({$in}) GROUP BY step_id");
+    $hooks = [];
+    foreach ((array) $wpdb->get_results("SELECT id, settings FROM {$p}ppsgen_eca_chain_step WHERE id IN ({$in})", ARRAY_A) as $r) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- integers
+      $set = $this->_prepareValueFromStore($r['settings'], 'json');
+      $hooks[(int) $r['id']] = is_array($set) && ($set['step_action'] ?? 'email') === 'webhook';
+    }
+    $people = CesEmailStatsPpsgen::steps($stepIds);
+    $sales = $this->paidConversionStats('step_id', $stepIds);
+    $none = array_fill_keys(['current_total', 'current_waiting', 'current_processing', 'completed_contacts', 'finished_on_step', 'skipped_contacts', 'condition_false_contacts', 'condition_false_total', 'exited_on_step', 'unsubscribed_on_step', 'errors_total', 'webhook_done', 'webhook_errors', 'events_total', 'open_total', 'open_suspicious_total', 'open_live_total', 'open_unique', 'click_total', 'click_suspicious_total', 'click_live_total', 'click_unique', 'engaged_contacts'], 0);
+    $out = [];
+    foreach ($stepIds as $id) {
+      $n = $people[$id];
+      // people who got the email (the mail server took it), of them delivered, opened, clicked; scanners are left out
+      $out[$id] = ['webhook' => !empty($hooks[$id]), 'sent_total' => $n['sent'], 'delivered' => $n['delivered'], 'bounced' => $n['bounced'], 'open_unique_live' => $n['opened'], 'opened_by_mail_app' => $n['app'], 'click_unique_live' => $n['clicked'], 'unsubscribed_on_step' => $n['unsub']]
+        + ($flows[$id] ?? []) + ($logs[$id] ?? []) + ($events[$id] ?? []) + $none + $sales[$id];
+    }
+    return $out;
   }
 
   public function getTemplateById($template_id)
@@ -3786,70 +3552,43 @@ class EcaModelPpsgen extends BaseModelPpsgen
   //       STATUSES ARRAY END
   //=====================================
 
+  /** An open or a click of an email (CES 2.3.2: opens.php; what it starts waits until it is not a scanner) */
   public function addStepEvents($data)
   {
-    global $wpdb;
-    $now = current_time('mysql');
-    $data['created_at'] = $now;
-    if ($data['event_type'] == 'open') {
-      $isOpenedBefore = $wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}ppsgen_eca_step_events WHERE contact_id = %d AND chain_id = %d AND flow_id = %d AND step_id = %d AND event_type = 'open'", $data['contact_id'], $data['chain_id'], $data['flow_id'], $data['step_id']));
-      if (empty($isOpenedBefore)) {
-        $stepData = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}ppsgen_eca_chain_step WHERE id = %d", $data['step_id']), ARRAY_A);
-        if (!empty($stepData)) {
-          $settings = $this->_prepareValueFromStore($stepData['settings'], 'json');
-          if (!empty($settings['add_tag_view']) || !empty($settings['delete_tag_view'])) {
-            $contactModel = $this->getFrame()->getModule('contact')->getModel();
-            if (!empty($settings['add_tag_view'])) {
-                $contactModel->addContactTags($settings['add_tag_view'], (int) $data['contact_id'], 'eca');
-            }
-            if (!empty($settings['delete_tag_view'])) {
-                $contactModel->deleteContactTags($settings['delete_tag_view'], (int) $data['contact_id'], 'eca');
-            }
-          }
-        }
-        return $this->insertStepEventAndApplyDetection($data);
-      }
-      return (int) $isOpenedBefore;
-    }
-    if ($data['event_type'] == 'click') {
-      $isClickedBefore = $wpdb->get_var(
-        $wpdb->prepare("SELECT id FROM {$wpdb->prefix}ppsgen_eca_step_events WHERE contact_id = %d AND chain_id = %d AND flow_id = %d AND step_id = %d AND clicked_url = %s AND event_type = 'click'", $data['contact_id'], $data['chain_id'], $data['flow_id'], $data['step_id'], $data['clicked_url']),
-      );
-      if (empty($isClickedBefore)) {
-        $stepData = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}ppsgen_eca_chain_step WHERE id = %d", $data['step_id']), ARRAY_A);
-        if (!empty($stepData)) {
-          $settings = $this->_prepareValueFromStore($stepData['settings'], 'json');
-          if (!empty($settings['add_tag_click']) || !empty($settings['delete_tag_click'])) {
-            $contactModel = $this->getFrame()->getModule('contact')->getModel();
-            if (!empty($settings['add_tag_click'])) {
-                $contactModel->addContactTags($settings['add_tag_click'], (int) $data['contact_id'], 'eca');
-            }
-            if (!empty($settings['delete_tag_click'])) {
-                $contactModel->deleteContactTags($settings['delete_tag_click'], (int) $data['contact_id'], 'eca');
-            }
-          }
-        }
-        return $this->insertStepEventAndApplyDetection($data);
-      }
-      return (int) $isClickedBefore;
-    }
-    return false;
+    return in_array($data['event_type'] ?? '', ['open', 'click'], true) ? CesEmailEventsPpsgen::add($this, $data) : false;
   }
 
-  protected function insertStepEventAndApplyDetection(array $data)
+  /** The tags a step gives and takes for an open or a click */
+  public function applyEventTags(string $type, int $stepId, int $contactId): void
   {
     global $wpdb;
-    $inserted = $wpdb->insert("{$wpdb->prefix}ppsgen_eca_step_events", $data);
-    if (empty($inserted)) {
-      return $inserted;
+    $step = $wpdb->get_row($wpdb->prepare("SELECT settings FROM {$wpdb->prefix}ppsgen_eca_chain_step WHERE id = %d", $stepId), ARRAY_A);
+    $settings = $step ? $this->_prepareValueFromStore($step['settings'], 'json') : [];
+    $name = $type === 'click' ? 'click' : 'view';
+    if (!empty($settings['add_tag_' . $name]) || !empty($settings['delete_tag_' . $name])) {
+      $contactModel = $this->getFrame()->getModule('contact')->getModel();
+      if (!empty($settings['add_tag_' . $name])) {
+        $contactModel->addContactTags($settings['add_tag_' . $name], $contactId, 'eca');
+      }
+      if (!empty($settings['delete_tag_' . $name])) {
+        $contactModel->deleteContactTags($settings['delete_tag_' . $name], $contactId, 'eca');
+      }
     }
-    $this->markSuspiciousAutoCheckEvents(
-      (int) ($data['contact_id'] ?? 0),
-      (int) ($data['chain_id'] ?? 0),
-      (int) ($data['step_id'] ?? 0),
-      (string) ($data['created_at'] ?? current_time('mysql'))
-    );
-    return (int) $wpdb->insert_id;
+  }
+
+  /** After an event is written: two of one contact for one email within a second are a scanner's. $robot = known already */
+  public function detectAutoCheck(int $contactId, int $chainId, int $stepId, string $createdAt, bool $robot = false): void
+  {
+    if (!$this->markSuspiciousAutoCheckEvents($contactId, $chainId, $stepId, $createdAt) && $robot) {
+      $this->applyAutocheckDetectionTagsToContacts([$contactId]);
+    }
+  }
+
+  /** These events are a scanner's: marked, and the contact gets the service tag */
+  public function markAutoCheck(array $eventIds, int $contactId): void
+  {
+    $this->markStepEventsAsSuspicious($eventIds);
+    $this->applyAutocheckDetectionTagsToContacts([$contactId]);
   }
 
   public function buildEcaAttributionToken(array $data): string
@@ -4126,7 +3865,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
     $status = sanitize_key((string) ($data['status'] ?? 'completed'));
     $status = $status !== '' ? $status : 'completed';
     $currency = strtoupper(preg_replace('/[^A-Z0-9]/', '', strtoupper((string) ($data['currency'] ?? ''))));
-    $knownKeys = ['email', 'conversion_email', 'browser_attribution', 'attribution_token', 'contact_id', 'chain_id', 'step_id', 'flow_id', 'click_event_id', 'clicked_url', 'attribution_method', 'attribution_window_days', 'window_days', 'conversion_key', 'external_id', 'status', 'value', 'currency', 'source', 'product_id', 'product_name', 'converted_at'];
+    $knownKeys = ['email', 'conversion_email', 'browser_attribution', 'attribution_token', 'contact_id', 'chain_id', 'step_id', 'flow_id', 'click_event_id', 'clicked_url', 'attribution_method', 'attribution_window_days', 'window_days', 'conversion_key', 'external_id', 'status', 'value', 'currency', 'source', 'product_id', 'product_name', 'converted_at', 'popup_id'];
     $extra = array_diff_key($data, array_flip($knownKeys));
     $now = current_time('mysql');
     $convertedAt = $this->normalizeConversionDate($data['converted_at'] ?? $now, $now);
@@ -4152,6 +3891,13 @@ class EcaModelPpsgen extends BaseModelPpsgen
       'converted_at' => $convertedAt,
       'updated_at' => $now,
     ];
+
+    // CES 2.3.2 "Count sales": the popup clicked before the order. A call of this function from PHP (other shops) in the
+    // buyer's own request: the browser's mark
+    $popupId = array_key_exists('popup_id', $data) ? (int) $data['popup_id'] : CesSalesPpsgen::clicked(CesSalesPpsgen::mark(), time());
+    if ($popupId > 0 && CesSalesPpsgen::on() && CesSalesPpsgen::columnReady()) {
+      $row['popup_id'] = $popupId;
+    }
 
     $existingId = 0;
     if ($externalId !== '') {
@@ -4330,6 +4076,8 @@ class EcaModelPpsgen extends BaseModelPpsgen
 
   public function runEcaSendEmailCron()
   {
+    // opens and clicks that wait for their check (CES 2.3.2)
+    CesEmailEventsPpsgen::settle($this);
     $siteNow = new \DateTimeImmutable(current_time('mysql'), wp_timezone());
     $now = $siteNow->format('Y-m-d H:i:s');
     global $wpdb;
@@ -4375,11 +4123,13 @@ class EcaModelPpsgen extends BaseModelPpsgen
       // never a send attempt without an address
       if (!is_email((string) $item->email)) {
         $wpdb->delete($table, ['id' => (int) $item->id, 'lock_token' => $lockToken], ['%d', '%s']);
+        $this->logNotSent($item, 'Not sent: the contact has no working email address.');
         continue;
       }
       $emailData = $this->buildEmailByStep($item->step_id, $item->email, $item->contact_id, $item->flow_id, $item->chain_id, $contactFieldMap);
       if (empty($emailData)) {
         $wpdb->delete($table, ['id' => (int) $item->id, 'lock_token' => $lockToken], ['%d', '%s']);
+        $this->logNotSent($item, 'Not sent: the email could not be put together (its step, template or contact is gone).');
         continue;
       }
       $mailConfigId = (int) ($emailData['mail_config_id'] ?? 0);
@@ -4398,6 +4148,10 @@ class EcaModelPpsgen extends BaseModelPpsgen
       if ($sent) {
         $dashboardModel->consumeResolvedMailConfigLimit($mailConfigId);
         $wpdb->delete($table, ['id' => (int) $item->id, 'lock_token' => $lockToken], ['%d', '%s']);
+        // a long queue: the log says when the email went out, not when it got in the line (the hours of the Stats)
+        if (strtotime((string) ($item->created_at ?? '')) < strtotime((string) current_time('mysql')) - 2 * MINUTE_IN_SECONDS) {
+          $wpdb->query($wpdb->prepare("UPDATE {$wpdb->prefix}ppsgen_eca_flow_logs SET run_at = %s WHERE contact_id = %d AND step_id = %d AND flow_id = %d AND status = 'success' ORDER BY id DESC LIMIT 1", current_time('mysql'), $item->contact_id, $item->step_id, $item->flow_id));
+        }
         $delay = max(1, (int) ($configSettings['mail_delay'] ?? $delay));
         if ($itemIndex < count($items) - 1) {
           sleep($delay);
@@ -4405,11 +4159,18 @@ class EcaModelPpsgen extends BaseModelPpsgen
       } elseif ((int) ($item->attempts ?? 0) + 1 >= self::QUEUE_MAX_ATTEMPTS) {
         // Refused again and again: the email is dropped and the automation log says so
         $wpdb->delete($table, ['id' => (int) $item->id, 'lock_token' => $lockToken], ['%d', '%s']);
-        $wpdb->insert("{$wpdb->prefix}ppsgen_eca_flow_logs", ['flow_id' => (int) $item->flow_id, 'contact_id' => (int) $item->contact_id, 'chain_id' => (int) $item->chain_id, 'step_id' => (int) $item->step_id, 'status' => 'error', 'message' => sprintf('Not sent: the mail server refused it %d times.', self::QUEUE_MAX_ATTEMPTS), 'run_at' => current_time('mysql')]);
+        $this->logNotSent($item, sprintf('Not sent: the mail server refused it %d times.', self::QUEUE_MAX_ATTEMPTS));
       } else {
         $wpdb->query($wpdb->prepare("UPDATE {$table} SET attempts = attempts + 1, locked_at = NULL, lock_token = NULL WHERE id = %d AND lock_token = %s", $item->id, $lockToken));
       }
     }
+  }
+
+  /** An email of the queue that will not go out: the automation log says why */
+  protected function logNotSent($item, string $why): void
+  {
+    global $wpdb;
+    $wpdb->insert("{$wpdb->prefix}ppsgen_eca_flow_logs", ['flow_id' => (int) $item->flow_id, 'contact_id' => (int) $item->contact_id, 'chain_id' => (int) $item->chain_id, 'step_id' => (int) $item->step_id, 'status' => 'error', 'message' => $why, 'run_at' => current_time('mysql')]);
   }
 
   public function runEcaAutoBounceCron(): void
@@ -5644,11 +5405,10 @@ class EcaModelPpsgen extends BaseModelPpsgen
     $extraHeaders = [];
     $html = $this->applyNewsletterExtras($chainId, (string) $html, $extraHeaders);
     // Add Link Click Analytics START
-    $siteHost = wp_parse_url(home_url(), PHP_URL_HOST);
     if (!$sendWithoutLinkTracking) {
       $html = preg_replace_callback(
         '/<a\s+[^>]*href=["\']([^"\']+)["\'][^>]*>/i',
-        function ($m) use ($contactId, $flowId, $chainId, $stepId, $siteHost, $actionQueryArg, $unsubscribeQueryArg) {
+        function ($m) use ($contactId, $flowId, $chainId, $stepId, $actionQueryArg, $unsubscribeQueryArg) {
           $originalUrl = trim($m[1]);
           if ($originalUrl === '#' || str_starts_with($originalUrl, 'mailto:') || str_starts_with($originalUrl, 'tel:') || str_starts_with($originalUrl, 'javascript:')) {
             return $m[0];
@@ -5660,7 +5420,8 @@ class EcaModelPpsgen extends BaseModelPpsgen
           } else {
             $absoluteUrl = $originalUrl;
           }
-          if (empty($parsed['host']) || $parsed['host'] !== $siteHost) {
+          // the site's own links, with or without www (CES 2.3.2)
+          if (empty($parsed['host']) || !CesEmailEventsPpsgen::ownHost((string) $parsed['host'])) {
             return str_replace($originalUrl, esc_url($absoluteUrl), $m[0]);
           }
           $query = [];
@@ -6112,10 +5873,9 @@ class EcaModelPpsgen extends BaseModelPpsgen
     if ($extras['utm']) {
       $chain = $this->getChainById($chainId);
       $campaign = sanitize_title((string) ($chain['name'] ?? '')) ?: 'newsletter-' . $chainId;
-      $siteHost = (string) wp_parse_url(home_url(), PHP_URL_HOST);
       $chainSettings = !empty($chain['settings']) ? $this->_prepareValueFromStore($chain['settings'], 'json') : [];
       $unsubscribeArg = $this->getEcaTrackingQueryArg('unsubscribe', $this->getChainTrackingQueryPrefixFromSettings(is_array($chainSettings) ? $chainSettings : []));
-      $html = (string) preg_replace_callback('/(<a\s[^>]*href=["\'])([^"\']+)(["\'])/i', static function ($m) use ($siteHost, $campaign, $unsubscribeArg) {
+      $html = (string) preg_replace_callback('/(<a\s[^>]*href=["\'])([^"\']+)(["\'])/i', static function ($m) use ($campaign, $unsubscribeArg) {
         $url = html_entity_decode(trim($m[2]), ENT_QUOTES);
         if ($url === '' || $url[0] === '#' || $url[0] === '[' || preg_match('/^(mailto|tel|javascript):/i', $url)) {
           return $m[0];
@@ -6125,7 +5885,7 @@ class EcaModelPpsgen extends BaseModelPpsgen
           return $m[0];
         }
         $host = (string) wp_parse_url($url, PHP_URL_HOST);
-        if (($host !== '' && strcasecmp($host, $siteHost) !== 0) || stripos($url, 'utm_source=') !== false) {
+        if (($host !== '' && !CesEmailEventsPpsgen::ownHost($host)) || stripos($url, 'utm_source=') !== false) {
           return $m[0];
         }
         // Plain "&" (not &#038;) so click tracking records the real address; quotes cannot occur (excluded by the pattern)
@@ -6539,6 +6299,12 @@ class EcaModelPpsgen extends BaseModelPpsgen
     }
     $unsubscribed = array_map('intval', (array) $wpdb->get_col("SELECT DISTINCT contact_id FROM {$wpdb->prefix}ppsgen_eca_flow WHERE status = 'unsubscribed'"));
     $ids = array_values(array_diff($ids, $unsubscribed));
+    // the copy "to those who did not open" (CES 2.3.2): who has opened the first one by now is left out
+    $first = (int) $this->getOption('not_opened_of', 'newsletter', $chainId, 'eca');
+    if ($first) {
+      $opened = array_map('intval', (array) $wpdb->get_col('SELECT x.contact_id FROM (' . CesEmailStatsPpsgen::peopleSql('chain_id', [$first]) . ') x WHERE x.opened_at IS NOT NULL')); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- built of integers
+      $ids = array_values(array_diff($ids, $opened));
+    }
     // only contacts with an email
     $fieldId = $this->getEmailFieldId();
     if ($fieldId > 0 && $ids) {
@@ -6661,27 +6427,20 @@ class EcaModelPpsgen extends BaseModelPpsgen
     } else {
       $status = 'draft';
     }
-    $opened = 0;
-    $clicked = 0;
-    if ($recipients > 0) {
-      $events = $wpdb->get_row($wpdb->prepare(
-        "SELECT COUNT(DISTINCT CASE WHEN event_type = 'open' AND is_suspicious = 0 THEN contact_id END) AS opened,
-                COUNT(DISTINCT CASE WHEN event_type = 'click' AND is_suspicious = 0 THEN contact_id END) AS clicked
-        FROM {$wpdb->prefix}ppsgen_eca_step_events WHERE chain_id = %d",
-        $chainId
-      ), ARRAY_A);
-      $opened = (int) ($events['opened'] ?? 0);
-      $clicked = (int) ($events['clicked'] ?? 0);
-    }
+    // the same people and the same share as in its Stats: of the delivered
+    $n = CesEmailStatsPpsgen::chains([$chainId])[$chainId];
     return [
       'status' => $status,
       'send_at' => $sendAt,
       'sent_at' => $sentAt,
       'recipients' => $recipients,
-      'opened' => $opened,
-      'clicked' => $clicked,
-      'opened_rate' => $recipients > 0 ? round($opened / $recipients * 100, 1) : 0,
-      'clicked_rate' => $recipients > 0 ? round($clicked / $recipients * 100, 1) : 0,
+      'sent' => $n['sent'],
+      'delivered' => $n['delivered'],
+      'opened' => $n['opened'],
+      'opened_by_mail_app' => $n['app'],
+      'clicked' => $n['clicked'],
+      'opened_rate' => $n['delivered'] > 0 ? round($n['opened'] / $n['delivered'] * 100, 1) : 0,
+      'clicked_rate' => $n['delivered'] > 0 ? round($n['clicked'] / $n['delivered'] * 100, 1) : 0,
     ];
   }
 

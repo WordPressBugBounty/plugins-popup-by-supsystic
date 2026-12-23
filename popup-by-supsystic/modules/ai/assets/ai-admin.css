@@ -46,15 +46,18 @@ body.ppsgen-ui .cesAiNote {
   color: var(--ces-mut);
 }
 
+/* the label above, then the address and Copy always in one row, however long the address is */
 body.ppsgen-ui .cesAiUrl {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto;
+  justify-content: start;
   align-items: center;
-  gap: 10px;
+  gap: 6px 10px;
   margin: 16px 0 8px;
 }
 
 body.ppsgen-ui .cesAiUrlLabel {
+  grid-column: 1 / -1;
   color: var(--ces-tx2);
   font-weight: 600;
 }
@@ -62,7 +65,6 @@ body.ppsgen-ui .cesAiUrlLabel {
 /* the address stays on one line: it scrolls inside its box, Copy sits next to it */
 body.ppsgen-ui .cesAiUrlCode {
   display: block;
-  flex: 0 1 auto;
   min-width: 0;
   padding: 8px 12px;
   overflow-x: auto;
@@ -74,9 +76,119 @@ body.ppsgen-ui .cesAiUrlCode {
   white-space: nowrap;
 }
 
-body.ppsgen-ui .cesAiUrl .cesAiCopy {
-  flex: none;
+/* the secret MCP address: Generate a new address, Use my own address, the new address shown after a change */
+body.ppsgen-ui .cesAiAddrDone {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(34, 160, 90, 0.45);
+  border-radius: 10px;
+  background: rgba(34, 160, 90, 0.1);
+  color: var(--ces-tx);
+  font-weight: 600;
 }
+
+body.ppsgen-ui .cesAiUrl.is-new .cesAiUrlCode {
+  border-color: rgba(34, 160, 90, 0.7);
+  box-shadow: 0 0 0 1px rgba(34, 160, 90, 0.5);
+}
+
+body.ppsgen-ui .cesAiAddrModalWeak {
+  margin: 10px 0 0;
+}
+
+body.ppsgen-ui .cesAiAddr {
+  margin: 4px 0 14px;
+}
+
+body.ppsgen-ui .cesAiAddrText,
+body.ppsgen-ui .cesAiAddrHint {
+  margin: 0 0 10px;
+  color: var(--ces-mut);
+}
+
+body.ppsgen-ui .cesAiAddrActs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+body.ppsgen-ui .cesAiAddrActs .dashicons {
+  margin-right: 4px;
+}
+
+body.ppsgen-ui .cesAiAddrOwn {
+  margin-top: 12px;
+}
+
+body.ppsgen-ui .cesAiAddrRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: 100%;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border: 1px solid var(--ces-cl);
+  border-radius: 10px;
+  background: var(--ces-surf2);
+}
+
+body.ppsgen-ui .cesAiAddrBase {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 8px 4px 8px 12px;
+  color: var(--ces-mut);
+  font-family: Consolas, Monaco, monospace;
+  font-size: 13px;
+  word-break: break-all;
+}
+
+body.ppsgen-ui .cesAiAddrRow input.cesAiAddrInput[type="text"] {
+  flex: 1 1 220px;
+  min-width: 120px;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: 8px 12px 8px 2px;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ces-tx);
+  font-family: Consolas, Monaco, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* phone: the start of the address on its line, the own end below it, both with the box's padding */
+@media (max-width: 782px) {
+  body.ppsgen-ui .cesAiAddrBase {
+    flex: 1 1 100%;
+    padding: 8px 12px 0;
+  }
+
+  body.ppsgen-ui .cesAiAddrRow input.cesAiAddrInput[type="text"] {
+    flex: 1 1 100%;
+    padding: 2px 12px 10px;
+    font-size: 15px;
+  }
+}
+
+body.ppsgen-ui .cesAiAddrRow:focus-within {
+  border-color: var(--ces-pri);
+  box-shadow: 0 0 0 1px var(--ces-pri);
+}
+
+body.ppsgen-ui .cesAiAddrWarn {
+  margin: 0 0 10px;
+  color: #b32d2e;
+  font-weight: 600;
+}
+
+body.ppsgen-ui.ppsgen-theme-dark .cesAiAddrWarn {
+  color: #ff8a80;
+}
+
 
 body.ppsgen-ui .cesAiSteps {
   margin: 8px 0 12px 18px;
@@ -229,13 +341,8 @@ body.ppsgen-ui .cesAiModalActs {
 
   /* the label on its own line, then the address (scrolls inside) and Copy side by side */
   body.ppsgen-ui .cesAiUrl {
-    display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 6px 8px;
-  }
-
-  body.ppsgen-ui .cesAiUrlLabel {
-    grid-column: 1 / -1;
   }
 
   body.ppsgen-ui .cesAiTable thead {

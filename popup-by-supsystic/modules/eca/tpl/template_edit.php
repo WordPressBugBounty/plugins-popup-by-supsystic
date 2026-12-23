@@ -13,7 +13,8 @@ $component->setNamePrefix($prefix);
     <?php if ($objId) { ?>
     <span class="dashicons dashicons-admin-appearance"></span>
     <?php esc_html_e('Email templates', 'popup-by-supsystic'); ?> /
-    <span class="ppsgenModulePageTitleName"><?php echo esc_html(!empty($options['name']) ? $options['name'] : __('Untitled', 'popup-by-supsystic')); ?></span>
+    <span class="cesNameLine"><span class="ppsgenModulePageTitleName"><?php echo esc_html(!empty($options['name']) ? $options['name'] : __('Untitled', 'popup-by-supsystic')); ?></span>
+    <?php $renameType = 'eca_template'; $renameId = (int) $objId; $renameField = 'data[template][name]'; include PPSGEN_PLUGIN_DIR . 'modules/dashboard/tpl/rename_button.php'; ?></span>
     <?php } else { ?>
     <span class="dashicons dashicons-admin-appearance"></span> <?php esc_html_e('Add New Template', 'popup-by-supsystic'); ?>
     <?php } ?>

@@ -239,6 +239,11 @@ class ContactModelPpsgen extends BaseModelPpsgen
         $where[] = '1=0';
       }
     }
+    // CES 2.3.2: the contacts a popup or form made in a period (its Stats tab)
+    if (!empty($args['filters']['ces_src'])) {
+      $source = CesStatsTabPpsgen::parseSource((string) $args['filters']['ces_src']);
+      $where[] = $source ? 'c.id IN (SELECT n.contact_id FROM (' . str_replace('%', '%%', CesStatsTabPpsgen::contactIdsSql(...$source)) . ') n)' : '1=0';
+    }
     // CES 2.3.0: the contacts an automation's entry rules match now (see EcaModelPpsgen::getEntryMatchIdsSql())
     if (!empty($args['filters']['eca_entry'])) {
       $ecaModule = $this->getFrame()->getModule('ecaExt') ?: $this->getFrame()->getModule('eca');

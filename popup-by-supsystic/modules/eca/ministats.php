@@ -54,17 +54,27 @@ final class CesMiniStatsPpsgen
   public static function forStep(array $s): string
   {
     $wait = (int) ($s['current_waiting'] ?? 0);
+    if (!empty($s['webhook'])) {
+      $done = (int) ($s['webhook_done'] ?? 0);
+      $bad = (int) ($s['webhook_errors'] ?? 0);
+      return self::row([
+        ['key' => 'wait', 'icon' => 'clock', 'value' => $wait, 'pct' => '', 'label' => __('waiting', 'popup-by-supsystic'), 'tip' => sprintf(_n('Waiting: %s person', 'Waiting: %s people', $wait, 'popup-by-supsystic'), number_format_i18n($wait))],
+        ['key' => 'sent', 'icon' => 'yes', 'value' => $done, 'pct' => '', 'label' => __('done', 'popup-by-supsystic'), 'tip' => sprintf(_n('Sent to the address: %s time', 'Sent to the address: %s times', $done, 'popup-by-supsystic'), number_format_i18n($done))],
+        ['key' => 'unsub', 'icon' => 'warning', 'value' => $bad, 'pct' => '', 'label' => __('errors', 'popup-by-supsystic'), 'tip' => sprintf(_n('Not delivered: %s time', 'Not delivered: %s times', $bad, 'popup-by-supsystic'), number_format_i18n($bad)), 'muted' => !$bad],
+      ], 'cesMiniStep');
+    }
     $sent = (int) ($s['sent_total'] ?? 0);
+    $got = (int) ($s['delivered'] ?? $sent);
     $open = (int) ($s['open_unique_live'] ?? $s['open_unique'] ?? 0);
     $click = (int) ($s['click_unique_live'] ?? $s['click_unique'] ?? 0);
     $unsub = (int) ($s['unsubscribed_on_step'] ?? 0);
-    $po = self::pct($open, $sent);
-    $pc = self::pct($click, $sent);
+    $po = self::pct($open, $got);
+    $pc = self::pct($click, $got);
     return self::row([
       ['key' => 'wait', 'icon' => 'clock', 'value' => $wait, 'pct' => '', 'label' => __('waiting', 'popup-by-supsystic'), 'tip' => sprintf(_n('Waiting: %s person waits for this email', 'Waiting: %s people wait for this email', $wait, 'popup-by-supsystic'), number_format_i18n($wait))],
       ['key' => 'sent', 'icon' => 'email-alt', 'value' => $sent, 'pct' => '', 'label' => __('sent', 'popup-by-supsystic'), 'tip' => sprintf(_n('Sent: %s email', 'Sent: %s emails', $sent, 'popup-by-supsystic'), number_format_i18n($sent))],
-      ['key' => 'open', 'icon' => 'visibility', 'value' => $open, 'pct' => $po, 'label' => __('opened', 'popup-by-supsystic'), 'tip' => sprintf(__('Opened: %1$s people (%2$s of the emails sent)', 'popup-by-supsystic'), number_format_i18n($open), $po ?: '0%')],
-      ['key' => 'click', 'icon' => 'admin-links', 'value' => $click, 'pct' => $pc, 'label' => __('clicked', 'popup-by-supsystic'), 'tip' => sprintf(__('Clicked: %1$s people (%2$s of the emails sent)', 'popup-by-supsystic'), number_format_i18n($click), $pc ?: '0%')],
+      ['key' => 'open', 'icon' => 'visibility', 'value' => $open, 'pct' => $po, 'label' => __('opened', 'popup-by-supsystic'), 'tip' => sprintf(__('Opened: %1$s people (%2$s of the people who got an email)', 'popup-by-supsystic'), number_format_i18n($open), $po ?: '0%')],
+      ['key' => 'click', 'icon' => 'admin-links', 'value' => $click, 'pct' => $pc, 'label' => __('clicked', 'popup-by-supsystic'), 'tip' => sprintf(__('Clicked: %1$s people (%2$s of the people who got an email)', 'popup-by-supsystic'), number_format_i18n($click), $pc ?: '0%')],
       ['key' => 'unsub', 'icon' => 'dismiss', 'value' => $unsub, 'pct' => '', 'label' => __('unsub.', 'popup-by-supsystic'), 'tip' => sprintf(_n('Unsubscribed: %s person left from this email', 'Unsubscribed: %s people left from this email', $unsub, 'popup-by-supsystic'), number_format_i18n($unsub)), 'muted' => true],
     ], 'cesMiniStep');
   }

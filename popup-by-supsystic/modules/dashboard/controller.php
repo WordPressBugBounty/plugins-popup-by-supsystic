@@ -432,6 +432,49 @@ class DashboardControllerPpsgen extends BaseControllerPpsgen
     wp_send_json_success(['id' => $id, 'name' => $v['name']]);
   }
 
+  /**
+   * CES 2.3.2: the pencil next to the name in the editors of popups, forms, newsletters, automations and email
+   * templates (tpl/rename_button.php). Only the name changes; an automation keeps it in its settings too.
+   */
+  public function renameItem()
+  {
+    check_ajax_referer('ppsgenAjaxNonce', 'nonce_code');
+    if (!current_user_can('manage_options')) {
+      wp_send_json_error();
+    }
+    $tables = function_exists('ppsgen_get_pro_lockable_tables') ? ppsgen_get_pro_lockable_tables() : [];
+    // phpcs:disable WordPress.Security.NonceVerification -- checked above
+    $type = isset($_POST['type']) ? sanitize_key(wp_unslash($_POST['type'])) : '';
+    $id = isset($_POST['id']) ? (int) $_POST['id'] : 0;
+    $name = isset($_POST['name']) ? trim(sanitize_text_field(wp_unslash($_POST['name']))) : '';
+    // phpcs:enable
+    global $wpdb;
+    $table = isset($tables[$type]) ? $wpdb->prefix . $tables[$type] : '';
+    $row = $table !== '' && $id > 0 ? $wpdb->get_row($wpdb->prepare("SELECT id, settings FROM {$table} WHERE id = %d", $id), ARRAY_A) : null;
+    if (empty($row)) {
+      wp_send_json_error(['message' => __('This item was not found. Reload the page.', 'popup-by-supsystic')]);
+    }
+    if ($name === '') {
+      wp_send_json_error(['message' => __('Give it a name.', 'popup-by-supsystic')]);
+    }
+    ppsgen_reject_locked_pro_item($type, $id);
+    $name = function_exists('mb_substr') ? mb_substr($name, 0, 190) : substr($name, 0, 190);
+    $now = current_time('mysql');
+    $update = ['name' => $name, 'updated_at' => $now];
+    if ($type === 'eca_chain') {
+      $settings = json_decode((string) $row['settings'], true);
+      if (is_array($settings)) {
+        $settings['name'] = $name;
+        $settings['updated_at'] = $now;
+        $update['settings'] = wp_json_encode($settings, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+      }
+    }
+    if ($wpdb->update($table, $update, ['id' => $id]) === false) {
+      wp_send_json_error(['message' => __('The name was not saved. Please try again.', 'popup-by-supsystic')]);
+    }
+    wp_send_json_success(['name' => $name]);
+  }
+
   public function deleteBlock()
   {
     check_ajax_referer('ppsgenAjaxNonce', 'nonce_code');

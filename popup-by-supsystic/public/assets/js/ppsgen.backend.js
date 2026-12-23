@@ -57,6 +57,59 @@
   }
 })();
 
+// CES 2.3.2: the text of an element in the visual editor (TinyMCE) of the popup, form, email and template builders.
+// The editor exists some moments before it is ready: a text set in that time was dropped and reading gave an empty
+// string, so the first text of an email template was lost with the next Save. Until the editor has the text, the text
+// waits here, and reading gives it from here.
+window.ppsgenEditorText = (function () {
+  const waiting = {};
+  const waits = (name) => Object.prototype.hasOwnProperty.call(waiting, name);
+  const editor = (name) => (window.tinymce ? window.tinymce.get(name) : null);
+  const put = (name) => {
+    const ed = editor(name);
+    if (ed && ed.initialized && waits(name)) {
+      const text = waiting[name];
+      delete waiting[name];
+      ed.setContent(text);
+    }
+  };
+  const wait = (ed, name, text) => {
+    waiting[name] = text;
+    if (!ed.initialized && !ed.ppsgenTextWaits) {
+      ed.ppsgenTextWaits = true;
+      ed.on('init', () => put(name));
+    }
+  };
+  const clean = (text) => (text === null || text === undefined ? '' : String(text));
+  return {
+    get(name) {
+      const ed = editor(name);
+      if (waits(name)) {
+        return waiting[name];
+      }
+      return ed.initialized ? ed.getContent() : clean(ed.getElement().value);
+    },
+    // the text of another element: the editor is emptied first, then filled
+    load(name, text) {
+      const ed = editor(name);
+      wait(ed, name, clean(text));
+      if (ed.initialized) {
+        ed.setContent('');
+        setTimeout(() => put(name), 10);
+      }
+    },
+    set(name, text) {
+      const ed = editor(name);
+      if (ed.initialized) {
+        delete waiting[name];
+        ed.setContent(clean(text));
+      } else {
+        wait(ed, name, clean(text));
+      }
+    },
+  };
+})();
+
 jQuery(document).ready(function () {
   const themeStorageKey = 'ppsgen_backend_theme';
   const darkThemeClass = 'ppsgen-theme-dark';
@@ -475,144 +528,67 @@ jQuery(document).ready(function () {
 });
 
 jQuery(document).ready(function () {
-  function afterInit() {
-    jQuery('body')
-      .find('.data-option-toggle-trigger')
-      .each(function () {
-        let optval = jQuery(this).val();
-        let optname = jQuery(this).attr('name');
-        jQuery('body')
-          .find('[data-toggle-name="' + optname + '"]')
-          .hide();
-        jQuery('body')
-          .find('[data-toggle-name="' + optname + '"]')
-          .each(function () {
-            let values = jQuery(this).data('toggle-val');
-            if (typeof values === 'string') {
-              toggleVals = values.split(',').map(function (val) {
-                return val.trim();
-              });
-            } else if (typeof values === 'number') {
-              toggleVals = [String(values)];
-            }
-            if (toggleVals.includes(optval)) {
-              jQuery(this).show();
-            } else {
-              jQuery(this).find('input[type="checkbox"]:checked').trigger('click').trigger('change');
-            }
-          });
-      });
-    jQuery('body')
-      .find('input[type="checkbox"].data-option-toggle-trigger')
-      .each(function () {
-        let isChecked = jQuery(this).is(':checked');
-        let optval = jQuery(this).val();
-        let optname = jQuery(this).attr('name');
-        jQuery('body')
-          .find('[data-toggle-name="' + optname + '"]')
-          .hide();
-        if (isChecked) {
-          jQuery('body')
-            .find('[data-toggle-name="' + optname + '"]')
-            .each(function () {
-              let values = jQuery(this).data('toggle-val');
-              if (typeof values === 'string') {
-                toggleVals = values.split(',').map(function (val) {
-                  return val.trim();
-                });
-              } else if (typeof values === 'number') {
-                toggleVals = [String(values)];
-              }
-              if (toggleVals.includes(optval)) {
-                jQuery(this).show();
-              }
-            });
-        } else {
-          jQuery('body')
-            .find('[data-toggle-name="' + optname + '"]')
-            .each(function () {
-              let values = jQuery(this).data('toggle-val');
-              if (typeof values === 'string') {
-                toggleVals = values.split(',').map(function (val) {
-                  return val.trim();
-                });
-              } else if (typeof values === 'number') {
-                toggleVals = [String(values)];
-              }
-              if (toggleVals.includes(optval)) {
-                jQuery(this).find('input[type="checkbox"]:checked').trigger('click').trigger('change');
-              }
-            });
-        }
-      });
-  }
-  afterInit();
+  /**
+   * Rows of options that depend on another one: data-toggle-name = its name, data-toggle-val = its values that show the row.
+   * An option inside a hidden row hides its own rows too. Only the look changes: what is picked in a hidden row stays picked
+   * and is saved (CES 2.3.2; it used to be switched off, also by opening the page). What reads a setting asks its parent.
+   */
+  const TRIGGER = '.data-option-toggle-trigger';
+  const rowsOf = ($trigger) => {
+    const name = $trigger.attr('name');
+    return jQuery('[data-toggle-name]').filter((_, row) => row.getAttribute('data-toggle-name') === name);
+  };
+  const hidden = (row) => row.style.display === 'none';
+  const inHiddenRow = ($trigger) => $trigger.parents('[data-toggle-name]').get().some(hidden);
 
-  jQuery('body').on('change', '.data-option-toggle-trigger', function () {
-    let optval = jQuery(this).val();
-    let optname = jQuery(this).attr('name');
-    jQuery('body')
-      .find('[data-toggle-name="' + optname + '"]')
-      .hide();
-    jQuery('body')
-      .find('[data-toggle-name="' + optname + '"]')
-      .each(function () {
-        let values = jQuery(this).data('toggle-val');
-        if (typeof values === 'string') {
-          toggleVals = values.split(',').map(function (val) {
-            return val.trim();
-          });
-        } else if (typeof values === 'number') {
-          toggleVals = [String(values)];
-        }
-        if (toggleVals.includes(optval)) {
-          jQuery(this).show();
-        } else {
-          jQuery(this).find('input[type="checkbox"]:checked').trigger('click').trigger('change');
-        }
-      });
+  function showRows($trigger, visible) {
+    const value = String($trigger.val());
+    const on = visible && (!$trigger.is('input[type="checkbox"]') || $trigger.is(':checked'));
+    rowsOf($trigger).each(function () {
+      const values = String(this.getAttribute('data-toggle-val') || '').split(',');
+      const show = on && values.some((v) => v.trim() === value);
+      jQuery(this).toggle(show);
+      jQuery(this)
+        .find(TRIGGER)
+        .each(function () {
+          showRows(jQuery(this), show);
+        });
+    });
+  }
+
+  // from the outside in: an option in a row of another one is done with that row
+  const $triggers = jQuery('body').find(TRIGGER);
+  const names = new Set($triggers.get().map((el) => el.name));
+  $triggers.each(function () {
+    const inner = jQuery(this)
+      .parents('[data-toggle-name]')
+      .get()
+      .some((row) => names.has(row.getAttribute('data-toggle-name')));
+    if (!inner) showRows(jQuery(this), true);
   });
 
-  jQuery('body').on('change', 'input[type="checkbox"].data-option-toggle-trigger', function () {
-    let isChecked = jQuery(this).is(':checked');
-    let optval = jQuery(this).val();
-    let optname = jQuery(this).attr('name');
-    jQuery('body')
-      .find('[data-toggle-name="' + optname + '"]')
-      .hide();
-    if (isChecked) {
-      jQuery('body')
-        .find('[data-toggle-name="' + optname + '"]')
-        .each(function () {
-          let values = jQuery(this).data('toggle-val');
-          if (typeof values === 'string') {
-            toggleVals = values.split(',').map(function (val) {
-              return val.trim();
-            });
-          } else if (typeof values === 'number') {
-            toggleVals = [String(values)];
-          }
-          if (toggleVals.includes(optval)) {
-            jQuery(this).show();
-          }
-        });
-    } else {
-      jQuery('body')
-        .find('[data-toggle-name="' + optname + '"]')
-        .each(function () {
-          let values = jQuery(this).data('toggle-val');
-          if (typeof values === 'string') {
-            toggleVals = values.split(',').map(function (val) {
-              return val.trim();
-            });
-          } else if (typeof values === 'number') {
-            toggleVals = [String(values)];
-          }
-          if (toggleVals.includes(optval)) {
-            jQuery(this).find('input[type="checkbox"]:checked').trigger('click').trigger('change');
-          }
-        });
-    }
+  // Two switches that would act out of sight once their row is gone: a popup that closes only by its × without the ×, and a
+  // hidden field that must be filled in. They go off when the owner's own choice hides them, never on opening the page
+  const OFF_WHEN_HIDDEN = '[name$="[hide_close_btn]"], [name="data[contact_field][settings][required]"]';
+
+  jQuery('body').on('change', TRIGGER, function () {
+    const $trigger = jQuery(this);
+    const $seen = rowsOf($trigger).filter((_, row) => !hidden(row));
+    showRows($trigger, !inHiddenRow($trigger));
+    $seen
+      .filter((_, row) => hidden(row))
+      .find('input[type="checkbox"]:checked')
+      .filter(OFF_WHEN_HIDDEN)
+      .trigger('click');
+  });
+
+  // the same switch in the rows of several values (email builder: "Include children"): the one in sight speaks for all
+  jQuery('body').on('change', '[data-toggle-name] input[type="checkbox"]', function () {
+    const el = this;
+    if (!el.name || el.name.endsWith('[]')) return;
+    jQuery('[data-toggle-name] input[type="checkbox"]').each(function () {
+      if (this !== el && this.name === el.name) this.checked = el.checked;
+    });
   });
 
   jQuery('body')
@@ -1387,4 +1363,125 @@ jQuery(document).on('input change click', '.cesQuizResults', function () {
     const count = row.querySelector('.cesQuizCount');
     if (count) count.textContent = n > 0 ? ' · ' + n : '';
   }, 0);
+});
+
+// CES 2.3.2: the pencil next to the name in the editor header (modules/dashboard/tpl/rename_button.php) renames the
+// popup, form, newsletter, automation or email template at once: Enter or the tick saves, Esc or the cross cancels,
+// clicking elsewhere saves a changed name. The name field inside the editor follows, and typing there changes the header.
+jQuery(function ($) {
+  const nameOf = ($box) => $box.siblings('.ppsgenModulePageTitleName').first();
+  const fieldOf = ($box) => {
+    const field = String($box.data('field') || '');
+    return field ? $('[name="' + field.replace(/"/g, '') + '"]') : $();
+  };
+  const close = ($box) => {
+    $box.removeClass('cesRenaming').find('.cesRenameEdit').prop('hidden', true);
+    $box.find('.cesRenameMsg').text('');
+    nameOf($box).prop('hidden', false);
+    $box.find('.cesRenameBtn').prop('hidden', false).trigger('focus');
+  };
+  const start = ($box) => {
+    const $input = $box.find('.cesRenameInput');
+    $input.val($.trim(nameOf($box).text())).prop('disabled', false);
+    nameOf($box).prop('hidden', true);
+    $box.find('.cesRenameBtn').prop('hidden', true);
+    $box.addClass('cesRenaming').find('.cesRenameEdit').prop('hidden', false);
+    $box.find('.cesRenameMsg').text('');
+    $input.trigger('focus').trigger('select');
+  };
+  const save = ($box) => {
+    if ($box.data('cesRenameBusy')) {
+      return;
+    }
+    const $input = $box.find('.cesRenameInput');
+    const name = $.trim(String($input.val() || ''));
+    if (name === $.trim(nameOf($box).text())) {
+      close($box);
+      return;
+    }
+    if (name === '') {
+      $box.find('.cesRenameMsg').text($box.data('empty') || '');
+      $input.trigger('focus');
+      return;
+    }
+    $box.data('cesRenameBusy', true);
+    $box.find('input, button').prop('disabled', true);
+    $.post(ajaxurl, {
+      plugin: 'ppsgen',
+      mod: 'dashboard',
+      action: 'renameItem',
+      type: $box.data('type'),
+      id: $box.data('id'),
+      name: name,
+      nonce_code: (window.ppsgenAjax && window.ppsgenAjax.nonce) || '',
+    })
+      .done((res) => {
+        if (res && res.success && res.data) {
+          nameOf($box).text(res.data.name);
+          fieldOf($box).val(res.data.name);
+          close($box);
+          return;
+        }
+        $box.find('.cesRenameMsg').text((res && res.data && res.data.message) || $box.data('failed') || '');
+      })
+      .fail(() => $box.find('.cesRenameMsg').text($box.data('failed') || ''))
+      .always(() => {
+        $box.data('cesRenameBusy', false);
+        $box.find('input, button').prop('disabled', false);
+        if ($box.hasClass('cesRenaming')) {
+          $input.trigger('focus');
+        }
+      });
+  };
+  $(document).on('click', '.cesRenameBtn', function () {
+    start($(this).closest('.cesRename'));
+  });
+  // a click on the name itself opens it for renaming too
+  $(document).on('click', '.ppsgenModulePageTitle .ppsgenModulePageTitleName', function () {
+    const $box = $(this).siblings('.cesRename').first();
+    if ($box.length) {
+      start($box);
+    }
+  });
+  $(document).on('click', '.cesRenameOk', function () {
+    save($(this).closest('.cesRename'));
+  });
+  $(document).on('click', '.cesRenameNo', function () {
+    close($(this).closest('.cesRename'));
+  });
+  $(document).on('input', '.cesRenameInput', function () {
+    $(this).closest('.cesRename').find('.cesRenameMsg').text('');
+  });
+  $(document).on('keydown', '.cesRenameInput', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      save($(this).closest('.cesRename'));
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      close($(this).closest('.cesRename'));
+    }
+  });
+  $(document).on('focusout', '.cesRename', function (e) {
+    const $box = $(this);
+    if ($box.hasClass('cesRenaming') && !(e.relatedTarget && this.contains(e.relatedTarget))) {
+      setTimeout(() => {
+        if ($box.hasClass('cesRenaming') && !$box[0].contains(document.activeElement)) {
+          save($box);
+        }
+      }, 0);
+    }
+  });
+  // the name field of the editor: what is typed there shows in the header at once
+  $('.cesRename').each(function () {
+    const $box = $(this);
+    const field = String($box.data('field') || '');
+    if (field) {
+      $(document).on('input', '[name="' + field.replace(/"/g, '') + '"]', function () {
+        const value = $.trim(String($(this).val() || ''));
+        if (value !== '') {
+          nameOf($box).text(value);
+        }
+      });
+    }
+  });
 });

@@ -5,48 +5,34 @@ if (!defined('ABSPATH')) {
 }
 
 /**
- * CES 2.3.0 (B217): the people of one email step, by state, for the step's Contacts tab. The counts match the step
- * card (B220): waiting = flows waiting for this email, sent = emails sent, opened / clicked = distinct people
- * (suspicious opens and clicks left out), unsubscribed = flows that left from this email, bounced = people of this
- * step marked Bounced (B223).
+ * CES 2.3.0 (B217): the people of one email step, by state, for the step's Contacts tab. The same people as in the
+ * Stats and on the step card (CES 2.3.2, CesEmailStatsPpsgen): waiting = flows waiting for this email, sent = the mail
+ * server took it, opened / clicked = people (no scanners), only a mail app, not opened, replied, unsubscribed, bounced =
+ * this email came back, not sent (with the reason), only a security scanner.
  */
 final class CesStepContactsPpsgen
 {
-  public const STATES = ['wait', 'sent', 'open', 'click', 'unsub', 'bounce'];
+  public const STATES = ['wait', 'sent', 'open', 'click', 'unsub', 'bounce', 'quiet', 'app', 'reply', 'notsent', 'robot'];
   public const PER_PAGE = 25;
 
   /** FROM / WHERE of a state, with the columns contact_id and at (one row = one list row) */
-  private static function source(string $state, int $stepId, array $bounced): string
+  private static function source(string $state, int $stepId): string
   {
     global $wpdb;
     $p = $wpdb->prefix;
-    switch ($state) {
-      case 'wait':
-        return $wpdb->prepare("SELECT f.contact_id, f.next_run_at AS at, f.id AS rid, f.id AS fid FROM {$p}ppsgen_eca_flow f WHERE f.current_step_id = %d AND f.status = 'active' AND f.cron_status = 'waiting'", $stepId);
-      case 'sent':
-        return $wpdb->prepare("SELECT l.contact_id, l.run_at AS at, l.id AS rid, l.flow_id AS fid FROM {$p}ppsgen_eca_flow_logs l WHERE l.step_id = %d AND l.status = 'success'", $stepId);
-      case 'open':
-      case 'click':
-        return $wpdb->prepare("SELECT e.contact_id, MAX(e.created_at) AS at, MAX(e.id) AS rid, MAX(e.flow_id) AS fid FROM {$p}ppsgen_eca_step_events e WHERE e.step_id = %d AND e.event_type = %s AND e.is_suspicious = 0 GROUP BY e.contact_id", $stepId, $state === 'open' ? 'open' : 'click');
-      case 'unsub':
-        return $wpdb->prepare("SELECT MAX(l.contact_id) AS contact_id, MAX(l.run_at) AS at, l.flow_id AS rid, l.flow_id AS fid FROM {$p}ppsgen_eca_flow_logs l WHERE l.step_id = %d AND l.status = 'unsubscribed' GROUP BY l.flow_id", $stepId);
-      case 'bounce':
-        if (!$bounced) {
-          return "SELECT 0 AS contact_id, NULL AS at, 0 AS rid, 0 AS fid FROM DUAL WHERE 1 = 0";
-        }
-        $in = implode(',', array_map('intval', $bounced));
-        // people this email went to (or who wait for it) that are Bounced now; at = when it last went to them
-        return $wpdb->prepare(
-          "SELECT x.contact_id, MAX(x.at) AS at, x.contact_id AS rid, MAX(x.fid) AS fid FROM (
-            SELECT l.contact_id, CASE WHEN l.status = 'success' THEN l.run_at END AS at, l.flow_id AS fid FROM {$p}ppsgen_eca_flow_logs l WHERE l.step_id = %d AND l.contact_id IN ({$in})
-            UNION ALL
-            SELECT f.contact_id, NULL AS at, f.id AS fid FROM {$p}ppsgen_eca_flow f WHERE f.current_step_id = %d AND f.status = 'active' AND f.contact_id IN ({$in})
-          ) x GROUP BY x.contact_id",
-          $stepId,
-          $stepId,
-        );
+    if ($state === 'wait') {
+      return $wpdb->prepare("SELECT f.contact_id, f.next_run_at AS at, f.id AS rid, f.id AS fid FROM {$p}ppsgen_eca_flow f WHERE f.current_step_id = %d AND f.status = 'active' AND f.cron_status = 'waiting'", $stepId);
     }
-    return '';
+    if ($state === 'notsent') {
+      return 'SELECT n.contact_id, g.run_at AS at, g.id AS rid, g.flow_id AS fid, g.message AS why FROM (' . CesEmailStatsPpsgen::notSentSql('step_id', [$stepId]) . ") n INNER JOIN {$p}ppsgen_eca_flow_logs g ON g.id = n.log_id";
+    }
+    $flow = "(SELECT MAX(f.id) FROM {$p}ppsgen_eca_flow f WHERE f.contact_id = x.contact_id AND f.chain_id = x.chain_id)";
+    if ($state === 'reply') {
+      return 'SELECT x.contact_id, x.at, x.contact_id AS rid, ' . str_replace('x.chain_id', (string) (int) $wpdb->get_var($wpdb->prepare("SELECT chain_id FROM {$p}ppsgen_eca_chain_step WHERE id = %d", $stepId)), $flow) . ' AS fid FROM (' . CesEmailStatsPpsgen::repliesSql('step_id', [$stepId]) . ') x';
+    }
+    $is = ['sent' => '1 = 1', 'open' => 'x.opened_at IS NOT NULL', 'click' => 'x.clicked_at IS NOT NULL', 'unsub' => 'x.unsub = 1', 'bounce' => 'x.bounced = 1', 'quiet' => 'x.opened_at IS NULL AND x.bounced = 0 AND x.app = 0', 'app' => 'x.opened_at IS NULL AND x.app = 1', 'robot' => 'x.opened_at IS NULL AND x.app = 0 AND x.robot = 1'][$state] ?? '1 = 0';
+    $at = ['open' => 'x.opened_at', 'click' => 'x.clicked_at', 'unsub' => 'x.unsub_at'][$state] ?? 'x.sent_at';
+    return "SELECT x.contact_id, {$at} AS at, x.contact_id AS rid, {$flow} AS fid FROM (" . CesEmailStatsPpsgen::peopleSql('step_id', [$stepId]) . ") x WHERE {$is}";
   }
 
   private static function fieldIds(): array
@@ -86,10 +72,20 @@ final class CesStepContactsPpsgen
     }
     require_once PPSGEN_PLUGIN_DIR . 'modules/contact/bounce.php';
     $bounced = class_exists('CesBouncePpsgen') ? CesBouncePpsgen::ids() : [];
-    $counts = [];
-    foreach (self::STATES as $s) {
-      $counts[$s] = (int) $wpdb->get_var('SELECT COUNT(*) FROM (' . self::source($s, $stepId, $bounced) . ') q');
-    }
+    $n = CesEmailStatsPpsgen::steps([$stepId])[$stepId];
+    $counts = [
+      'wait' => (int) $wpdb->get_var('SELECT COUNT(*) FROM (' . self::source('wait', $stepId) . ') q'),
+      'sent' => $n['sent'],
+      'open' => $n['opened'],
+      'click' => $n['clicked'],
+      'unsub' => $n['unsub'],
+      'bounce' => $n['bounced'],
+      'quiet' => $n['quiet'],
+      'app' => $n['app'],
+      'reply' => CesEmailStatsPpsgen::replies($stepId),
+      'notsent' => array_sum(CesEmailStatsPpsgen::notSent('step_id', [$stepId])[$stepId] ?? []),
+      'robot' => $n['robot'],
+    ];
     if (!in_array($state, self::STATES, true)) {
       // the tab opened without a counter: the first state that has people
       $state = 'wait';
@@ -102,12 +98,12 @@ final class CesStepContactsPpsgen
     }
     $fields = self::fieldIds();
     $where = self::searchSql($search, array_values($fields));
-    $base = '(' . self::source($state, $stepId, $bounced) . ') q' . $where;
+    $base = '(' . self::source($state, $stepId) . ') q' . $where;
     $total = $where === '' ? $counts[$state] : (int) $wpdb->get_var("SELECT COUNT(*) FROM {$base}");
     $page = max(1, $page);
     $per = self::PER_PAGE;
     $order = $state === 'wait' ? 'q.at ASC, q.rid ASC' : 'q.at DESC, q.rid DESC';
-    $rows = (array) $wpdb->get_results($wpdb->prepare("SELECT q.contact_id, q.at, q.fid FROM {$base} ORDER BY {$order} LIMIT %d OFFSET %d", $per, ($page - 1) * $per), ARRAY_A);
+    $rows = (array) $wpdb->get_results($wpdb->prepare("SELECT q.* FROM {$base} ORDER BY {$order} LIMIT %d OFFSET %d", $per, ($page - 1) * $per), ARRAY_A);
 
     $ids = array_values(array_unique(array_filter(array_map('intval', array_column($rows, 'contact_id')))));
     $meta = [];
@@ -150,6 +146,7 @@ final class CesStepContactsPpsgen
         'name' => trim(($m['first_name'] ?? '') . ' ' . ($m['last_name'] ?? '')),
         'url' => admin_url('admin.php?page=ppsgen&tab=contact_edit&id=' . $cid),
         'when' => $when,
+        'why' => $state === 'notsent' ? CesEmailStatsPpsgen::reasonText(CesEmailStatsPpsgen::reason((string) $r['why'])) : '',
         'date' => $ts ? date_i18n($fmt, $ts) : '',
         'open' => !empty($did[$cid]['open']),
         'click' => !empty($did[$cid]['click']),

@@ -8,30 +8,14 @@ $popupSubmits = !empty($this->popupSubmits) ? $this->popupSubmits : [];
 $trend = is_array($this->popupTrend ?? null) ? $this->popupTrend : [];
 $trendGroup = !empty($this->popupTrendGroup) ? $this->popupTrendGroup : 'day';
 $trendRange = !empty($this->popupTrendRange) ? (int) $this->popupTrendRange : 30;
-$stats = [];
-if (!empty($objId)) {
-  $stats['total_views'] = (int) $this->getModel()->getOption('total_views', 'stats', $objId, 'popup');
-  $stats['unique_views'] = (int) $this->getModel()->getOption('unique_views', 'stats', $objId, 'popup');
-  $stats['bounces'] = (int) $this->getModel()->getOption('bounces', 'stats', $objId, 'popup');
-  $stats['time_on_screen'] = $this->getModel()->getOption('time_on_screen', 'stats', $objId, 'popup');
-}
-$stats['total_views'] = !empty($stats['total_views']) ? $stats['total_views'] : 0;
-$stats['unique_views'] = !empty($stats['unique_views']) ? $stats['unique_views'] : 0;
-$stats['bounces'] = !empty($stats['bounces']) ? $stats['bounces'] : 0;
-$stats['time_on_screen'] = !empty($stats['time_on_screen']) ? $stats['time_on_screen'] : 0;
-$submitCount = 0;
-$actionCount = 0;
-foreach ($popupSubmits as $s) {
-  if ($s['action_type'] === 'submit') {
-    $submitCount++;
-  } else {
-    $actionCount++;
-  }
-}
-$ctr = $stats['unique_views'] > 0 ? round((($submitCount + $actionCount) / $stats['unique_views']) * 100, 2) : 0;
-$bounce_rate = $stats['total_views'] > 0 ? round(($stats['bounces'] / $stats['total_views']) * 100, 2) : 0;
-// stored as "<average ms>_<views>" (CES 2.3.0: one helper for every screen)
-$avg_time_on_screen = PopupModelPpsgen::avgTimeOnScreen((string) $stats['time_on_screen']);
+// the numbers of every screen (popup list, Reports, A/B), counted in SQL over all entries; $popupSubmits are the newest
+$stats = !empty($objId) ? $this->getModel()->getPopupStatsSummaryByIds([(int) $objId])[(int) $objId] : ['total_views' => 0, 'unique_views' => 0, 'bounces' => 0];
+$submitCount = (int) ($stats['form_submits'] ?? 0);
+$actionCount = (int) ($stats['actions'] ?? 0);
+$ctr = $stats['ctr'] ?? 0;
+$bounce_rate = $stats['bounce_rate'] ?? 0;
+$avg_time_on_screen = $stats['avg_time_on_screen'] ?? 0;
+$stats += !empty($objId) ? $this->getModel()->getPopupEntriesBy((int) $objId) : [];
 $trendBaseUrl = admin_url('admin.php?page=ppsgen&tab=popup_edit&id=' . (int) $objId . '&obj_edit_active_tab=stats');
 $trendMax = 0;
 foreach ($trend as $point) {
@@ -89,7 +73,7 @@ if (!empty($objId) && function_exists('ppsgen_popup_ab_panel_html')) {
       <span class="ppsgenStatsTrendLegendItem"><i class="ppsgenStatsTrendColor ppsgenStatsTrendColorTertiary"></i><?php esc_html_e('Submits', 'popup-by-supsystic'); ?></span>
       <span class="ppsgenStatsTrendLegendItem"><i class="ppsgenStatsTrendColor ppsgenStatsTrendColorDanger"></i><?php esc_html_e('Bounces', 'popup-by-supsystic'); ?></span>
     </div>
-    <p class="cesTrendCaption"><?php esc_html_e('The chart counts what visitors did with the popup: clicks, form sends and closes. Views are counted in the totals above.', 'popup-by-supsystic'); ?><span class="cesTrendCaptionClassic"> <?php esc_html_e('Its day-by-day history from before the move to CES is in Classic Popup statistics below.', 'popup-by-supsystic'); ?></span></p>
+    <p class="cesTrendCaption"><?php esc_html_e('The chart counts what visitors did with the popup: clicks and form sends. Views are counted in the totals above.', 'popup-by-supsystic'); ?><span class="cesTrendCaptionClassic"> <?php esc_html_e('Its day-by-day history from before the move to CES is in Classic Popup statistics below.', 'popup-by-supsystic'); ?></span></p>
     <div class="ppsgenStatsTrendChart">
       <?php if (!empty($trend) && $trendMax > 0) { ?>
         <?php foreach ($trend as $point) {
@@ -144,8 +128,11 @@ if (!empty($objId) && function_exists('ppsgen_popup_ab_panel_html')) {
                   <span><?php echo esc_html($userId); ?></span>
               <?php } ?>
           </div>
-          <?php $submitGeo = $this->getFrame()->core('helper')->getGeoLiteLocationLabelByIp($submit['ip'] ?? ''); ?>
+          <?php // entries since CES 2.3.2 keep no IP address
+          if (!empty($submit['ip'])) {
+            $submitGeo = $this->getFrame()->core('helper')->getGeoLiteLocationLabelByIp($submit['ip']); ?>
           <div class="ppsgenPopupSubmitsRowTitleEl"><?php esc_html_e('IP:', 'popup-by-supsystic'); ?> <span><?php echo esc_html($submit['ip']); ?></span><?php if (!empty($submitGeo)) { ?> <span>(<?php echo esc_html($submitGeo); ?>)</span><?php } ?></div>
+          <?php } ?>
           <div class="ppsgenPopupSubmitsRowTitleEl"><span><?php echo esc_html($submit['created_at']); ?></span></div>
           <div class="ppsgenPopupSubmitsRowTitleBtns">
             <a class="ppsgenTableListBtn ppsgenPopupSubmitsRowTitleDeleteBtn" data-obj="<?php echo esc_attr($submit['id']); ?>" title="<?php echo esc_attr__('Delete Entry', 'popup-by-supsystic'); ?>"><span class="dashicons dashicons-trash"></span></a>

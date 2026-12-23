@@ -166,6 +166,7 @@ class FormModelPpsgen extends BaseModelPpsgen
     foreach ($formIds as $formId) {
       $summaries[$formId] = [
         'form_view' => 0,
+        'form_start' => 0,
         'submit_total' => 0,
         'submit_error' => 0,
         'submit_success' => 0,
@@ -177,7 +178,7 @@ class FormModelPpsgen extends BaseModelPpsgen
     }
 
     $placeholders = implode(',', array_fill(0, count($formIds), '%d'));
-    $statNames = ['form_view', 'submit_total', 'submit_error', 'submit_success'];
+    $statNames = ['form_view', 'form_start', 'submit_total', 'submit_error', 'submit_success'];
     $statPlaceholders = implode(',', array_fill(0, count($statNames), '%s'));
 
     $sql = "
@@ -236,6 +237,7 @@ class FormModelPpsgen extends BaseModelPpsgen
     if (!empty($cf_id)) {
       $wpdb->delete("{$wpdb->prefix}ppsgen_form_fields", ['form_id' => $cf_id]);
       $wpdb->delete("{$wpdb->prefix}ppsgen_form_submits", ['form_id' => $cf_id]);
+      CesStatsPpsgen::delete('f', (int) $cf_id);
       return $wpdb->delete("{$wpdb->prefix}ppsgen_forms", ['id' => $cf_id]);
     }
     return false;
@@ -270,6 +272,7 @@ class FormModelPpsgen extends BaseModelPpsgen
       ['%s', '%d', '%s'],
     );
 
+    CesStatsPpsgen::reset('f', $formId);
     return true;
   }
 
@@ -335,12 +338,14 @@ class FormModelPpsgen extends BaseModelPpsgen
       $cdata['settings'] = $this->_prepareValueToStore($cdataSettings, 'json');
       //$cdata['fields'] = $this->_prepareValueToStore($cdataFields, 'json');
       if (!empty($obj_id)) {
+        $statsWas = CesStatsPpsgen::state('f', (int) $obj_id);
         $res = $wpdb->update("{$wpdb->prefix}ppsgen_forms", $cdata, ['id' => $obj_id]);
         // 0 rows = nothing changed (the same data saved again within the same second): saved, not an error; only
         // false is a database error
         if ($res !== false) {
           $res = $res ?: true;
           $this->saveFormFields($obj_id, $cdataFields);
+          CesStatsPpsgen::markSaved('f', (int) $obj_id, $statsWas);
           $this->setStatus('success');
           $this->setMessage(__('Form is updated.', 'popup-by-supsystic'));
           $this->getFrame()->core('eventDispatcher')->doAction('form.edit.action.model.saved', $obj_id, $formData);
@@ -1624,44 +1629,90 @@ class FormModelPpsgen extends BaseModelPpsgen
 
   public function statsAddSubmitError($form_id)
   {
-    global $wpdb;
-    $stats = $this->getOption('submit_error', 'stats', $form_id, 'form');
-    $newErrorCounter = !empty($stats) ? (int) $stats + 1 : 1;
-    return $this->updateOption('submit_error', 'stats', $newErrorCounter, $form_id, 'form', 'json');
+    return $this->statsAdd((int) $form_id, 'submit_error', ['fails' => 1]);
   }
 
   public function statsAddSubmit($form_id)
   {
-    global $wpdb;
-    $stats = $this->getOption('submit_total', 'stats', $form_id, 'form');
-    $newTotalCounter = !empty($stats) ? (int) $stats + 1 : 1;
-    return $this->updateOption('submit_total', 'stats', $newTotalCounter, $form_id, 'form', 'json');
+    return $this->statsAdd((int) $form_id, 'submit_total', ['tries' => 1]);
   }
 
   public function statsAddSubmitSuccess($form_id)
   {
-    global $wpdb;
-    $stats = $this->getOption('submit_success', 'stats', $form_id, 'form');
-    $newSuccessCounter = !empty($stats) ? (int) $stats + 1 : 1;
-    return $this->updateOption('submit_success', 'stats', $newSuccessCounter, $form_id, 'form', 'json');
+    $this->keepPopupOfSend((int) $form_id);
+    $ago = CesStatsPpsgen::ago($this->getFrame()->core('request')->getVar('ppsgen_ago', 'post'));
+    return $this->statsAdd((int) $form_id, 'submit_success', [
+      'sends' => 1,
+      'conv' => 1,
+      'actors' => CesStatsPpsgen::isNew('f', (int) $form_id, $ago) ? 1 : 0,
+    ], ['did' => CesStatsPpsgen::gap($ago)]);
   }
 
-  public function statsAddView($form_id)
+  /** The form is seen: on a page, or in a popup that was shown. $ago = seconds since this browser's previous view of it */
+  public function statsAddView($form_id, ?int $ago = null)
+  {
+    return $this->statsAdd((int) $form_id, 'form_view', [
+      'views' => 1,
+      'people' => CesStatsPpsgen::isNew('f', (int) $form_id, $ago) ? 1 : 0,
+    ], ['seen' => CesStatsPpsgen::gap($ago)]);
+  }
+
+  /** CES 2.3.2: a visitor started filling in the form (on a page, or in any popup) */
+  public function statsAddStart(int $formId): void
   {
     global $wpdb;
-    // false while a page builder preview draws the form (core/BuilderBlocks.php): not a visit
-    // an admin screen drawing the form (the popup editor and its live preview show the embedded form) is not a visit either;
-    // AJAX from a site page still counts
-    $referer = (string) wp_get_raw_referer();
-    if (is_admin() && (!wp_doing_ajax() || ($referer !== '' && strpos($referer, admin_url()) === 0))) {
+    if ($formId > 0 && $wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}ppsgen_forms WHERE id = %d", $formId))) {
+      $this->statsAdd($formId, 'form_start', ['starts' => 1]);
+    }
+  }
+
+  /** CES 2.3.2: started and left without sending; $field = the last field touched, one of the form's own; $popupId = in a popup */
+  public function statsAddLeave(int $formId, string $field, int $popupId = 0): void
+  {
+    foreach ((array) $this->getFormFields($formId, 'merge') as $row) {
+      $settings = is_array($row['settings']) ? $row['settings'] : $this->_prepareValueFromStore($row['settings'], 'json');
+      if ((string) ($settings['field_slug'] ?? '') === $field) {
+        $popup = $popupId ? $this->getFrame()->getModule('popup') : null;
+        if ($this->statsAdd($formId, 'form_left', ['closes' => 1], ['field' => $field]) && $popup && in_array($formId, $popup->getModel()->getPopupFormIds($popupId), true)) {
+          CesStatsPpsgen::left($popupId, $field);
+        }
+        return;
+      }
+    }
+  }
+
+  /** One event of a form: its all-time counter, and the day with its page, device, source and country */
+  protected function statsAdd(int $formId, string $counter, array $inc, array $context = []): bool
+  {
+    if (!CesStatsPpsgen::counts() || !apply_filters('ppsgen_count_form_view', true, $formId)) {
       return false;
     }
-    if (!apply_filters('ppsgen_count_form_view', true, (int) $form_id)) {
-      return false;
+    CesStatsPpsgen::record('f', $formId, $inc, $context + CesStatsPpsgen::context());
+    return CesStatsPpsgen::bump('form', $formId, $counter);
+  }
+
+  /**
+   * The popup a form was just sent from, kept on its entry (sales and new contacts per popup). The free form controller
+   * does it itself; CES PRO saves its entries on its own, without the popup (up to 2.3.1).
+   */
+  protected function keepPopupOfSend(int $formId): void
+  {
+    $popupId = absint($this->getFrame()->core('request')->getVar('ppsgen_popup_id', 'post'));
+    if (!$popupId || !defined('PPSGEN_PRO_VERSION')) {
+      return;
     }
-    $stats = $this->getOption('form_view', 'stats', $form_id, 'form');
-    $newViewCounter = !empty($stats) ? (int) $stats + 1 : 1;
-    return $this->updateOption('form_view', 'stats', $newViewCounter, $form_id, 'form', 'json');
+    global $wpdb;
+    $suppress = $wpdb->suppress_errors(true);
+    $row = $wpdb->get_row($wpdb->prepare(
+      "SELECT id, popup_id, created_date FROM {$wpdb->prefix}ppsgen_form_submits WHERE form_id = %d AND ip = %s ORDER BY id DESC LIMIT 1",
+      $formId,
+      (string) $this->getFrame()->core('request')->getServerVar('REMOTE_ADDR')
+    ), ARRAY_A);
+    if ($row && !(int) $row['popup_id'] && strtotime((string) $row['created_date']) > current_time('timestamp') - MINUTE_IN_SECONDS
+      && $wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}ppsgen_popups WHERE id = %d", $popupId))) {
+      $wpdb->update("{$wpdb->prefix}ppsgen_form_submits", ['popup_id' => $popupId], ['id' => (int) $row['id']], ['%d'], ['%d']);
+    }
+    $wpdb->suppress_errors($suppress);
   }
 
   public function formIsEnabled($form_id)
@@ -1670,10 +1721,130 @@ class FormModelPpsgen extends BaseModelPpsgen
     return $wpdb->get_var($wpdb->prepare("SELECT active FROM {$wpdb->prefix}ppsgen_forms WHERE active = 1 AND id = %d", $form_id));
   }
 
+  /** Entries on one page of a form's Submissions */
+  const SUBMITS_PAGE = 20;
+
+  /** The page of entries getFormSubmits() gives while the Submissions are drawn (also by CES PRO's own view) */
+  protected static $submitsPage = null;
+
   public function getFormSubmits($form_id)
   {
     global $wpdb;
+    if (is_array(self::$submitsPage)) {
+      return self::$submitsPage;
+    }
     return $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}ppsgen_form_submits WHERE form_id = %d", $form_id), ARRAY_A);
+  }
+
+  /** Draws something with only these entries of the form */
+  public function withSubmits(array $rows, callable $draw)
+  {
+    self::$submitsPage = $rows;
+    try {
+      return $draw();
+    } finally {
+      self::$submitsPage = null;
+    }
+  }
+
+  /**
+   * CES 2.3.2: a form's entries, the newest first. $filter: s (all, ok = confirmed, wait, contact), d (7, 30, all days),
+   * q (a search in the answers, the number, the IP, the date). $page 0 = all that match. ['rows', 'total', 'page', 'pages']
+   */
+  public function findFormSubmits(int $formId, array $filter, int $page = 1): array
+  {
+    global $wpdb;
+    $table = $wpdb->prefix . 'ppsgen_form_submits';
+    $where = $wpdb->prepare('form_id = %d', $formId);
+    $waits = $wpdb->prepare('fields_values LIKE %s', '%' . $wpdb->esc_like('"unverified_submit":"1"') . '%');
+    $status = (string) ($filter['s'] ?? 'all');
+    if ($status === 'ok') {
+      $where .= " AND (fields_values IS NULL OR NOT ({$waits}))";
+    } elseif ($status === 'wait') {
+      $where .= " AND {$waits}";
+    } elseif ($status === 'contact') {
+      $where .= " AND contact_id IN (SELECT id FROM {$wpdb->prefix}ppsgen_contacts)";
+    }
+    if (in_array((string) ($filter['d'] ?? 'all'), ['7', '30'], true)) {
+      $where .= $wpdb->prepare(' AND created_date >= %s', current_datetime()->modify('-' . (int) $filter['d'] . ' day')->format('Y-m-d H:i:s'));
+    }
+    $term = trim((string) ($filter['q'] ?? ''));
+    if ($term !== '') {
+      // the answers are kept as JSON: quotes and backslashes are escaped there, other letters in some rows
+      $find = [];
+      foreach (array_unique([substr((string) wp_json_encode($term, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 1, -1), substr((string) wp_json_encode($term), 1, -1)]) as $text) {
+        $find[] = $wpdb->prepare('fields_values LIKE %s', '%' . $wpdb->esc_like($text) . '%');
+      }
+      $find[] = $wpdb->prepare('ip LIKE %s OR created_date LIKE %s', $wpdb->esc_like($term) . '%', $wpdb->esc_like($term) . '%');
+      if (ctype_digit($term)) {
+        $find[] = $wpdb->prepare('id = %d OR contact_id = %d', $term, $term);
+      }
+      $where .= ' AND (' . implode(' OR ', $find) . ')';
+    }
+    // phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- every value above is prepared
+    $total = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$table} WHERE {$where}");
+    $pages = max(1, (int) ceil($total / self::SUBMITS_PAGE));
+    $limit = '';
+    if ($page > 0) {
+      $page = min($page, $pages);
+      $limit = ' LIMIT ' . self::SUBMITS_PAGE . ' OFFSET ' . ($page - 1) * self::SUBMITS_PAGE;
+    }
+    $rows = (array) $wpdb->get_results("SELECT * FROM {$table} WHERE {$where} ORDER BY id DESC{$limit}", ARRAY_A);
+    // phpcs:enable
+    return ['rows' => $rows, 'total' => $total, 'page' => $page, 'pages' => $pages];
+  }
+
+  /** The entries that match as a CSV file: the same columns as the list, then every field of the form */
+  public function formSubmitsCsv(int $formId, array $filter): string
+  {
+    global $wpdb;
+    $rows = $this->findFormSubmits($formId, $filter, 0)['rows'];
+    // the names of the files people sent (CES PRO)
+    $files = [];
+    $table = $wpdb->prefix . 'ppsgen_files';
+    if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) === $table) {
+      foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT f.submit_id, f.name, k.slug FROM {$table} f INNER JOIN {$wpdb->prefix}ppsgen_contact_fields k ON k.id = f.field_id WHERE f.form_id = %d", $formId), ARRAY_A) as $f) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $files[(int) $f['submit_id']][(string) $f['slug']][] = (string) $f['name'];
+      }
+    }
+    // the country by the address: the GeoLite database of CES PRO, else the one in the free plugin
+    $helper = $this->getFrame()->core('helper');
+    $keys = [];
+    $lines = [];
+    foreach ($rows as $row) {
+      $fields = $this->_prepareValueFromStore((string) $row['fields_values']);
+      $fields = is_array($fields) ? $fields : [];
+      foreach ($files[(int) $row['id']] ?? [] as $slug => $names) {
+        $fields[$slug] = implode(', ', $names);
+      }
+      foreach ($fields as $key => $value) {
+        if ((string) $key === '' || preg_match('/^(unverified_submit|partial_submit|partial_token|g-recaptcha.*|_.*)$/i', (string) $key)) {
+          unset($fields[$key]);
+          continue;
+        }
+        $keys[(string) $key] = true;
+        if (is_array($value)) {
+          $fields[$key] = implode(', ', array_filter(array_map(static function ($v) {
+            return is_scalar($v) ? (string) $v : (string) wp_json_encode($v, JSON_UNESCAPED_UNICODE);
+          }, $value), 'strlen'));
+        }
+      }
+      $lines[] = [[$row['id'], $row['created_date'], $row['ip'], $row['contact_id'], $row['wp_user_id'], strpos((string) $row['fields_values'], '"unverified_submit":"1"') === false ? '1' : '0', $helper->getGeoLiteLocationLabelByIp((string) $row['ip'])], $fields];
+    }
+    $keys = array_map('strval', array_keys($keys));
+    $cell = static function ($value): string {
+      $value = (string) $value;
+      // a spreadsheet must not run a value as a formula
+      return '"' . str_replace('"', '""', preg_match('/^[=+\-@\t\r]/', $value) ? "'" . $value : $value) . '"';
+    };
+    $out = [implode(';', array_map($cell, array_merge(['submit_id', 'date', 'ip', 'contact_id', 'wp_user_id', 'confirmed', 'country'], $keys)))];
+    foreach ($lines as [$meta, $fields]) {
+      foreach ($keys as $key) {
+        $meta[] = $fields[$key] ?? '';
+      }
+      $out[] = implode(';', array_map($cell, $meta));
+    }
+    return "\xEF\xBB\xBF" . implode("\r\n", $out);
   }
 
   public function getContactFormSubmits($contact_id)

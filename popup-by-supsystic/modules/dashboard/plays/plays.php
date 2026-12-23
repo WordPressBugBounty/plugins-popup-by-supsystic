@@ -1957,7 +1957,7 @@ class PlaysPpsgen
         $primary = $inIt;
         $cards[] = ['label' => __('People in it', 'popup-by-supsystic'), 'value' => number_format_i18n($inIt), 'sub' => sprintf(__('%s finished', 'popup-by-supsystic'), number_format_i18n((int) ($chainStats['finished'] ?? 0)))];
       }
-      $cards[] = ['label' => __('Emails sent', 'popup-by-supsystic'), 'value' => number_format_i18n((int) ($chainStats['total_letters'] ?? 0)), 'sub' => sprintf(__('%s opened', 'popup-by-supsystic'), number_format_i18n(max(0, (int) ($chainStats['unique_event_open'] ?? 0) - (int) ($chainStats['suspicious_unique_event_open'] ?? 0))))];
+      $cards[] = ['label' => __('Emails sent', 'popup-by-supsystic'), 'value' => number_format_i18n((int) ($chainStats['total_letters'] ?? 0)), 'sub' => sprintf(__('%s opened', 'popup-by-supsystic'), number_format_i18n((int) ($chainStats['opened_live'] ?? 0)))];
     }
     if (!empty($parts['newsletter_id']) && $this->getEcaModel() && method_exists($this->getEcaModel(), 'getNewsletterState')) {
       $state = $this->getEcaModel()->getNewsletterState((int) $parts['newsletter_id']);
@@ -1966,8 +1966,8 @@ class PlaysPpsgen
         $primary = (int) $state['recipients'];
       }
       $cards[] = ['label' => __('Recipients', 'popup-by-supsystic'), 'value' => number_format_i18n((int) $state['recipients']), 'sub' => $state['status'] === 'draft' ? sprintf(__('about %s on the list', 'popup-by-supsystic'), number_format_i18n($this->getEcaModel()->countNewsletterAudience((int) $parts['newsletter_id']))) : ucfirst($state['status'])];
-      $cards[] = ['label' => __('Opened', 'popup-by-supsystic'), 'value' => number_format_i18n((float) $state['opened_rate'], 1) . '%', 'sub' => __('of recipients', 'popup-by-supsystic')];
-      $cards[] = ['label' => __('Clicked', 'popup-by-supsystic'), 'value' => number_format_i18n((float) $state['clicked_rate'], 1) . '%', 'sub' => __('of recipients', 'popup-by-supsystic')];
+      $cards[] = ['label' => __('Opened', 'popup-by-supsystic'), 'value' => number_format_i18n((float) $state['opened_rate'], 1) . '%', 'sub' => __('of those who got it', 'popup-by-supsystic')];
+      $cards[] = ['label' => __('Clicked', 'popup-by-supsystic'), 'value' => number_format_i18n((float) $state['clicked_rate'], 1) . '%', 'sub' => __('of those who got it', 'popup-by-supsystic')];
     }
     if (!empty($definition['stop']) && !empty($parts['stop_tag_id']) && !empty($parts['tag_id'])) {
       $stopped = (int) $wpdb->get_var($wpdb->prepare(

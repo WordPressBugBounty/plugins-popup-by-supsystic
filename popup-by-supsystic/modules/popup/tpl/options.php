@@ -53,6 +53,25 @@ $tabTitle = FramePpsgen::getInstance()->getModule('popup')->getModel()->getTabTi
         </div>
       </div>
     </div>
+    <div class="ppsgenComponentsList cesCap cesCountSales">
+      <div class="cesCapHead">
+        <h3><?php esc_html_e('Count sales', 'popup-by-supsystic'); ?></h3>
+        <p><?php esc_html_e('An order made within 7 days after a click in a popup is added to the sales of that popup (popup › Stats). WooCommerce orders are recorded in Reports › Conversions. A click in a popup sets one cookie for 7 days with the popup number and the time; a consent plugin that uses the WP Consent API is asked first.', 'popup-by-supsystic'); ?></p>
+      </div>
+      <div class="ppsgenComponentRow">
+        <div class="ppsgenComponentLabel" data-notice-label="<?php esc_attr_e('Count sales', 'popup-by-supsystic'); ?>"></div>
+        <div class="ppsgenComponentOptionInline">
+          <div class="ppsgenSwitchWrapper">
+            <div class="ppsgenSwitch">
+              <input type="hidden" name="data[popup][count_sales]" value="0">
+              <input type="checkbox" id="ppsgenCountSales" name="data[popup][count_sales]" value="1"<?php checked(CesSalesPpsgen::on()); ?>>
+              <label for="ppsgenCountSales"></label>
+            </div>
+            <label for="ppsgenCountSales"><?php esc_html_e('after a click in a popup', 'popup-by-supsystic'); ?></label>
+          </div>
+        </div>
+      </div>
+    </div>
     <div class="ppsgenComponentsList cesCap cesTabTitle">
       <div class="cesCapHead">
         <h3><?php esc_html_e('Come-back tab title', 'popup-by-supsystic'); ?></h3>
