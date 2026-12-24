@@ -4,7 +4,7 @@ Tags: lead generation, optin, crm, popup, email marketing
 Requires at least: 5.9
 Tested up to: 7.2
 Requires PHP: 7.3
-Stable tag: 2.3.2
+Stable tag: 2.3.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -456,6 +456,10 @@ Customer Engagement System connects to the services below only for the features 
 17. Home dashboard in light or dark, on desktop and phone – works with Gutenberg, Elementor, WooCommerce, GA4 and Zapier.
 
 == Changelog ==
+
+= 2.3.3 — December 24, 2026 =
+
+* Fixed: the translation files of 2.3.2 were damaged in the package. Sites in French, Italian, Japanese and Russian got slow pages and could run out of memory; in German, Spanish, Polish and Portuguese some texts were not translated.
 
 = 2.3.2 — December 23, 2026 =
 
