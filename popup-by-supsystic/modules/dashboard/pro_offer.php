@@ -591,6 +591,7 @@ class CesProOfferPpsgen
       '— all PRO plugins' => __('— all PRO plugins', 'popup-by-supsystic'),
       'Every Supsystic PRO plugin in one purchase.' => __('Every Supsystic PRO plugin in one purchase.', 'popup-by-supsystic'),
       'Included PRO plugins' => __('Included PRO plugins', 'popup-by-supsystic'),
+      'CRM, Forms, Popups, Email Marketing & Automations' => __('CRM, Forms, Popups, Email Marketing & Automations', 'popup-by-supsystic'),
       'Bundle %s · 1 year' => __('Bundle %s · 1 year', 'popup-by-supsystic'),
       'Bundle %s · Lifetime' => __('Bundle %s · Lifetime', 'popup-by-supsystic'),
       'PRO features and updates for 1 year, renews at %s/year' => __('PRO features and updates for 1 year, renews at %s/year', 'popup-by-supsystic'),

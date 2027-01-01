@@ -931,6 +931,16 @@ class ComponentPpsgen
     $this->requestedGoogleFonts[$font] = $font;
   }
 
+  /** A Google font as the URL asks for it: the regular, medium, semi-bold, bold, extra-bold and black faces (and italics) */
+  private function googleFontFamily(string $font): string
+  {
+    // without them the browser drew every bold title and button by thickening the regular face. Google sends only the
+    // faces a font has, and the browser downloads only the ones the page uses. A name that already lists its faces
+    // ("Name:400,700") is kept.
+    return strpos($font, ':') === false ? urlencode($font) . ':400,400i,500,600,700,700i,800,900' : urlencode($font);
+  }
+
+  /** The requested fonts as @import rules: the previews of the editors, which are pages of their own */
   public function getGoogleFontImportCss(bool $flush = false): string
   {
     if (empty($this->requestedGoogleFonts)) {
@@ -939,11 +949,7 @@ class ComponentPpsgen
 
     $css = '';
     foreach ($this->requestedGoogleFonts as $font) {
-      // the regular, medium, semi-bold, bold, extra-bold and black faces (and italics): without them the browser drew
-      // every bold title and button by thickening the regular face. Google sends only the faces a font has, and the
-      // browser downloads only the ones the page uses. A name that already lists its faces ("Name:400,700") is kept.
-      $family = strpos($font, ':') === false ? urlencode($font) . ':400,400i,500,600,700,700i,800,900' : urlencode($font);
-      $css .= "@import url('https://fonts.googleapis.com/css?family=" . esc_attr($family) . "&display=swap');";
+      $css .= "@import url('https://fonts.googleapis.com/css?family=" . esc_attr($this->googleFontFamily($font)) . "&display=swap');";
     }
 
     if ($flush) {
@@ -951,6 +957,64 @@ class ComponentPpsgen
     }
 
     return $css;
+  }
+
+  /** Google fonts the page asks for already (family => true), and the families of its stylesheet not printed yet */
+  private static $pageFonts = [];
+  private static $pageFontsPending = [];
+  private static $pageFontsHandle = '';
+  private static $pageFontsCount = 0;
+
+  /**
+   * The requested fonts on the site: one stylesheet for the page instead of an @import in the style of every popup
+   * field. An @import held up the drawing of the whole page, once per field. Each font is asked for once, and the
+   * stylesheet does not hold the page up (fontsTag()). The text of a popup or form keeps display=swap, as before.
+   * A stylesheet printed already (in the head) gets a second one for the fonts of later popups and forms.
+   */
+  public function enqueueGoogleFonts(): void
+  {
+    $new = [];
+    foreach ($this->requestedGoogleFonts as $font) {
+      $family = $this->googleFontFamily($font);
+      if (!isset(self::$pageFonts[$family])) {
+        self::$pageFonts[$family] = true;
+        $new[] = $family;
+      }
+    }
+    $this->requestedGoogleFonts = [];
+    if (!$new || !function_exists('wp_styles')) {
+      return;
+    }
+    $styles = wp_styles();
+    if (self::$pageFontsHandle === '' || in_array(self::$pageFontsHandle, (array) $styles->done, true)) {
+      self::$pageFontsCount++;
+      self::$pageFontsHandle = 'ppsgen-google-fonts' . (self::$pageFontsCount > 1 ? '-' . self::$pageFontsCount : '');
+      self::$pageFontsPending = [];
+      if (self::$pageFontsCount === 1) {
+        add_filter('style_loader_tag', [self::class, 'fontsTag'], 10, 2);
+      }
+    }
+    self::$pageFontsPending = array_merge(self::$pageFontsPending, $new);
+    $src = 'https://fonts.googleapis.com/css?family=' . implode('|', self::$pageFontsPending) . '&display=swap';
+    if (isset($styles->registered[self::$pageFontsHandle])) {
+      $styles->registered[self::$pageFontsHandle]->src = $src;
+    } else {
+      wp_register_style(self::$pageFontsHandle, $src, [], null);
+    }
+    wp_enqueue_style(self::$pageFontsHandle);
+  }
+
+  /**
+   * The page's font stylesheet loads without holding up the page: media="print" until it has loaded. Where the site
+   * allows no inline handlers (a strict Content Security Policy), ppsgen.frontend.js switches it on (data-ppsgen-fonts).
+   */
+  public static function fontsTag($tag, $handle)
+  {
+    if (!is_string($tag) || strpos((string) $handle, 'ppsgen-google-fonts') !== 0) {
+      return $tag;
+    }
+    $async = preg_replace('/\smedia=([\'"])[^\'"]*\1/', ' media="print" data-ppsgen-fonts="1" onload="this.media=\'all\'"', $tag, 1, $count);
+    return $count && is_string($async) ? $async . '<noscript>' . trim($tag) . "</noscript>\n" : $tag;
   }
 
   public function textarea($name, $params = ['attrs' => '', 'value' => ''])

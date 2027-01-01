@@ -1,6 +1,15 @@
 (function (window, document) {
   'use strict';
 
+  // The Google fonts of popups and forms load without holding up the page: media="print" until loaded (PHP,
+  // Component::fontsTag()). Where the site allows no inline handlers (a strict CSP) their onload does not run
+  window.addEventListener('load', function () {
+    var links = document.querySelectorAll('link[data-ppsgen-fonts][media="print"]');
+    for (var i = 0; i < links.length; i++) {
+      links[i].media = 'all';
+    }
+  });
+
   function getCookie(name) {
     var match = document.cookie.match(new RegExp('(?:^|; )' + name.replace(/[.$?*|{}()[\]\\/+^]/g, '\\$&') + '=([^;]*)'));
     return match ? decodeURIComponent(match[1]) : '';

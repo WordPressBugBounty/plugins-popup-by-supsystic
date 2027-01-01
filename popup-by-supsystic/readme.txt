@@ -4,7 +4,7 @@ Tags: lead generation, optin, crm, popup, email marketing
 Requires at least: 5.9
 Tested up to: 7.2
 Requires PHP: 7.3
-Stable tag: 2.3.3
+Stable tag: 2.3.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -456,6 +456,11 @@ Customer Engagement System connects to the services below only for the features 
 17. Home dashboard in light or dark, on desktop and phone – works with Gutenberg, Elementor, WooCommerce, GA4 and Zapier.
 
 == Changelog ==
+
+= 2.3.4 — January 1, 2027 =
+
+* Improved: the Google fonts of popups and forms load in one stylesheet, each font once, so they no longer hold up the page. The fonts and the look are the same.
+* Improved: the Bundle offer in the admin lists the PRO plugins of the bundle today, with CES and what it has inside on a line of its own.
 
 = 2.3.3 — December 24, 2026 =
 

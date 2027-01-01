@@ -1137,7 +1137,14 @@ class PopupViewPpsgen extends BaseViewPpsgen
       $component->setCss($listCss);
     }
 
-    $css = $component->getGoogleFontImportCss(true) . $this->getFrame()->core('helper')->mergeCssRulesBySelector($component->getCss());
+    // its font: one stylesheet of the page on the site (Component::enqueueGoogleFonts()), an @import in the preview
+    $fontCss = '';
+    if (empty($this->renderPreview)) {
+      $component->enqueueGoogleFonts();
+    } else {
+      $fontCss = $component->getGoogleFontImportCss(true);
+    }
+    $css = $fontCss . $this->getFrame()->core('helper')->mergeCssRulesBySelector($component->getCss());
     $component->cleanCss();
     return $css;
   }
@@ -1907,7 +1914,8 @@ class PopupViewPpsgen extends BaseViewPpsgen
 
     $component->setCss($cssLine);
     if (empty($this->renderPreview)) {
-      $css = $component->getGoogleFontImportCss(true) . $helper->minifyCss($helper->mergeCssRulesBySelector($component->getCss()));
+      $component->enqueueGoogleFonts();
+      $css = $helper->minifyCss($helper->mergeCssRulesBySelector($component->getCss()));
       $component->cleanCss();
       $popupStyleTitle = 'ppsgen-frontend-popups-' . $popupId . '-' . $fkey;
       wp_register_style($popupStyleTitle, false, [], PPSGEN_VERSION);

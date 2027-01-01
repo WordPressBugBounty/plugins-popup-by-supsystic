@@ -142,8 +142,12 @@ if (!function_exists('sup_pr_render')) {
         . '<div class="sup-pr-bndl-eyebrow">' . sup_pr_e($t('Bundle')) . '</div>'
         . '<h3 class="sup-pr-bndl-title" id="' . sup_pr_e($id . '-bndl') . '">' . sup_pr_e($t($bundle['title'])) . ' <span>' . sup_pr_e($t($bundle['titleAccent'])) . '</span></h3>'
         . '<p class="sup-pr-bndl-sub">' . sup_pr_e($t($bundle['sub'])) . '</p><ul class="sup-pr-bndl-chips" aria-label="' . sup_pr_e($t('Included PRO plugins')) . '">';
+      // a chip is [key, name, dot colour] or [key, name, dot colour, line]: a chip with a line takes the whole row
+      // ("CES — CRM, Forms, ..."); the name is never translated, the line is (labels)
       foreach ($bundle['chips'] as $c) {
-        $o .= '<li class="sup-pr-bndl-chip' . ($c[0] === (isset($cfg['current']) ? $cfg['current'] : '') ? ' is-current' : '') . '" style="--c:' . sup_pr_e($c[2]) . '">' . sup_pr_e($c[1]) . '</li>';
+        $line = isset($c[3]) ? (string) $c[3] : '';
+        $o .= '<li class="sup-pr-bndl-chip' . ($line !== '' ? ' is-wide' : '') . ($c[0] === (isset($cfg['current']) ? $cfg['current'] : '') ? ' is-current' : '') . '" style="--c:' . sup_pr_e($c[2]) . '">'
+          . ($line !== '' ? '<span><b>' . sup_pr_e($c[1]) . '</b> — ' . sup_pr_e($t($line)) . '</span>' : sup_pr_e($c[1])) . '</li>';
       }
       $o .= '</ul><p class="sup-pr-bndl-safe">' . $I['shield'] . sup_pr_e($t('30-day money-back guarantee')) . '</p></div>';
       foreach ($sizes as $tn => $size) {

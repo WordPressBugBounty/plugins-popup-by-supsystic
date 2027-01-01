@@ -17179,6 +17179,10 @@ msgid "Included PRO plugins"
 msgstr ""
 
 #: modules/dashboard/pro_offer.php:594
+msgid "CRM, Forms, Popups, Email Marketing & Automations"
+msgstr ""
+
+#: modules/dashboard/pro_offer.php:594
 #, php-format
 msgid "Bundle %s · 1 year"
 msgstr ""

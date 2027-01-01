@@ -6,6 +6,8 @@ if (!defined('ABSPATH')) {
 
 class FormViewPpsgen extends BaseViewPpsgen
 {
+  /** On the site (renderFormView): the form's fonts go to the page's font stylesheet, not into its CSS */
+  protected $fontsOnPage = false;
   public $loadForPreview = false;
 
   protected function getFormCustomCodePromoHtml(string $type): string
@@ -391,7 +393,9 @@ class FormViewPpsgen extends BaseViewPpsgen
     $this->assign('options', $options);
     $html = $this->renderTpl('view', 'form');
     $helper = $this->getFrame()->core('helper');
+    $this->fontsOnPage = true;
     $css = $helper->minifyCss($helper->mergeCssRulesBySelector($this->buildFormCss($options)));
+    $this->fontsOnPage = false;
     $css .= $helper->minifyCss($helper->mergeCssRulesBySelector($helper->prepareFrontendCustomCss($options['settings']['custom_css'] ?? '', $objId)));
     // An @import of the Custom CSS (a web font) only works at the top of the stylesheet, as in the editor preview
     $css = $helper->moveCssImportsToTop($css);
@@ -1348,7 +1352,13 @@ class FormViewPpsgen extends BaseViewPpsgen
       $component->setCss($css);
     }
 
-    $css = $component->getGoogleFontImportCss(true) . $this->getFrame()->core('helper')->mergeCssRulesBySelector($component->getCss());
+    $fontCss = '';
+    if ($this->fontsOnPage) {
+      $component->enqueueGoogleFonts();
+    } else {
+      $fontCss = $component->getGoogleFontImportCss(true);
+    }
+    $css = $fontCss . $this->getFrame()->core('helper')->mergeCssRulesBySelector($component->getCss());
     $component->cleanCss();
     return $css;
   }
